@@ -165,7 +165,8 @@ def main():
     if "complete" not in msg:
         raise RuntimeError("scan did not complete: " + msg)
     # Bring the device list into view: the "Devices" heading near the top of the screen.
-    head = scroll_to(text="Clear saved results")
+    scroll_top()
+    head = scroll_to(rid="clear-saved", tries=12)
     _, _, y1, _ = center(head)
     if y1 > H * 0.25:
         adb("shell", "input", "swipe", "540", str(y1), "540", str(int(H * 0.18)), "600")

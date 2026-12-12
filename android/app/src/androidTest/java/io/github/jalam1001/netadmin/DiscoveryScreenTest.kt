@@ -16,8 +16,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import io.github.jalam1001.netadmin.data.ResultStore
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -37,9 +35,13 @@ class DiscoveryScreenTest {
 
     @Before
     fun openDiscovery() {
-        InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(ResultStore.DB_NAME)
         rule.onNodeWithTag("module-discovery").performScrollTo().performClick()
         rule.waitUntil(10_000) { exists(hasText("Default gateway")) }
+        // Start each test without saved results from an earlier test, using the app's own button.
+        if (exists(hasTestTag("clear-saved"))) {
+            tag("clear-saved").performScrollTo().performClick()
+            rule.waitUntil(5_000) { exists(hasText("No results yet. Start a scan.")) }
+        }
     }
 
     private fun exists(m: SemanticsMatcher) =
