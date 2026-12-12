@@ -1,0 +1,48 @@
+# Shared test vectors for IPv4 scan-range parsing.
+# Used by the Rust core (cargo test), the WASM build (scripts/test-wasm.mjs),
+# the local agent (backend/test) and the Android engine (JUnit).
+#
+# Format: input | ok FIRST LAST COUNT
+#         input | err CODE
+# Error codes: syntax, public, too_large, reversed, spans_blocks
+# Allowed address space: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
+# 169.254.0.0/16 (link-local), 127.0.0.0/8 (loopback). Limit: 1024 addresses.
+# A CIDR of /30 or shorter excludes the network and broadcast addresses.
+192.168.1.0/24 | ok 192.168.1.1 192.168.1.254 254
+192.168.1.77/24 | ok 192.168.1.1 192.168.1.254 254
+  10.0.0.5  | ok 10.0.0.5 10.0.0.5 1
+10.0.0.5/32 | ok 10.0.0.5 10.0.0.5 1
+10.0.0.4/31 | ok 10.0.0.4 10.0.0.5 2
+10.0.0.0/30 | ok 10.0.0.1 10.0.0.2 2
+10.1.0.0/22 | ok 10.1.0.1 10.1.3.254 1022
+10.1.0.0/21 | err too_large
+192.168.1.10-192.168.1.50 | ok 192.168.1.10 192.168.1.50 41
+192.168.1.10-50 | ok 192.168.1.10 192.168.1.50 41
+192.168.1.10 - 192.168.1.20 | ok 192.168.1.10 192.168.1.20 11
+192.168.1.50-10 | err reversed
+192.168.1.50-192.168.1.10 | err reversed
+172.16.0.1-172.16.3.255 | ok 172.16.0.1 172.16.3.255 1023
+172.16.0.0-172.16.4.0 | err too_large
+172.31.255.0/24 | ok 172.31.255.1 172.31.255.254 254
+172.32.0.0/24 | err public
+172.15.255.0/24 | err public
+8.8.8.8 | err public
+1.1.1.0/24 | err public
+100.64.0.0/24 | err public
+169.254.1.0/24 | ok 169.254.1.1 169.254.1.254 254
+127.0.0.0/29 | ok 127.0.0.1 127.0.0.6 6
+192.168.255.250-192.169.0.5 | err public
+10.255.255.250-11.0.0.3 | err public
+127.255.255.255-169.254.0.0 | err spans_blocks
+192.168.1.0/33 | err syntax
+192.168.1.0/ | err syntax
+192.168.1 | err syntax
+192.168.1.256 | err syntax
+192.168.01.1 | err syntax
+192.168.1.1.1 | err syntax
+192.168.1.-1 | err syntax
+192.168.1.10-256 | err syntax
+abc | err syntax
+ | err syntax
+192.168.1.0/16 | err too_large
+192.168.0.0/16 | err too_large

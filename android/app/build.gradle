@@ -20,6 +20,7 @@ android {
         versionCode vMajor * 10000 + vMinor * 100 + vPatch
         versionName appVersion
         buildConfigField "String", "APP_VERSION", "\"${appVersion}\""
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -53,10 +54,29 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.all {
+            // Show test output (scan results, neighbor table status) in the CI log.
+            testLogging {
+                events "passed", "failed"
+                showStandardStreams true
+                exceptionFormat "full"
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+// The app has no dependencies. These are for tests only: JUnit for the
+// engine's JVM unit tests, AndroidX Test for the on-device tests in CI.
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
 }
 
 tasks.register("checkWebDist") {

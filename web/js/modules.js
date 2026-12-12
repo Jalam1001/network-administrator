@@ -1,5 +1,5 @@
-// Module registry. Every module in v0.1 is a placeholder: `implemented` is
-// false for all of them and the UI says so. Icons are inline SVG (24x24,
+// Module registry. In v0.2 only Network Discovery is implemented; every
+// other module is a placeholder and the UI says so. Icons are inline SVG (24x24,
 // stroke-based) so there are no icon-font or image dependencies.
 
 const svg = (body) =>
@@ -25,12 +25,9 @@ export const MODULES = [
   {
     id: "discovery",
     title: "Network Discovery",
-    summary: "Find hosts and services on local networks.",
-    planned: [
-      "Enumerate interfaces and subnets on the current device",
-      "Host discovery (ARP, ICMP, mDNS/DNS-SD, SSDP where the platform allows)",
-      "Port and service detection with explicit user consent per scan",
-    ],
+    summary: "Find devices on a local network you administer.",
+    implemented: true,
+    planned: [],
   },
   {
     id: "topology",
@@ -114,4 +111,4 @@ export const MODULES = [
   },
 ];
 
-for (const m of MODULES) m.implemented = false;
+for (const m of MODULES) m.implemented = m.implemented === true;

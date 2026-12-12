@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Network Administrator: cross-platform network administration dashboard (v0.1 foundation release).">
+  <meta name="description" content="Network Administrator: cross-platform network administration dashboard (v0.2: Network Discovery).">
   <meta name="theme-color" content="#0f172a">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:47123; object-src 'none'; base-uri 'self'">
   <title>Network Administrator</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
@@ -19,7 +19,7 @@
       <img src="icons/icon.svg" alt="" width="36" height="36">
       <span class="brand-text">
         <span id="app-name" class="app-name">Network Administrator</span>
-        <span id="app-version" class="app-version">v0.1.0</span>
+        <span id="app-version" class="app-version">v0.2.0</span>
       </span>
     </a>
   </header>
@@ -30,7 +30,7 @@
     </main>
   </div>
   <footer class="footer">
-    <span>Foundation release. Placeholder modules are clearly marked and perform no network operations.</span>
+    <span>Network Discovery works in the Android app or with the optional local agent. Other modules are placeholders and perform no network operations. Scan only networks you are authorized to administer.</span>
   </footer>
 </body>
 </html>

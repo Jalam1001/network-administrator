@@ -1,9 +1,11 @@
 import { APP_NAME, APP_VERSION } from "./version.js";
 import { MODULES, ICONS } from "./modules.js";
 import { instantiateCore, runSelfTest } from "./selftest.js";
+import { discoveryView, mountDiscovery, unmountDiscovery, updateDiscovery, discoveryAvailability }
+  from "./discovery/view.js";
 
 const state = {
-  wasm: { status: "loading", report: null, error: null, bytes: null },
+  wasm: { status: "loading", report: null, error: null, bytes: null, core: null },
 };
 
 const isAndroidApp = /NetworkAdministratorAndroid\//.test(navigator.userAgent);
@@ -18,6 +20,7 @@ async function loadWasm() {
     const res = await fetch("wasm/netadmin_core.wasm", { cache: "no-cache" });
     const bytes = res.headers.get("content-length");
     const core = await instantiateCore(res);
+    state.wasm.core = core;
     state.wasm.report = runSelfTest(core, APP_VERSION);
     state.wasm.bytes = bytes ? Number(bytes) : null;
     state.wasm.status = state.wasm.report.failed === 0 ? "ok" : "fail";
@@ -42,7 +45,7 @@ function wasmSummary() {
 function overallStatus() {
   const w = state.wasm.status;
   if (w === "loading") return { tone: "pending", text: "Starting up" };
-  if (w === "ok") return { tone: "good", text: "Foundation operational" };
+  if (w === "ok") return { tone: "good", text: "Operational" };
   return { tone: "bad", text: "Core problem detected" };
 }
 
@@ -69,6 +72,8 @@ function statusCard() {
         navigator.onLine ? "good" : "warn")}
       ${statusRow("Network modules", `${implemented} of ${MODULES.length} implemented`,
         implemented ? "good" : "warn")}
+      ${(() => { const d = discoveryAvailability(isAndroidApp);
+        return statusRow("Network Discovery scanning", d.text, d.tone); })()}
     </dl>
     <a class="text-link" href="#/system">View WASM self-test details</a>
   </section>`;
@@ -83,15 +88,15 @@ function homeView() {
           <span class="module-title">${esc(m.title)}</span>
           <span class="module-summary">${esc(m.summary)}</span>
         </span>
-        <span class="badge">Placeholder</span>
+        <span class="badge${m.implemented ? " ready" : ""}">${m.implemented ? "Available" : "Placeholder"}</span>
       </a>
     </li>`).join("");
   return `
     ${statusCard()}
     <section aria-labelledby="modules-h">
       <h2 id="modules-h" class="section-h">Modules</h2>
-      <p class="note">Version ${APP_VERSION} is a foundation release. Every module below is a
-      placeholder with no working network functions yet.</p>
+      <p class="note">Version ${APP_VERSION} adds Network Discovery. The other modules are
+      placeholders with no working network functions yet.</p>
       <ul class="module-grid">${cards}</ul>
     </section>`;
 }
@@ -165,6 +170,7 @@ function route() {
   const id = (location.hash.replace(/^#\/?/, "") || "").split(/[/?]/)[0];
   if (!id) return { id: "", title: "Dashboard", html: homeView };
   if (id === "system") return { id, title: "WASM self-test", html: systemView };
+  if (id === "discovery") return { id, title: "Network Discovery", html: () => discoveryView(viewCtx) };
   const m = MODULES.find((x) => x.id === id);
   if (m) return { id, title: m.title, html: () => moduleView(m) };
   return { id: "", title: "Not found", html: () =>
@@ -172,10 +178,20 @@ function route() {
 }
 
 let lastRoute = null;
+const viewCtx = { esc, ICONS, core: () => state.wasm.core };
+
 function render() {
   const r = route();
-  $("#main").innerHTML = r.html();
   $("#sidenav").innerHTML = navHtml(r.id);
+  // The discovery page keeps its own state and updates itself in place;
+  // re-rendering it would reset the range field mid-edit.
+  if (r.id === "discovery" && lastRoute === "discovery") {
+    updateDiscovery();
+    return;
+  }
+  if (lastRoute === "discovery") unmountDiscovery();
+  $("#main").innerHTML = r.html();
+  if (r.id === "discovery") mountDiscovery();
   document.title = r.id ? `${r.title} · ${APP_NAME}` : APP_NAME;
   const rerun = $("#rerun");
   if (rerun) rerun.addEventListener("click", () => {

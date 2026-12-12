@@ -21,6 +21,8 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
+import io.github.jalam1001.netadmin.discovery.DiscoveryEngine;
+
 /**
  * Thin native shell around the shared web dashboard.
  *
@@ -28,7 +30,11 @@ import java.util.Map;
  * reserved origin https://appassets.androidplatform.net/ by intercepting
  * requests, so the page gets a secure origin, ES modules and WebAssembly
  * work exactly as on GitHub Pages, and no file:// access is needed.
- * No external network requests are made in v0.1.
+ *
+ * Since v0.2 the native discovery engine is exposed to the page as
+ * window.NetAdminAndroid (see DiscoveryBridge). The page itself still cannot
+ * load anything from the network: every request that is not a bundled asset
+ * is refused, so only the bundled dashboard can call the bridge.
  */
 public class MainActivity extends Activity {
 
@@ -49,6 +55,7 @@ public class MainActivity extends Activity {
     }
 
     private WebView webView;
+    private DiscoveryEngine discovery;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +78,9 @@ public class MainActivity extends Activity {
                 + " NetworkAdministratorAndroid/" + BuildConfig.APP_VERSION);
 
         webView.setWebViewClient(new AssetClient());
+
+        discovery = new DiscoveryEngine(new AndroidPlatform(this), new DiscoveryEngine.Options());
+        webView.addJavascriptInterface(new DiscoveryBridge(discovery), "NetAdminAndroid");
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -124,6 +134,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (discovery != null) discovery.stop();
         if (webView != null) webView.destroy();
         super.onDestroy();
     }

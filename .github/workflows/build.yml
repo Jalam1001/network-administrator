@@ -43,7 +43,33 @@ jobs:
       - name: WASM execution test (Node)
         env:
           WASM_TEST_REPORT: build/wasm-test-report.json
-        run: node scripts/test-wasm.mjs dist/wasm/netadmin_core.wasm | tee build/wasm-test-report.txt
+        run: |
+          set -o pipefail
+          node scripts/test-wasm.mjs dist/wasm/netadmin_core.wasm | tee build/wasm-test-report.txt
+
+      - name: Local agent tests (Node, loopback only)
+        env:
+          AGENT_TEST_REPORT: build/agent-test-report.json
+        run: |
+          set -o pipefail
+          node backend/test/agent-test.mjs | tee build/agent-test-report.txt
+
+      - name: Discovery screen tests (jsdom)
+        env:
+          UI_TEST_REPORT: build/ui-test-report.json
+        run: |
+          set -o pipefail
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/ui" jsdom@25.0.1
+          JSDOM_DIR="$RUNNER_TEMP/ui" node tests/ui/discovery-ui.test.mjs | tee build/ui-test-report.txt
+
+      - name: Package local agent
+        run: |
+          v=$(tr -d ' \n' < VERSION)
+          d="netadmin-agent-v$v"
+          mkdir -p "build/$d/backend"
+          cp VERSION LICENSE "build/$d/"
+          cp -R backend/netadmin-agent.mjs backend/lib "build/$d/backend/"
+          (cd build && zip -qr "$d.zip" "$d" && sha256sum "$d.zip" > "$d.zip.sha256")
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +81,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: wasm-test-report
-          path: build/wasm-test-report.*
+          path: |
+            build/wasm-test-report.*
+            build/agent-test-report.*
+            build/ui-test-report.*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent
+          path: build/netadmin-agent-v*.zip*
+          if-no-files-found: error
 
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -81,9 +117,31 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK
+      - name: JVM unit tests and release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+
+      - name: Summarize unit tests
+        if: always()
+        run: |
+          mkdir -p out-tests
+          python3 - <<'PY' | tee out-tests/android-unit-test-report.txt
+          import glob, xml.etree.ElementTree as ET
+          total = fails = 0
+          for f in sorted(glob.glob("android/app/build/test-results/testReleaseUnitTest/*.xml")):
+              r = ET.parse(f).getroot()
+              for c in r.iter("testcase"):
+                  bad = c.find("failure") is not None or c.find("error") is not None
+                  total += 1; fails += bad
+                  print(("FAIL" if bad else "PASS") + "  " + c.get("classname").split(".")[-1] + "." + c.get("name"))
+          print(f"\n{total - fails}/{total} passed")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-unit-test-report
+          path: out-tests/
 
       - name: Rename and checksum APK
         run: |
@@ -100,10 +158,56 @@ jobs:
           path: out/
           if-no-files-found: error
 
+  emulator:
+    name: On-device discovery test (Android emulator)
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build test APKs
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+
+      - name: Run instrumented test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sh scripts/run-emulator-tests.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-test-report
+          path: build/emulator-test-log.txt
+
   pages:
     name: Deploy to GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, android]
+    needs: [web, android, emulator]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -118,7 +222,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [web, android]
+    needs: [web, android, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -135,26 +239,63 @@ jobs:
           name: wasm-test-report
           path: out/
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent
+          path: out/
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-unit-test-report
+          path: out/
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-test-report
+          path: out/
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           {
-            echo "Network Administrator $TAG (foundation release)."
+            echo "Network Administrator $TAG: Network Discovery."
             echo
-            echo "All nine modules are placeholders. No network scanning or remote administration is implemented."
+            echo "Adds one working module, Network Discovery. The other eight modules are still placeholders."
             echo
-            echo "Install: download network-administrator-$TAG.apk on an Android 8.0+ device and open it (allow installs from your browser or file manager when asked)."
+            echo "Android app: download network-administrator-$TAG.apk on an Android 8.0+ device and open it (allow installs from your browser or file manager when asked). It finds devices on the Wi-Fi or Ethernet network the phone is connected to, using ICMP, TCP connect, mDNS and NetBIOS. No root and no runtime permissions are needed. Scan only networks you administer or have permission to scan."
+            echo
+            echo "Desktop browsers cannot scan from a web page. To scan from the web dashboard, download netadmin-agent-$TAG.zip, unzip it and run: node netadmin-agent-$TAG/backend/netadmin-agent.mjs serve (Node 18 or newer, no install). It listens on 127.0.0.1 only."
+            echo
+            echo "Limitations, how each field is obtained, and real-network test steps: docs/DISCOVERY.md and docs/ACCEPTANCE-TEST.md in the repository."
+            echo
             echo "The APK is signed with a public development key committed to the repository; see README, Signing."
             echo
-            echo "WASM execution test from this build:"
+            echo "Test results from this build are attached (wasm, agent, ui, android unit and emulator reports)."
             echo
-            sed 's/^/    /' out/wasm-test-report.txt
-          } > notes.txt
+            echo "WASM and range checks:"
+            echo
+            tail -n 1 out/wasm-test-report.txt | sed 's/^/    /'
+            echo
+            echo "Android JVM unit tests:"
+            echo
+            tail -n 1 out/android-unit-test-report.txt | sed 's/^/    /'
+            echo
+            echo "Local agent tests:"
+            echo
+            tail -n 1 out/agent-test-report.txt | sed 's/^/    /'
+            echo
+            echo "Discovery screen tests:"
+            echo
+            tail -n 1 out/ui-test-report.txt | sed 's/^/    /'
+                    } > notes.txt
           files=("out/network-administrator-$TAG.apk" \
                  "out/network-administrator-$TAG.apk.sha256" \
-                 out/wasm-test-report.json)
+                 "out/netadmin-agent-$TAG.zip" \
+                 "out/netadmin-agent-$TAG.zip.sha256" \
+                 out/wasm-test-report.json out/agent-test-report.json out/ui-test-report.json \
+                 out/android-unit-test-report.txt out/emulator-test-log.txt)
           # The release may already exist when the tag was created from
           # GitHub's "Draft a new release" page; attach the build to it.
           if gh release view "$TAG" >/dev/null 2>&1; then

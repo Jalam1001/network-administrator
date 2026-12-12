@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- v0.1 needs no permissions. The dashboard is bundled locally and makes
-         no network requests. Network permissions arrive with the first
-         functional module. -->
+    <!-- Network Discovery (v0.2). All three are normal permissions, granted at
+         install with no prompt. No location, nearby-devices or root access.
+         INTERNET: open sockets for ICMP (ping socket), TCP, mDNS and NetBIOS
+         probes on the local network. The WebView still loads only bundled
+         assets (see MainActivity).
+         ACCESS_NETWORK_STATE: read the active network's address, prefix,
+         gateway and DNS servers.
+         CHANGE_WIFI_MULTICAST_STATE: hold a multicast lock during a scan so
+         mDNS replies are not filtered by the Wi-Fi driver. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
         android:allowBackup="false"
