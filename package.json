@@ -1,0 +1,12 @@
+{
+  "name": "network-administrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "No npm dependencies. These scripts only wrap the shell build steps.",
+  "scripts": {
+    "build": "sh scripts/build-wasm.sh && sh scripts/build-web.sh",
+    "test": "node scripts/test-wasm.mjs dist/wasm/netadmin_core.wasm",
+    "serve": "python3 -m http.server 8080 --directory dist"
+  }
+}

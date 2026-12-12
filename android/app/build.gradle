@@ -1,0 +1,70 @@
+plugins {
+    id "com.android.application"
+}
+
+// One version for the whole project, read from the repository's VERSION file.
+def appVersion = rootProject.file("../VERSION").text.trim()
+def (vMajor, vMinor, vPatch) = appVersion.tokenize(".").collect { it as int }
+
+// The web dashboard, assembled by scripts/build-web.sh, is bundled as-is.
+def webDist = rootProject.file("../dist")
+
+android {
+    namespace "io.github.jalam1001.netadmin"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.github.jalam1001.netadmin"
+        minSdk 26
+        targetSdk 35
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName appVersion
+        buildConfigField "String", "APP_VERSION", "\"${appVersion}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        // PUBLIC key committed to the repository so CI builds are installable
+        // and upgrade cleanly. It offers no security. See README, "Signing".
+        publicDev {
+            storeFile rootProject.file("keystore/public-dev.jks")
+            storePassword "netadmin-public"
+            keyAlias "netadmin-public"
+            keyPassword "netadmin-public"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.publicDev
+        }
+        debug {
+            signingConfig signingConfigs.publicDev
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [webDist]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register("checkWebDist") {
+    doLast {
+        if (!new File(webDist, "index.html").exists() ||
+                !new File(webDist, "wasm/netadmin_core.wasm").exists()) {
+            throw new GradleException("dist/ is missing. Run scripts/build-web.sh from the repository root first.")
+        }
+    }
+}
+preBuild.dependsOn("checkWebDist")
