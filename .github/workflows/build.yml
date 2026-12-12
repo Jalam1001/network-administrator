@@ -152,10 +152,17 @@ jobs:
             echo
             sed 's/^/    /' out/wasm-test-report.txt
           } > notes.txt
-          gh release create "$TAG" \
-            "out/network-administrator-$TAG.apk" \
-            "out/network-administrator-$TAG.apk.sha256" \
-            out/wasm-test-report.json \
-            --title "Network Administrator $TAG" \
-            --notes-file notes.txt \
-            --verify-tag
+          files=("out/network-administrator-$TAG.apk" \
+                 "out/network-administrator-$TAG.apk.sha256" \
+                 out/wasm-test-report.json)
+          # The release may already exist when the tag was created from
+          # GitHub's "Draft a new release" page; attach the build to it.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --title "Network Administrator $TAG" --notes-file notes.txt
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --title "Network Administrator $TAG" \
+              --notes-file notes.txt \
+              --verify-tag
+          fi
