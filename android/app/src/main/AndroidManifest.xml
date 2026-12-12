@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Network Discovery (v0.2). All three are normal permissions, granted at
-         install with no prompt. No location, nearby-devices or root access.
+    <!-- Network Discovery. All three are normal permissions, granted at install
+         with no prompt. No location, nearby-devices or root access.
          INTERNET: open sockets for ICMP (ping socket), TCP, mDNS and NetBIOS
-         probes on the local network. The WebView still loads only bundled
-         assets (see MainActivity).
+         probes on the local network.
          ACCESS_NETWORK_STATE: read the active network's address, prefix,
          gateway and DNS servers.
          CHANGE_WIFI_MULTICAST_STATE: hold a multicast lock during a scan so
@@ -16,6 +15,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -23,8 +23,8 @@
         android:theme="@style/AppTheme">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

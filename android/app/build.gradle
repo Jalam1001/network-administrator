@@ -1,30 +1,30 @@
 plugins {
     id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
 }
 
 // One version for the whole project, read from the repository's VERSION file.
 def appVersion = rootProject.file("../VERSION").text.trim()
 def (vMajor, vMinor, vPatch) = appVersion.tokenize(".").collect { it as int }
 
-// The web dashboard, assembled by scripts/build-web.sh, is bundled as-is.
-def webDist = rootProject.file("../dist")
-
 android {
     namespace "io.github.jalam1001.netadmin"
     compileSdk 35
 
     defaultConfig {
+        // Same application id and signing key as v0.1 and v0.2, so v0.3 installs over them.
         applicationId "io.github.jalam1001.netadmin"
         minSdk 26
         targetSdk 35
         versionCode vMajor * 10000 + vMinor * 100 + vPatch
         versionName appVersion
-        buildConfigField "String", "APP_VERSION", "\"${appVersion}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
         buildConfig true
+        compose true
     }
 
     signingConfigs {
@@ -40,17 +40,13 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             signingConfig signingConfigs.publicDev
         }
         debug {
             signingConfig signingConfigs.publicDev
-        }
-    }
-
-    sourceSets {
-        main {
-            assets.srcDirs = [webDist]
         }
     }
 
@@ -69,22 +65,36 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-}
 
-// The app has no dependencies. These are for tests only: JUnit for the
-// engine's JVM unit tests, AndroidX Test for the on-device tests in CI.
-dependencies {
-    testImplementation "junit:junit:4.13.2"
-    androidTestImplementation "androidx.test:runner:1.6.2"
-    androidTestImplementation "androidx.test.ext:junit:1.2.1"
-}
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 
-tasks.register("checkWebDist") {
-    doLast {
-        if (!new File(webDist, "index.html").exists() ||
-                !new File(webDist, "wasm/netadmin_core.wasm").exists()) {
-            throw new GradleException("dist/ is missing. Run scripts/build-web.sh from the repository root first.")
+    packaging {
+        resources {
+            excludes += ["/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json"]
         }
     }
 }
-preBuild.dependsOn("checkWebDist")
+
+dependencies {
+    def composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation composeBom
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.activity:activity-compose:1.9.3"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.7"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+
+    // JVM unit tests: the discovery engine and its packet code, no Android needed.
+    testImplementation "junit:junit:4.13.2"
+
+    // On-device tests (emulator in CI): engine on a real network stack, SQLite store, Compose UI.
+    androidTestImplementation composeBom
+    androidTestImplementation "androidx.compose.ui:ui-test-junit4"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
+}

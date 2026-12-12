@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Administrator for Android</title>
+<meta name="description" content="Network Administrator is a native Android app for administering local networks. Version v0.3.0 finds devices on the network your phone is connected to, without root.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="32" height="32"> Network Administrator</a>
+    <nav><a href="#features">Features</a> <a href="#install">Install</a> <a href="#releases">Releases</a> <a href="https://github.com/Jalam1001/network-administrator">GitHub</a></nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <p class="kicker">Native Android app · current release v0.3.0</p>
+    <h1>Network Administrator</h1>
+    <p class="lead">Administer the local networks you are responsible for from an Android phone or tablet. Version v0.3.0 finds the devices on the Wi-Fi or Ethernet network your device is connected to: their addresses, names, MAC addresses where Android allows it, and how each one answered. No root, no account, no cloud service.</p>
+    <p class="cta">
+      <a class="button" id="download" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.3.0/network-administrator-v0.3.0.apk">Download the APK (v0.3.0)</a>
+      <a class="button secondary" href="https://github.com/Jalam1001/network-administrator">Source on GitHub</a>
+    </p>
+    <p class="small">For Android 13 and later (it also installs on Android 8.0 and up). <a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.3.0/network-administrator-v0.3.0.apk.sha256">SHA-256 checksum</a> · <a href="https://github.com/Jalam1001/network-administrator/releases/tag/v0.3.0">Release notes and test reports</a></p>
+    <p class="small">This website is documentation and downloads only. The app itself runs on Android.</p>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="muted">Taken automatically by the build pipeline from the release APK on an Android 15 (API 35) emulator, on the emulator's own virtual network.</p>
+    <div class="shots">
+      <figure><img src="screenshots/01-dashboard.png" alt="Dashboard with the status card and the nine module categories" loading="lazy" width="270" height="600"><figcaption>Dashboard</figcaption></figure>
+      <figure><img src="screenshots/02-discovery.png" alt="Network Discovery showing this device's network: interface, address, subnet and gateway" loading="lazy" width="270" height="600"><figcaption>This device's network</figcaption></figure>
+      <figure><img src="screenshots/03-results.png" alt="Scan results listing the devices found" loading="lazy" width="270" height="600"><figcaption>Scan results</figcaption></figure>
+      <figure><img src="screenshots/05-results-dark.png" alt="Network Discovery in dark theme" loading="lazy" width="270" height="600"><figcaption>Dark theme</figcaption></figure>
+      <figure><img src="screenshots/04-placeholder.png" alt="A planned module's page listing what it will do" loading="lazy" width="270" height="600"><figcaption>A planned module</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap two">
+    <div>
+      <h2>Implemented in v0.3.0</h2>
+      <h3>Network Discovery</h3>
+      <ul>
+        <li>This device's network: interface, IPv4 address, subnet, default gateway, DNS servers and connection type, updated when the network changes.</li>
+        <li>Range field prefilled with your subnet, checked as you type. Only private, link-local and loopback ranges of up to 1024 addresses can be scanned.</li>
+        <li>A scan starts only after you confirm that you administer the network or have permission to scan it.</li>
+        <li>Finds devices with ICMP echo, TCP connect to common ports, and mDNS.</li>
+        <li>Names from reverse DNS, mDNS and NetBIOS; MAC addresses from NetBIOS; the gateway and this device are marked.</li>
+        <li>Start, Stop and Refresh, live progress and elapsed time. The app stays usable while a scan runs.</li>
+        <li>The last result is saved on the device and can be cleared.</li>
+        <li>Each result says how it was obtained. Unknown values are shown as Unknown, never guessed.</li>
+      </ul>
+      <h3>Dashboard</h3>
+      <ul>
+        <li>Status card and all nine module categories, light and dark themes, phone and tablet layouts.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Planned</h2>
+      <p class="muted">These modules appear on the dashboard with their plans but are not implemented yet.</p>
+      <ul>
+        <li>Network Topology</li>
+        <li>Device Inventory</li>
+        <li>Network Diagnostics</li>
+        <li>Remote Administration</li>
+        <li>Service Monitoring</li>
+        <li>Resource Monitoring</li>
+        <li>VPN Management</li>
+        <li>Settings</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install on Android</h2>
+    <ol>
+      <li>On your Android device, open this page and tap <strong>Download the APK</strong>.</li>
+      <li>Open the downloaded file. If Android asks, allow your browser or file manager to install unknown apps (Settings, Apps, Special app access, Install unknown apps), then go back and tap Install.</li>
+      <li>Open Network Administrator from your app list.</li>
+    </ol>
+    <p>It installs over v0.1.0 and v0.2.0 without uninstalling them first: the app id and signing key are the same. The APK is signed with a public development key that is published in the repository, so the signature shows the APK came from this project's build, not that it is protected from others who have the key.</p>
+    <p>From a computer with <a href="https://developer.android.com/tools/adb">adb</a>:</p>
+    <pre><code>curl -LO https://github.com/Jalam1001/network-administrator/releases/download/v0.3.0/network-administrator-v0.3.0.apk
+curl -LO https://github.com/Jalam1001/network-administrator/releases/download/v0.3.0/network-administrator-v0.3.0.apk.sha256
+sha256sum -c network-administrator-v0.3.0.apk.sha256
+adb install -r network-administrator-v0.3.0.apk</code></pre>
+  </div>
+</section>
+
+<section id="permissions">
+  <div class="wrap two">
+    <div>
+      <h2>Android permissions</h2>
+      <p>Three normal permissions, granted at install with no prompt. No location, contacts, storage, nearby devices or root.</p>
+      <ul>
+        <li><strong>Internet</strong> (INTERNET): open the sockets used to probe devices on the local network.</li>
+        <li><strong>View network connections</strong> (ACCESS_NETWORK_STATE): read the active network's address, subnet, gateway and DNS servers.</li>
+        <li><strong>Allow Wi-Fi multicast reception</strong> (CHANGE_WIFI_MULTICAST_STATE): receive mDNS answers during a scan.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Known limitations</h2>
+      <ul>
+        <li>Android does not let apps read the ARP table (Android 10 and later), so most devices show MAC address Unknown. MAC addresses come only from Windows and Samba hosts that answer NetBIOS.</li>
+        <li>Android does not give apps the phone's own Wi-Fi MAC address.</li>
+        <li>No manufacturer names: no openly licensed MAC vendor database is bundled.</li>
+        <li>Phones and laptops with firewalls may not answer any probe and can be missed.</li>
+        <li>With a VPN on, Android reports the VPN as the active network. Turn the VPN off to scan the Wi-Fi.</li>
+        <li>With Private DNS on, reverse DNS names from your router are usually not available.</li>
+        <li>IPv4 only. Scans are limited to 1024 addresses.</li>
+        <li>Tested automatically on Android 13 and 15 emulators. Not yet tested on a physical device for this release.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="releases">
+  <div class="wrap">
+    <h2>Release history</h2>
+    <dl class="history">
+      <dt><a href="https://github.com/Jalam1001/network-administrator/releases/tag/v0.3.0">v0.3.0</a> <span class="tag">current</span></dt>
+      <dd>Rebuilt as a native Android app in Kotlin and Jetpack Compose. The web app, WebView, JavaScript bridge, WASM core and desktop agent were removed. Same dashboard and Network Discovery features; scans run on Kotlin coroutines and the last result is stored in SQLite. Automated tests on Android 13 and 15 emulators, including an upgrade from v0.2.0.</dd>
+      <dt><a href="https://github.com/Jalam1001/network-administrator/releases/tag/v0.2.0">v0.2.0</a> · 12 December 2026</dt>
+      <dd>Network Discovery: interface detection, device discovery with ICMP, TCP, mDNS and NetBIOS, scan controls and saved results, in the Android app and a web dashboard with a local agent.</dd>
+      <dt><a href="https://github.com/Jalam1001/network-administrator/releases/tag/v0.1.0">v0.1.0</a> · 12 December 2026</dt>
+      <dd>Foundation: dashboard with nine placeholder modules, Android APK and web dashboard.</dd>
+    </dl>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Network Administrator · <a href="https://github.com/Jalam1001/network-administrator">github.com/Jalam1001/network-administrator</a> · <a href="https://github.com/Jalam1001/network-administrator/blob/main/LICENSE">License</a></p>
+    <p class="small">Scan only networks you administer or have permission to scan.</p>
+  </div>
+</footer>
+</body>
+</html>

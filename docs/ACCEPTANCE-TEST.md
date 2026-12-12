@@ -1,4 +1,6 @@
-# v0.2.0 acceptance test on a real network
+# v0.3.0 acceptance test on a physical Android device
+
+The automated tests run on Android emulators. These steps cover what only a real phone or tablet on a real network can show.
 
 These steps check Network Discovery on a network you administer, such as your home Wi-Fi. Scan only networks you are authorized to administer. Each step says what you should see. Write down anything that differs.
 
@@ -6,16 +8,18 @@ Before you start, have the router's admin page open, or another way to list the 
 
 ## 1. Install the APK
 
-On the phone, open the v0.2.0 release page:
+Use a phone or tablet with Android 13 or later. If v0.2.0 is installed, leave it installed: this also tests the upgrade.
 
-https://github.com/Jalam1001/network-administrator/releases/tag/v0.2.0
+On the device, open https://jalam1001.github.io/network-administrator/ and tap Download the APK, or open the v0.3.0 release page:
 
-Download network-administrator-v0.2.0.apk and open it. It installs over v0.1.0. Android should not ask for any permission at install or when the app opens.
+https://github.com/Jalam1001/network-administrator/releases/tag/v0.3.0
+
+Open network-administrator-v0.3.0.apk. Android should offer Update if v0.2.0 is installed, and Install otherwise. Android should not ask for any permission at install or when the app opens.
 
 Optional, from a computer with adb (one command at a time):
 
 ```
-adb install -r network-administrator-v0.2.0.apk
+adb install -r network-administrator-v0.3.0.apk
 ```
 
 ```
@@ -24,22 +28,24 @@ adb shell dumpsys package io.github.jalam1001.netadmin | grep -A4 "requested per
 
 Expected: INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE, and nothing else.
 
-## 2. Check that v0.1 still works
+## 2. Dashboard
 
-Open the app. The dashboard shows System status with "WASM core: Self-test 9/9 passed" and "Network modules: 1 of 9 implemented". Network Discovery has the badge Available; the other eight say Placeholder and their pages still say Not implemented. Open View WASM self-test details: 9 of 9 checks pass.
+Open the app. The header shows Network Administrator and v0.3.0. System status shows App runtime "Native Android (Kotlin, Jetpack Compose)", Connectivity "Online (Wi-Fi)", "Network modules: 1 of 9 implemented" and "Network Discovery scanning: Available (native)". Nine module cards follow. Network Discovery has the badge Available; the other eight say Placeholder.
+
+Open each placeholder module: its page says Not implemented and lists its planned scope. Return with the Dashboard link, with the system Back gesture, and by tapping the header. Rotate the device: the page you are on stays open. Turn on dark theme in Android's settings: the app follows it.
 
 ## 3. Network details
 
 Connect the phone to your Wi-Fi (turn off any VPN). Open Network Discovery.
 
-Expected: "Native discovery available". Under This device's network: Interface (usually wlan0), the phone's IPv4 address, the subnet (for example 192.168.1.0/24), the default gateway (the router's address), Connection Wi-Fi, and DNS servers. Compare the address and gateway with Settings, Wi-Fi, your network, on the phone. A note says Android does not give apps the device's own MAC address.
+Expected: the card says "Native discovery available". Under This device's network: Interface (usually wlan0), the phone's IPv4 address, the subnet (for example 192.168.1.0/24), the default gateway (the router's address), Connection Wi-Fi, and DNS servers. Compare the address and gateway with Settings, Wi-Fi, your network, on the phone. A note says Android does not give apps the device's own MAC address.
 
 ## 4. Range checks
 
 The range field is prefilled with your subnet. Type each of these and read the line under the field; Start Scan should be disabled for the bad ones:
 
 8.8.8.0/24: "Only private ... addresses can be scanned."
-10.0.0.0/16: "Too many addresses. One scan covers at most 1024 addresses."
+10.0.0.0/16: "Too many addresses. One scan covers at most 1024 addresses (a /22)."
 192.168.1.50-192.168.1.10: "The end of the range comes before the start."
 192.168.1.10-20: "11 addresses: 192.168.1.10 to 192.168.1.20" (with your own prefix)
 
@@ -50,6 +56,8 @@ Put your own subnet back.
 Leave the authorization box unticked: Start Scan is disabled. Tick it. Tap Start Scan.
 
 Expected while it runs: the progress bar fills, "N / 254 probed" counts up, Elapsed time and Devices found update. On a /24 the scan should finish in roughly 10 to 40 seconds.
+
+While it runs, go back to the dashboard, open a placeholder module, and open Network Discovery again. Every screen should respond at once, and the scan should still be running when you return.
 
 Expected at the end: "Scan complete: N devices. Results saved on this device." The list includes the router (tagged Default gateway) and this phone (tagged This device). Compare the list with the router's list of connected devices:
 
@@ -78,38 +86,16 @@ Expected: network details are re-read, every listed device is probed again, the 
 
 ## 8. Saved results
 
-Close the app completely (swipe it away) and open it again, then open Network Discovery.
+Close the app completely (swipe it away from recent apps) and open it again, then open Network Discovery.
 
 Expected: "Saved results from <date and time>: N devices in <range>" with the list from the last scan. Clear saved results removes it.
 
-## 9. Web dashboard in a browser
+## 9. Website
 
-Open https://jalam1001.github.io/network-administrator/ on a computer.
+On a computer or the phone, open https://jalam1001.github.io/network-administrator/.
 
-Expected: the dashboard shows version v0.2.0. Network Discovery says "Scanning is not possible from a web page", lists what is available in the browser and what is not, and offers Connect to local agent. The range field still checks ranges. No devices are shown unless you scanned earlier in this browser.
-
-## 10. Optional: local agent on a computer
-
-On a computer on the same network, with Node 18 or newer, download netadmin-agent-v0.2.0.zip from the release, unzip it, and run (one command at a time):
-
-```
-node netadmin-agent-v0.2.0/backend/netadmin-agent.mjs info
-```
-
-Expected: your interface, address, subnet, gateway and a default range.
-
-```
-node netadmin-agent-v0.2.0/backend/netadmin-agent.mjs scan
-```
-
-Expected: a scan of the default range printed in the terminal. On a computer, MAC addresses should be filled in for most devices on the same subnet (from the ARP table), so compare them with the router's list.
-
-```
-node netadmin-agent-v0.2.0/backend/netadmin-agent.mjs serve
-```
-
-Then in Chrome, Edge or Firefox on the same computer, open the dashboard, go to Network Discovery and choose Connect to local agent. Allow local network access if the browser asks. Expected: "Connected to local agent 0.2.0", the computer's network details, and scans that behave as in steps 5 to 8. Stop the agent with Ctrl+C.
+Expected: a product page for v0.3.0 with screenshots, a Download the APK button that downloads network-administrator-v0.3.0.apk, links to the repository and the release notes, and the permissions and limitations. It does not scan.
 
 ## What to send back
 
-For each step: passed or failed, and for failures what you saw. For step 5: how many devices the router lists, how many the scan found, and the IP of any device the scan listed that the router does not know. The phone model and Android version.
+For each step: passed or failed, and for failures what you saw. For step 5: how many devices the router lists, how many the scan found, and the IP of any device the scan listed that the router does not know. The phone model and Android version, and whether v0.2.0 was installed before step 1.

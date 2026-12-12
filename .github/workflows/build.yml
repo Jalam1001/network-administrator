@@ -1,4 +1,4 @@
-name: Build, test and deploy
+name: Build, test and release
 
 on:
   push:
@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  web:
-    name: WASM core and web dashboard
+  android:
+    name: Unit tests and release APK
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -24,91 +24,13 @@ jobs:
       - name: Check version is consistent
         run: sh scripts/check-version.sh
 
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: rustup show active-toolchain || rustup toolchain install
-
-      - name: Rust unit tests
-        run: cargo test --manifest-path core/Cargo.toml --locked
-
-      - name: Build WASM core
-        run: sh scripts/build-wasm.sh
-
-      - name: Assemble dashboard
-        run: sh scripts/build-web.sh
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: WASM execution test (Node)
-        env:
-          WASM_TEST_REPORT: build/wasm-test-report.json
+      - name: Check the source has no WebView, JavaScript bridge or WASM
         run: |
-          set -o pipefail
-          node scripts/test-wasm.mjs dist/wasm/netadmin_core.wasm | tee build/wasm-test-report.txt
-
-      - name: Local agent tests (Node, loopback only)
-        env:
-          AGENT_TEST_REPORT: build/agent-test-report.json
-        run: |
-          set -o pipefail
-          node backend/test/agent-test.mjs | tee build/agent-test-report.txt
-
-      - name: Discovery screen tests (jsdom)
-        env:
-          UI_TEST_REPORT: build/ui-test-report.json
-        run: |
-          set -o pipefail
-          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/ui" jsdom@25.0.1
-          JSDOM_DIR="$RUNNER_TEMP/ui" node tests/ui/discovery-ui.test.mjs | tee build/ui-test-report.txt
-
-      - name: Package local agent
-        run: |
-          v=$(tr -d ' \n' < VERSION)
-          d="netadmin-agent-v$v"
-          mkdir -p "build/$d/backend"
-          cp VERSION LICENSE "build/$d/"
-          cp -R backend/netadmin-agent.mjs backend/lib "build/$d/backend/"
-          (cd build && zip -qr "$d.zip" "$d" && sha256sum "$d.zip" > "$d.zip.sha256")
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
-          include-hidden-files: true
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wasm-test-report
-          path: |
-            build/wasm-test-report.*
-            build/agent-test-report.*
-            build/ui-test-report.*
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: agent
-          path: build/netadmin-agent-v*.zip*
-          if-no-files-found: error
-
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        with:
-          path: dist/
-
-  android:
-    name: Android APK
-    needs: web
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
+          if grep -rnE 'android\.webkit|addJavascriptInterface|@JavascriptInterface|\.wasm\b|WebAssembly' android/app/src android/app/build.gradle; then
+            echo "Found web runtime code (listed above)"; exit 1
+          fi
+          for d in web core backend; do [ ! -e "$d" ] || { echo "$d/ should not exist"; exit 1; }; done
+          echo "no WebView, JavaScript bridge or WASM in the Android source"
 
       - uses: actions/setup-java@v4
         with:
@@ -129,12 +51,11 @@ jobs:
           import glob, xml.etree.ElementTree as ET
           total = fails = 0
           for f in sorted(glob.glob("android/app/build/test-results/testReleaseUnitTest/*.xml")):
-              r = ET.parse(f).getroot()
-              for c in r.iter("testcase"):
+              for c in ET.parse(f).getroot().iter("testcase"):
                   bad = c.find("failure") is not None or c.find("error") is not None
                   total += 1; fails += bad
                   print(("FAIL" if bad else "PASS") + "  " + c.get("classname").split(".")[-1] + "." + c.get("name"))
-          print(f"\n{total - fails}/{total} passed")
+          print(f"\n{total - fails}/{total} JVM unit tests passed")
           PY
 
       - uses: actions/upload-artifact@v4
@@ -143,14 +64,30 @@ jobs:
           name: android-unit-test-report
           path: out-tests/
 
-      - name: Rename and checksum APK
+      - name: Rename, checksum and verify APK
         run: |
+          set -o pipefail
           v=$(tr -d ' \n' < VERSION)
+          apk="network-administrator-v$v.apk"
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/network-administrator-v$v.apk"
-          (cd out && sha256sum "network-administrator-v$v.apk" > "network-administrator-v$v.apk.sha256")
-          ls -l out
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -n1)/apksigner verify --print-certs "out/network-administrator-v$v.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/$apk"
+          (cd out && sha256sum "$apk" > "$apk.sha256")
+          bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          {
+            echo "APK: $apk"
+            echo "Size: $(wc -c < "out/$apk") bytes"
+            echo "SHA-256: $(cut -d' ' -f1 "out/$apk.sha256")"
+            echo
+            "$bt/aapt2" dump badging "out/$apk" | grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion|uses-permission|launchable-activity)"
+            echo
+            "$bt/apksigner" verify --print-certs "out/$apk"
+            echo
+            echo "APK contents check:"
+            if unzip -l "out/$apk" | grep -E '\.(wasm|js|html)$'; then echo "FAIL: web assets in APK"; exit 1; fi
+            rm -rf dex && mkdir dex && unzip -q -o "out/$apk" 'classes*.dex' -d dex
+            if grep -l -a -E 'Landroid/webkit/|JavascriptInterface' dex/*.dex; then echo "FAIL: WebView classes referenced in dex"; exit 1; fi
+            echo "no .wasm, .js or .html files; no android.webkit or JavascriptInterface references in the dex code"
+          } | tee out/apk-report.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -159,17 +96,21 @@ jobs:
           if-no-files-found: error
 
   emulator:
-    name: On-device discovery test (Android emulator)
-    needs: web
+    name: Emulator tests (API ${{ matrix.api }})
+    needs: android
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 35]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: dist
-          path: dist/
+          name: apk
+          path: apk/
 
       - uses: actions/setup-java@v4
         with:
@@ -188,26 +129,28 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
-      - name: Run instrumented test on emulator
+      - name: Instrumented tests, then the release APK (upgrade from v0.2.0, real UI run)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sh scripts/run-emulator-tests.sh
+          script: sh scripts/run-emulator-tests.sh; a=$?; sh scripts/release-apk-checks.sh apk/network-administrator-v$(tr -d ' \n' < VERSION).apk build/emulator --screenshots; b=$?; echo "instrumented=$a release-apk=$b"; [ $a -eq 0 ] && [ $b -eq 0 ]
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-test-report
-          path: build/emulator-test-log.txt
+          name: emulator-api${{ matrix.api }}
+          path: build/emulator/
 
   pages:
-    name: Deploy to GitHub Pages
+    name: Deploy product website
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, android, emulator]
+    needs: [android, emulator]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -216,13 +159,33 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-api35
+          path: shots/
+
+      - name: Add emulator screenshots from this build
+        run: |
+          mkdir -p site/screenshots
+          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark; do
+            test -s "shots/$f.png" || { echo "missing screenshot $f.png"; exit 1; }
+            cp "shots/$f.png" site/screenshots/
+          done
+          ls -l site site/screenshots
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+
       - id: deploy
         uses: actions/deploy-pages@v4
 
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [web, android, emulator]
+    needs: [android, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -236,74 +199,58 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: wasm-test-report
-          path: out/
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: agent
-          path: out/
-
-      - uses: actions/download-artifact@v4
-        with:
           name: android-unit-test-report
           path: out/
 
       - uses: actions/download-artifact@v4
         with:
-          name: emulator-test-report
-          path: out/
+          name: emulator-api33
+          path: emu33/
 
-      - name: Create release
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-api35
+          path: emu35/
+
+      - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          for a in 33 35; do
+            cp "emu$a/instrumented-log.txt" "out/emulator-api$a-instrumented-tests.txt"
+            cp "emu$a/release-apk-checks.txt" "out/emulator-api$a-release-apk-checks.txt"
+          done
           {
-            echo "Network Administrator $TAG: Network Discovery."
+            echo "Network Administrator $TAG: native Android app."
             echo
-            echo "Adds one working module, Network Discovery. The other eight modules are still placeholders."
+            echo "The app is now fully native: Kotlin, Jetpack Compose and Android networking APIs. The web app, WebView, JavaScript bridge, WASM core and desktop agent are gone. The dashboard keeps its nine module categories; Network Discovery is the one working module, as in v0.2.0, and the other eight are still placeholders."
             echo
-            echo "Android app: download network-administrator-$TAG.apk on an Android 8.0+ device and open it (allow installs from your browser or file manager when asked). It finds devices on the Wi-Fi or Ethernet network the phone is connected to, using ICMP, TCP connect, mDNS and NetBIOS. No root and no runtime permissions are needed. Scan only networks you administer or have permission to scan."
-            echo
-            echo "Desktop browsers cannot scan from a web page. To scan from the web dashboard, download netadmin-agent-$TAG.zip, unzip it and run: node netadmin-agent-$TAG/backend/netadmin-agent.mjs serve (Node 18 or newer, no install). It listens on 127.0.0.1 only."
-            echo
-            echo "Limitations, how each field is obtained, and real-network test steps: docs/DISCOVERY.md and docs/ACCEPTANCE-TEST.md in the repository."
+            echo "Install: download network-administrator-$TAG.apk on an Android device (Android 13 or later is the supported target; it also installs on Android 8.0+), open it and allow installs from your browser or file manager when asked. It installs over v0.1.0 and v0.2.0 (same app id and signing key). No root and no runtime permissions. Scan only networks you administer or have permission to scan."
             echo
             echo "The APK is signed with a public development key committed to the repository; see README, Signing."
             echo
-            echo "Test results from this build are attached (wasm, agent, ui, android unit and emulator reports)."
+            echo "SHA-256: $(cut -d' ' -f1 out/network-administrator-$TAG.apk.sha256)"
             echo
-            echo "WASM and range checks:"
+            echo "Automated results from this build (files attached):"
             echo
-            tail -n 1 out/wasm-test-report.txt | sed 's/^/    /'
+            echo "    JVM unit tests: $(tail -n 1 out/android-unit-test-report.txt)"
+            for a in 33 35; do
+              echo "    Emulator API $a: $(grep 'instrumented tests passed' out/emulator-api$a-instrumented-tests.txt); upgrade from v0.2.0 and UI scan: $(grep -o 'RESULT: [A-Z]*' out/emulator-api$a-release-apk-checks.txt | tail -n1)"
+            done
             echo
-            echo "Android JVM unit tests:"
-            echo
-            tail -n 1 out/android-unit-test-report.txt | sed 's/^/    /'
-            echo
-            echo "Local agent tests:"
-            echo
-            tail -n 1 out/agent-test-report.txt | sed 's/^/    /'
-            echo
-            echo "Discovery screen tests:"
-            echo
-            tail -n 1 out/ui-test-report.txt | sed 's/^/    /'
-                    } > notes.txt
-          files=("out/network-administrator-$TAG.apk" \
-                 "out/network-administrator-$TAG.apk.sha256" \
-                 "out/netadmin-agent-$TAG.zip" \
-                 "out/netadmin-agent-$TAG.zip.sha256" \
-                 out/wasm-test-report.json out/agent-test-report.json out/ui-test-report.json \
-                 out/android-unit-test-report.txt out/emulator-test-log.txt)
-          # The release may already exist when the tag was created from
-          # GitHub's "Draft a new release" page; attach the build to it.
+            echo "Not yet checked on a physical Android device. Limitations: docs/DISCOVERY.md. Real-network test steps: docs/ACCEPTANCE-TEST.md."
+          } > notes.txt
+          cat notes.txt
+          files=("out/network-administrator-$TAG.apk" "out/network-administrator-$TAG.apk.sha256" \
+                 out/apk-report.txt out/android-unit-test-report.txt \
+                 out/emulator-api33-instrumented-tests.txt out/emulator-api33-release-apk-checks.txt \
+                 out/emulator-api35-instrumented-tests.txt out/emulator-api35-release-apk-checks.txt)
+          # The release may already exist when the tag was created from GitHub's
+          # "Draft a new release" page; attach the build to it.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
             gh release edit "$TAG" --title "Network Administrator $TAG" --notes-file notes.txt
           else
-            gh release create "$TAG" "${files[@]}" \
-              --title "Network Administrator $TAG" \
-              --notes-file notes.txt \
-              --verify-tag
+            gh release create "$TAG" "${files[@]}" --title "Network Administrator $TAG" --notes-file notes.txt --verify-tag
           fi

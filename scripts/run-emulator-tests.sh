@@ -1,10 +1,11 @@
 #!/usr/bin/env sh
-# Runs the instrumented discovery test on a running emulator or device and
-# saves what the test logged (tag NetAdminTest) to build/emulator-test-log.txt.
-# Used by CI; also works locally with a device attached (adb devices).
+# Runs the instrumented tests (engine on the device network stack, SQLite
+# store, Compose dashboard and discovery screens) on a running emulator or
+# device, and saves what they logged to build/emulator/instrumented-log.txt.
+# Used by CI; also works locally with one device attached (adb devices).
 set -u
 cd "$(dirname "$0")/.."
-mkdir -p build
+mkdir -p build/emulator
 adb logcat -c || true
 (cd android && ./gradlew --no-daemon connectedDebugAndroidTest)
 status=$?
@@ -12,7 +13,18 @@ status=$?
   echo "Device: $(adb shell getprop ro.product.model | tr -d '\r') Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
   echo "Gradle connectedDebugAndroidTest exit status: $status"
   echo
+  python3 - <<'PY'
+import glob, xml.etree.ElementTree as ET
+total = fails = 0
+for f in sorted(glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)):
+    for c in ET.parse(f).getroot().iter("testcase"):
+        bad = c.find("failure") is not None or c.find("error") is not None
+        total += 1; fails += bad
+        print(("FAIL" if bad else "PASS") + "  " + c.get("classname").split(".")[-1] + "." + c.get("name"))
+print(f"\n{total - fails}/{total} instrumented tests passed")
+PY
+  echo
   adb logcat -d -s NetAdminTest:I TestRunner:I
-} > build/emulator-test-log.txt 2>&1
-cat build/emulator-test-log.txt
+} > build/emulator/instrumented-log.txt 2>&1
+cat build/emulator/instrumented-log.txt
 exit $status

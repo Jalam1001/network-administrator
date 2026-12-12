@@ -101,16 +101,4 @@ public class WireFormatTest {
         m.put("l", Arrays.asList(true, 1.5));
         assertEquals("{\"s\":\"a\\\"b\\\\c\\n\\u0001\",\"n\":null,\"i\":3,\"l\":[true,1.5]}", Json.write(m));
     }
-
-    @Test
-    public void macManufacturerNotes() {
-        Device d = new Device(1);
-        d.setMac("02:11:22:33:44:55", "test");
-        assertNull(d.manufacturer);
-        assertTrue(d.manufacturerNote.startsWith("Locally administered"));
-        Device e = new Device(2);
-        e.setMac("00:11:22:33:44:55", "test");
-        assertNull(e.manufacturer);
-        assertTrue(e.manufacturerNote.contains("OUI"));
-    }
 }

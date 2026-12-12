@@ -1,15 +1,13 @@
 #!/usr/bin/env sh
-# Fail if the version is not identical everywhere it is declared.
+# Fail if the version is not consistent: VERSION is the single source (the
+# Android build reads it), the product site shows it, and a release tag must match.
 set -eu
 cd "$(dirname "$0")/.."
 v=$(tr -d ' \n' < VERSION)
-cargo_v=$(sed -n 's/^version = "\(.*\)"/\1/p' core/Cargo.toml | head -n1)
-web_v=$(sed -n 's/.*APP_VERSION = "\(.*\)".*/\1/p' web/js/version.js)
-pkg_v=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' package.json | head -n1)
 status=0
-[ "$cargo_v" = "$v" ] || { echo "core/Cargo.toml has $cargo_v, VERSION has $v"; status=1; }
-[ "$web_v" = "$v" ] || { echo "web/js/version.js has $web_v, VERSION has $v"; status=1; }
-[ "$pkg_v" = "$v" ] || { echo "package.json has $pkg_v, VERSION has $v"; status=1; }
+echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "VERSION '$v' is not MAJOR.MINOR.PATCH"; status=1; }
+grep -q "v$v" site/index.html || { echo "site/index.html does not mention v$v"; status=1; }
+grep -q "v$v" README.md || { echo "README.md does not mention v$v"; status=1; }
 if [ -n "${GITHUB_REF_NAME:-}" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
   [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "tag $GITHUB_REF_NAME does not match v$v"; status=1; }
 fi
