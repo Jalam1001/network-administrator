@@ -70,14 +70,37 @@ def screen_height():
 H = None
 
 
+def describe(root):
+    pkgs = sorted({n.get("package", "") for n in root.iter("node")})
+    texts = [t for t in (n.get("text", "") for n in root.iter("node")) if t][:25]
+    return f"packages on screen {pkgs}; texts {texts}"
+
+
+def dismiss_system_dialog(root):
+    """Emulators on CI runners sometimes show "System UI isn't responding" and
+    similar dialogs from other apps. Tap Wait so the app underneath is reachable."""
+    for n in root.iter("node"):
+        if n.get("resource-id", "") in ("android:id/aerr_wait", "android:id/aerr_close") or \
+                (n.get("package") == "android" and n.get("text") in ("Wait", "OK")):
+            x, y, _, _ = center(n)
+            log("dismissing a system dialog: " + describe(root))
+            adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(1)
+            return True
+    return False
+
+
 def wait_for(rid=None, text=None, timeout=20):
     end = time.time() + timeout
+    root = None
     while time.time() < end:
-        n = find(dump(), rid, text)
+        root = dump()
+        n = find(root, rid, text)
         if n is not None:
             return n
+        dismiss_system_dialog(root)
         time.sleep(1)
-    raise RuntimeError(f"timed out waiting for id={rid!r} text={text!r}")
+    raise RuntimeError(f"timed out waiting for id={rid!r} text={text!r}; " + (describe(root) if root is not None else ""))
 
 
 def scroll_to(rid=None, text=None, tries=8):
@@ -124,11 +147,27 @@ def scroll_top():
 def main():
     global H
     H = screen_height()
+    # Keep the screen on and unlocked: the emulator may have dimmed and locked it
+    # while the instrumented tests ran.
+    adb("shell", "svc", "power", "stayon", "true", check=False)
+    adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    adb("shell", "wm", "dismiss-keyguard", check=False)
+    time.sleep(1)
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "pm", "clear", PKG)  # start without saved results
-    t = adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-    log("launch: " + " ".join(l.strip() for l in t.splitlines() if "TotalTime" in l or "Status" in l))
-    wait_for(rid="status-card")
+    for attempt in (1, 2):
+        t = adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+        log("launch: " + " ".join(l.strip() for l in t.splitlines() if "TotalTime" in l or "Status" in l))
+        try:
+            wait_for(rid="status-card", timeout=30)
+            break
+        except RuntimeError as e:
+            if attempt == 2:
+                raise
+            log(f"dashboard not found after launch, launching again: {e}")
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(2)
     ver = find(dump(), rid="app-version")
     log("dashboard shown, header version: " + (text_of(ver) if ver is not None else "missing"))
     shot("01-dashboard.png")
