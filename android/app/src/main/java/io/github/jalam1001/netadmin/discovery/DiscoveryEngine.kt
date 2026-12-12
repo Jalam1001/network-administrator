@@ -342,8 +342,9 @@ class DiscoveryEngine(
                 }
                 note("Neighbor table: ${t.status}; matched $hits devices")
             }
-            markRoles(net)
         } finally {
+            // Also after Stop, so the gateway and this device stay marked in a partial result.
+            markRoles(net)
             mdns?.close()
             try {
                 multicast.close()
@@ -357,8 +358,11 @@ class DiscoveryEngine(
         synchronized(lock) { network = net }
         setPhase(id, ScanPhase.PROBING)
         note("Refresh: re-probed ${targets.size} listed devices with the same probe methods")
-        probeAll(targets, refresh = true)
-        markRoles(net)
+        try {
+            probeAll(targets, refresh = true)
+        } finally {
+            markRoles(net)
+        }
     }
 
     private suspend fun probeAll(targets: List<Int>, refresh: Boolean) = coroutineScope {

@@ -164,16 +164,22 @@ def main():
     log(f"scan finished after {time.time() - t0:.1f} s: {msg}")
     if "complete" not in msg:
         raise RuntimeError("scan did not complete: " + msg)
+    # Bring the device list into view: the "Devices" heading near the top of the screen.
+    head = scroll_to(text="Clear saved results")
+    _, _, y1, _ = center(head)
+    if y1 > H * 0.25:
+        adb("shell", "input", "swipe", "540", str(y1), "540", str(int(H * 0.18)), "600")
+        time.sleep(1.2)
     root = dump()
     devices = [n.get("resource-id")[7:] for n in root.iter("node") if n.get("resource-id", "").startswith("device-")]
-    log("devices on screen: " + ", ".join(devices))
-    scroll_to(rid="saved-header")
+    log("device cards on screen: " + ", ".join(devices))
+    if not devices:
+        raise RuntimeError("no device card visible after the scan")
     shot("03-results.png")
 
     if SHOTS:
         adb("shell", "cmd", "uimode", "night", "yes", check=False)
         time.sleep(2)
-        scroll_top()
         shot("05-results-dark.png")
         adb("shell", "cmd", "uimode", "night", "no", check=False)
 

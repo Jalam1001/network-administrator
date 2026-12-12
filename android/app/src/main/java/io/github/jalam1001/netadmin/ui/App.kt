@@ -61,7 +61,15 @@ fun NetAdminApp(
     BackHandler(enabled = route.isNotEmpty()) { route = "" }
     val c = LocalAppColors.current
     val scroll = rememberScrollState()
-    LaunchedEffect(route) { scroll.scrollTo(0) }
+    // Start each newly opened page at the top, but keep the position when the
+    // activity is recreated (rotation, dark mode change).
+    var shownRoute by rememberSaveable { mutableStateOf(route) }
+    LaunchedEffect(route) {
+        if (route != shownRoute) {
+            scroll.scrollTo(0)
+            shownRoute = route
+        }
+    }
 
     Column(
         Modifier

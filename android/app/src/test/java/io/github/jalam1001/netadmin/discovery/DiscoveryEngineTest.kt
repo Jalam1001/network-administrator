@@ -187,6 +187,9 @@ class DiscoveryEngineTest {
             assertTrue(s.cancelled)
             assertTrue("stop took $took ms", took < 1000)
             println("Stop ended the scan in $took ms")
+            // The partial result still marks this device and the gateway (both are probed first).
+            assertTrue(s.toJson(), s.device("127.0.0.1")?.isSelf == true)
+            assertTrue(s.toJson(), s.device("127.0.0.2")?.isGateway == true)
             // A new scan can start straight away.
             assertEquals(StartResult.Started, e.start("127.0.0.2"))
             e.stop()

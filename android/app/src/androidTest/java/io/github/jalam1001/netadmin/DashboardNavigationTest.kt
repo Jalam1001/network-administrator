@@ -22,7 +22,7 @@ class DashboardNavigationTest {
 
     @Test
     fun dashboardShowsStatusAndNineModules() {
-        rule.onNodeWithTag("app-version").assertTextEquals("v${BuildConfig.VERSION_NAME}")
+        rule.onNodeWithTag("app-version", useUnmergedTree = true).assertTextEquals("v${BuildConfig.VERSION_NAME}")
         rule.onNodeWithTag("status-card").assertIsDisplayed()
         rule.onNodeWithText("1 of 9 implemented").assertIsDisplayed()
         rule.onNodeWithText("Available (native)").assertIsDisplayed()

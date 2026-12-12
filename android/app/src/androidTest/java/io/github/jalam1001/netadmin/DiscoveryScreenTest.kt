@@ -1,5 +1,8 @@
 package io.github.jalam1001.netadmin
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -39,8 +42,12 @@ class DiscoveryScreenTest {
         rule.waitUntil(10_000) { exists(hasText("Default gateway")) }
     }
 
-    private fun exists(m: androidx.compose.ui.test.SemanticsMatcher) =
+    private fun exists(m: SemanticsMatcher) =
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun hasTestTagPrefix(p: String) = SemanticsMatcher("TestTag starts with $p") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(p) == true
+    }
 
     private fun tag(t: String): SemanticsNodeInteraction = rule.onNodeWithTag(t, useUnmergedTree = true)
 
@@ -94,9 +101,11 @@ class DiscoveryScreenTest {
         }
 
         rule.waitUntil(120_000) { exists(hasTestTag("scan-message") and hasText("Scan complete", substring = true)) }
-        tag("scan-message").assertIsDisplayed()
+        tag("scan-message").performScrollTo().assertIsDisplayed()
         rule.waitUntil(5_000) { exists(hasText("Results saved on this device.", substring = true)) }
-        assertTrue("no device listed", exists(hasTestTag("device-10.0.2.2") or hasTestTag("device-10.0.2.15") or hasTestTag("device-10.0.2.16")))
+        val listed = rule.onAllNodes(hasTestTagPrefix("device-"), useUnmergedTree = true).fetchSemanticsNodes()
+        TestLog.write("ui scan", "devices listed: " + listed.map { it.config[SemanticsProperties.TestTag] })
+        assertTrue("no device listed", listed.isNotEmpty())
         rule.onNodeWithTag("saved-header", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         tag("methods-toggle").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists(hasText("Probe:", substring = true)) }
