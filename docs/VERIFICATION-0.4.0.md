@@ -32,13 +32,37 @@ Emulators: sdk_gphone64_x86_64 (Pixel 6 profile), Android 13 (API 33) with WebVi
 
 Same emulator, same 10.0.2.0/24 range, full scan through the real screen: v0.3.0 took 18.2 s (API 35) and 15.5 s (API 33); v0.4.0 took 14.4 s and 14.2 s.
 
+## One codebase: web page, installed web app and APK
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Every web app file in the APK, byte for byte | same SHA-256 for each file | 18 of 18 files identical (apk-report.txt) | PASS |
+| Every file of the live web app (the page and the installed PWA load the same files) against the build | same SHA-256 for each file | 18 of 18 files identical, from the live site after the deploy | PASS |
+| Only the layer under the page differs | in-app bridge, phone server or Node agent | the bridge and the phone server share ActionRunner.kt; the phone server and the Node agent pass the same 14 contract checks (tests/js/agent-contract.mjs) | PASS |
+
+## Phone server (Network Administrator Server icon)
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Server unit tests on the JVM (health, origins, host name guard, preflight, JSON only, streamed answers, cancel, busy port) | all pass | 8 of 8 | PASS |
+| Node agent against the same contract, plus the host-name guard | all pass | 2 of 2 test files, 14 contract checks | PASS |
+| Icon starts the server, scans through it, Stop ends it (instrumented test) | server answers, gateway probe works, public address refused, stops | server up in 5.7 s (API 35) and 6.6 s (API 33), gateway answered, 8.8.8.8 refused, stopped | PASS (emulator) |
+| Phone server against the contract, from the runner through adb forward | 14 of 14 | 14 of 14 on API 33 and 35 | PASS (emulator) |
+| This build's web app in Chrome on the emulator (Chrome 124 on Android 15, Chrome 109 on Android 13), through the phone server | page connects by itself, scans, goes view-only when the server stops | connected by itself in 10 to 12 s, scan complete with 4 devices, view-only 3 to 5 s after Stop | PASS (emulator) |
+| Browser tests: the page finds the Node agent by itself, goes view-only when it stops, reconnects when it is back | no button pressed | found 3.0 s after the agent started; view-only and reconnect both seen | PASS |
+| The live page (https://jalam1001.github.io) in current desktop Chromium with the Node agent | LIVE_CHROMIUM | LIVE_CHROMIUM_ACTUAL | LIVE_CHROMIUM_RESULT |
+| The live page in Chrome on the Android 15 emulator through the phone server | connects, scans, view-only after Stop | PHONE_LIVE_ACTUAL | PHONE_LIVE_RESULT |
+| Chrome on a physical phone | | | NOT TESTED (acceptance step A8) |
+
+What Chrome does: current Chromium (161 on the CI runner) applies Local Network Access. A public page such as github.io may reach 127.0.0.1 only after the person allows it; until then the permission reads "prompt" and Chromium refuses the request ("Permission was denied for this request to access the loopback address space"). The page therefore does not poll in that state: it shows "Connect to the server", and the tap lets Chromium ask. After Allow the page connects by itself, and on later visits it connects with no tap. The Chrome versions on the emulator images (109 and 124) are older and connect with no prompt. Which Chrome version Javed's phones run, and the exact wording of its prompt there, is for acceptance step A8.
+
 ## Measurements
 
-APK size: 294,847 bytes in the final main build, SHA-256 8abf2a61...ffde41141d (v0.3.0: 1,113,351 bytes), 74 percent smaller. The release build from the tag is rebuilt and its own checksum is published beside it.
+APK size: 304,659 bytes with the phone server (294,847 before it; v0.3.0: 1,113,351 bytes), 73 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
 WASM core: 175,197 bytes, 75,234 bytes gzipped. With the Topology code (not shipped): 230,470 bytes.
 Web app (dist): 261,606 bytes in 19 files.
-Platform code in the APK: 95,028 bytes of dex.
-Share of logic in WASM: 2030 lines of Rust outside tests (Topology excluded) against 655 lines of Kotlin and 342 lines of shared non-screen JavaScript: 67 percent of the Android app's non-interface code, 72 percent with the Node agent (466 lines) instead of Kotlin. Every scan decision is in the core. Method: non-blank, non-comment lines, counted on the source tree; docs/ARCHITECTURE.md.
+Platform code in the APK: 107,492 bytes of dex (95,028 before the phone server).
+Share of logic in WASM: 2030 lines of Rust outside tests (Topology excluded) against 1013 lines of Kotlin (about 330 of them the phone server) and 366 lines of shared non-screen JavaScript: 60 percent of the Android app's non-interface code, 70 percent with the Node agent (500 lines) instead of Kotlin. Every scan decision is in the core. Method: non-blank, non-comment lines, counted on the source tree; docs/ARCHITECTURE.md.
 Startup: Android cold start to first frame (am start TotalTime) 1,035 to 1,638 ms on API 35 and 1,324 to 2,414 ms on API 33; app ready with the core loaded and self-tested, measured in the instrumented test, 1,800 ms (API 35) and 3,005 ms (API 33). Browser: page ready in 142 ms, WASM core loaded in 8.6 ms (headless Chromium on the runner).
 Scan time: 254 addresses on the emulator, 13.0 to 14.4 s; 8 loopback addresses through the browser and agent, 2.7 s.
 Stop: 61 ms (API 35) and 160 ms (API 33) in the WebView, 33 ms in the browser.

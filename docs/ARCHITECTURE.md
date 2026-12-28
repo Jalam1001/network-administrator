@@ -74,7 +74,7 @@ Code that has to be platform code: opening sockets, sending ICMP, reading the in
 
 Code that is in JavaScript rather than Rust: the screens (the DOM is only reachable from JavaScript), local storage, the timer that batches results (lib/scan.js), and the small adapter that talks to each host (host.js). None of these decide what a scan does.
 
-Measured share for v0.4.0, counting non-blank, non-comment lines outside test code: WASM core 2030 lines (Topology code not counted, it is not in this build); platform-specific code 655 lines of Kotlin (Android) or 466 lines of Node (agent); shared JavaScript outside the screens 342 lines. So for the Android app 2030 of 3027 lines of non-interface code (67 percent) are in the WASM core, and for the agent 2030 of 2838 (72 percent). Every scan decision (what to probe, how, in which order, what a reply means, what is shown) is made in the core; the hosts only carry out the three actions.
+Measured share for v0.4.0, counting non-blank, non-comment lines outside test code: WASM core 2030 lines (Topology code not counted, it is not in this build); platform-specific code 1013 lines of Kotlin (Android, of which about 330 are the phone server) or 500 lines of Node (agent); shared JavaScript outside the screens 366 lines. So for the Android app 2030 of 3409 lines of non-interface code (60 percent) are in the WASM core, and for the agent 2030 of 2896 (70 percent). The phone server is platform code by nature: a server socket, an Android service and its notification. Every scan decision (what to probe, how, in which order, what a reply means, what is shown) is made in the core; the hosts only carry out the three actions.
 
 ## Saved data
 

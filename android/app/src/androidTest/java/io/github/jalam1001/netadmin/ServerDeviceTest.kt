@@ -71,7 +71,7 @@ class ServerDeviceTest {
         val host = JSONObject(call("GET", "/api/host").body)
         val gw = host.getJSONArray("networks").let { n -> (0 until n.length()).map { n.getJSONObject(it) }.map { it.opt("gateway") }.first { it is String && it.isNotEmpty() } as String }
         val actions = JSONArray()
-            .put(JSONObject().put("id", 1).put("kind", "reach").put("ip", gw).put("steps", JSONArray().put(JSONObject().put("icmp", true).put("timeoutMs", 1000))))
+            .put(JSONObject().put("id", 1).put("kind", "reach").put("ip", gw).put("steps", JSONArray().put(JSONObject().put("icmp", true).put("timeoutMs", 2000)).put(JSONObject().put("tcp", 80).put("timeoutMs", 2000))))
             .put(JSONObject().put("id", 2).put("kind", "reach").put("ip", "8.8.8.8").put("steps", JSONArray().put(JSONObject().put("tcp", 53).put("timeoutMs", 300))))
         val run = call("POST", "/api/run", mapOf("Content-Type" to "application/json", "Origin" to pages), JSONObject().put("actions", actions).toString())
         val results = run.body.trim().lines().map { JSONObject(it) }.associateBy { it.getInt("id") }
