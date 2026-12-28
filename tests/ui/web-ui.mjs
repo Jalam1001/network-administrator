@@ -197,6 +197,8 @@ try {
   check("service worker registered for offline use", sw);
 
   // A new build replaces the copy the browser kept (the service worker's cache).
+  await p.goto(`${BASE}#/`);
+  await p.waitForSelector("#status-card");
   const build0 = (await p.textContent("#page-sub")).match(/build (\S+)/)?.[1];
   check("header shows the build id", !!build0 && build0 !== "dev", build0);
   if (NEXT_DIST) {
@@ -210,7 +212,8 @@ try {
   }
   await p.close();
 
-  // A phone browser: the page offers to download the server, asks first, then Start opens the app.
+  // A phone browser with no server running: the page offers to download the server, asks first, then Start opens the app.
+  stopAgent();
   const phone = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2,
     userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" });
   p = await phone.newPage();
