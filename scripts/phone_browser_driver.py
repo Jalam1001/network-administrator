@@ -106,6 +106,14 @@ def main():
             log("page asks for a tap before Chrome's permission prompt; tapping Connect to the server")
             u.tap(text="Connect to the server")
             continue
+        promo = next((x for x in root.iter("node") if x.get("package") == CHROME and x.get("text", "") in ("No thanks", "No, thanks", "Not now")), None)
+        if promo is not None:
+            # Chrome's own promotion screens (such as "Chrome notifications make things easier"): decline.
+            x, y, _, _ = u.center(promo)
+            adb("shell", "input", "tap", str(x), str(y))
+            log(f"declined a Chrome promotion screen ({promo.get('text')})")
+            time.sleep(1)
+            continue
         if u.find(root, text="Welcome to Chrome") is not None:
             u.shot("phone-browser-chrome-first-run.png")
             log("Chrome's first-run screen is showing (it asks to accept Google's terms). This test does not accept terms, so the page could not be opened in Chrome here.")
