@@ -62,6 +62,25 @@ Same emulator, same 10.0.2.0/24 range, full scan through the real screen: v0.3.0
 
 What Chrome does: current Chromium (161 on the CI runner) applies Local Network Access. A public page such as github.io may reach 127.0.0.1 only after the person allows it; until then the permission reads "prompt" and Chromium refuses the request ("Permission was denied for this request to access the loopback address space"). The page therefore does not poll in that state: it shows "Connect to the server", and the tap lets Chromium ask. After Allow the page connects by itself, and on later visits it connects with no tap. The Chrome versions on the emulator images (109 and 124) are older and connect with no prompt. Which Chrome version Javed's phones run, and the exact wording of its prompt there, is for acceptance step A8.
 
+## Other devices on the network (phone server over https)
+
+Certificate approach: a self-signed certificate made on the phone (CertMaker.kt: EC P-256, SHA-256 with ECDSA, the phone's private addresses, 127.0.0.1 and localhost in Subject Alternative Name, server authentication only, not a CA, 397 days). No certificate authority issues a certificate for an address on a home network, and a public name for the phone would need a domain and DNS for every user, so this is the approach that works without setup. Each browser warns once; after Proceed it keeps the exception for that address.
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Server tests on the JVM (LanServerTest, 9 tests: real TLS handshake with host name check, pairing, token, code changes, 5 wrong codes then a new code and a 30 s wait, forget, web app files, origins, address-only host) | all pass | 9/9 | PASS |
+| A client with the normal trust store | refuses the phone's certificate | refused (SSL handshake) | PASS |
+| Browser tests with a stand-in for the phone (address box, untrusted certificate message, wrong code, right code, scan, next visit connects by itself, Forget, the phone's own page fills its address, next code) | as described | 61/61 browser checks | PASS |
+| App menu on Android 13 and 15 emulators: Allow other devices off by default; on: address, code and fingerprint shown; notification shows the same address and code | as described | address https://10.0.2.16:47124, 6-digit code, SHA-256 fingerprint; notification matches | PASS (emulator) |
+| Chrome 109 and 124 open the phone's address | certificate warning | "Your connection is not private ... NET::ERR_CERT_AUTHORITY_INVALID"; Advanced: "This server could not prove that it is 10.0.2.16 ... Proceed to 10.0.2.16 (unsafe)" | PASS (emulator) |
+| After Proceed: the page the phone serves pairs with the code and scans | connected, scan complete | paired in 0.1 to 1.3 s, "Scan complete: 4 devices" in 40 to 53 s | PASS (emulator) |
+| A page from another origin (localhost copy, and the live github.io page in the main run) pairs with the next code | paired | paired; the code changed after each pairing | PASS (emulator) |
+| Allow other devices turned off | the page stops using the phone, its https address stops answering | stopped within 0.2 to 1.9 s; "Failed to fetch" after | PASS (emulator) |
+| Live github.io page in the newest Chromium (161) reaching https on a private address (10.1.0.216, stand-in for the phone) | permission asked, then pairs and scans | the local-network permission reads "prompt"; Chromium refuses until it is allowed ("Permission was denied for this request to access the local address space"); after Allow, paired and "Scan complete: 4 devices" | PASS (stand-in) |
+| A real phone and a second device on a real Wi-Fi network | | | NOT TESTED (acceptance step A10) |
+
+What Javed will see the first time on each other device: the certificate warning above (Chrome; other browsers word it their own way), and on newer Chrome a question whether the page may reach devices on the local network. The emulator images' Chrome (109, 124) does not ask the second question; Chromium 161 does.
+
 ## Measurements
 
 APK size: 304,703 bytes with the phone server (final main build dc8c558, SHA-256 6496a5cf...e23ac2c47) (294,847 before it; v0.3.0: 1,113,351 bytes), 73 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
@@ -83,5 +102,5 @@ Attached to the release and kept as CI artifacts: core-test-report.txt, engine-t
 No open defects from the automated tests.
 On Android 10 and later the neighbor table cannot be read (EACCES on /proc/net/arp, netlink refused), as in v0.3.0, so MAC addresses come only from NetBIOS. Unchanged and documented.
 Reverse DNS now goes straight to the network's DNS servers. On the emulator the DNS query to 10.0.2.3 got an answer; whether this helps with Private DNS on a real phone is still to be checked (acceptance step A5).
-Not checked by automation: a real Wi-Fi network with other devices, mDNS and NetBIOS answers from real devices, Windows and macOS hosts for the agent, installing the PWA on a phone.
+Not checked by automation: a real Wi-Fi network with other devices (the phone server for other devices was tested on the emulator's own address and with a stand-in on the CI runner), mDNS and NetBIOS answers from real devices, Windows and macOS hosts for the agent, installing the PWA on a phone.
 Fixed during this verification: a browser could keep showing an older copy of the page after a new build (seen on Javed's phone); each build now has an id, its own cache and a check at start. Inline style attributes that the page's Content Security Policy blocked (spacing in the menu and About; the browser tests now fail on any such violation); the page now connects by itself instead of waiting for a Connect press; the dashboard cards now name the planned release, and the elapsed time no longer wraps on phones. The hosts accepted IPv4 addresses with leading zeros (such as 192.168.1.010); both now refuse them, as the core does.
