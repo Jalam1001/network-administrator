@@ -6,7 +6,7 @@ import { APP_NAME, APP_VERSION } from "./version.js";
 import { MODULES, moduleById } from "./modules.js";
 import { svgIcon } from "./icons.js";
 import { loadCore } from "./lib/core.js";
-import { detectHost, AgentHost } from "./host.js";
+import { detectHost, AgentHost, BrowserHost, loopbackPermission, onAndroid } from "./host.js";
 import { store, importV030 } from "./store.js";
 import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 
@@ -21,6 +21,8 @@ export const app = {
   rawInfo: null,
   info: { networks: [], notes: [] },
   agentError: null,
+  /** Local server state for a browser: "looking", "needs-tap" (the browser will ask permission), "blocked", "connected", "lost". */
+  agentState: "looking",
   listeners: new Set(),
   /** Re-read the host's networks; the core describes them. */
   async refreshNetworks() {
@@ -64,10 +66,11 @@ function overflowMenu() {
   const radio = (v, label) => `<button type="button" role="menuitemradio" aria-checked="${t === v}" data-theme-pick="${v}">${label}</button>`;
   let agent = "";
   if (app.host.kind !== "android") {
-    agent = `<hr><h3>Local agent</h3>` + (app.host.kind === "agent"
-      ? `<p class="small" style="padding:4px 10px">Connected, version ${esc(app.host.version)}</p><button type="button" role="menuitem" data-action="agent-off">Disconnect</button>`
-      : `<button type="button" role="menuitem" data-action="agent-on">Connect to the local agent</button>`
-        + (app.agentError ? `<p class="small note bad" style="padding:4px 10px">${esc(app.agentError)}</p>` : ""));
+    const where = onAndroid() ? "the Network Administrator Server icon" : "node netadmin-agent.mjs serve";
+    agent = `<hr><h3>Local server</h3>` + (app.host.kind === "agent"
+      ? `<p class="small" style="padding:4px 10px">Connected${app.host.server === "android" ? " to the Android app" : ""}, version ${esc(app.host.version)}</p>`
+      : `<p class="small" style="padding:4px 10px">${app.agentState === "blocked" ? "This browser blocks the page from reaching the server. Allow it in this site's settings." : `Not found. Start it with ${esc(where)}; this page connects by itself.`}</p>`
+        + `<button type="button" role="menuitem" data-action="agent-on">Connect now</button>`);
   }
   return `<h3>Theme</h3>${radio("system", "System")}${radio("light", "Light")}${radio("dark", "Dark")}${agent}<hr><button type="button" role="menuitem" data-action="about">About</button>`;
 }
@@ -82,17 +85,65 @@ function showOverflow(open) {
   $("#more-button").setAttribute("aria-expanded", String(open));
 }
 
-export async function connectAgent() {
-  app.agentError = null;
+/** Try the local server once. Called on a tap, and by the watcher every few seconds. */
+export async function connectAgent({ quiet = false } = {}) {
+  if (app.host.kind === "android") return false;
   try {
-    app.host = await new AgentHost().connect();
-    store.setSettings({ agent: true });
+    app.host = await new AgentHost().connect(quiet ? 1200 : 2500);
+    app.agentError = null;
+    app.agentState = "connected";
     await app.refreshNetworks();
+    return true;
   } catch (e) {
-    app.agentError = `The local agent did not answer at 127.0.0.1:47123 (${e.message ?? e}). Start it with: node netadmin-agent.mjs serve`;
-    app.emit();
+    if (!quiet) {
+      app.agentError = onAndroid()
+        ? "The server did not answer. Open the Network Administrator Server icon on this phone, then try again."
+        : `The local agent did not answer at 127.0.0.1:47123 (${e.message ?? e}). Start it with: node netadmin-agent.mjs serve`;
+      app.emit();
+    }
+    return false;
   }
-  return !app.agentError;
+}
+
+/** A browser looks for the local server every few seconds while the page is visible,
+ * connects as soon as it answers, and goes back to view-only if it stops. */
+let watching = false;
+async function watchAgent() {
+  if (watching || app.host.kind === "android") return;
+  watching = true;
+  try {
+    if (app.host.kind === "agent") {
+      try { await app.host.connect(2000); } catch {
+        app.host = new BrowserHost();
+        app.agentState = "lost";
+        app.agentError = "The local server stopped. This page goes back to view-only and connects again when the server is back.";
+        await app.refreshNetworks();
+      }
+      return;
+    }
+    const perm = await loopbackPermission();
+    if (perm === "prompt") {
+      // Chrome asks the user first; the first request should come from a tap.
+      if (app.agentState !== "needs-tap") { app.agentState = "needs-tap"; app.emit(); }
+      return;
+    }
+    if (perm === "denied") {
+      if (app.agentState !== "blocked") { app.agentState = "blocked"; app.emit(); }
+      return;
+    }
+    if (!(await connectAgent({ quiet: true })) && app.agentState !== "lost" && app.agentState !== "looking") {
+      app.agentState = "looking";
+      app.emit();
+    }
+  } finally {
+    watching = false;
+  }
+}
+
+function startWatching() {
+  if (app.host.kind === "android") return;
+  setInterval(() => { if (!document.hidden) watchAgent(); }, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) watchAgent(); });
 }
 
 function aboutDialog() {
@@ -200,7 +251,6 @@ async function start() {
     if (b.dataset.themePick) { store.setSettings({ theme: b.dataset.themePick }); applyTheme(); showOverflow(false); }
     else if (b.dataset.action === "about") { showOverflow(false); aboutDialog(); }
     else if (b.dataset.action === "agent-on") { b.disabled = true; b.textContent = "Connecting…"; await connectAgent(); showOverflow(true); }
-    else if (b.dataset.action === "agent-off") { store.setSettings({ agent: false }); location.reload(); }
   };
   window.addEventListener("hashchange", route);
   app.listeners.add(rerenderShell);
@@ -214,14 +264,13 @@ async function start() {
   } catch (e) {
     app.coreError = `The WASM core could not be loaded: ${e.message ?? e}`;
   }
-  if (app.host.kind !== "android" && store.settings().agent) {
-    try { app.host = await new AgentHost().connect(1500); } catch { /* not running now; the menu offers Connect */ }
-  }
+  if (app.host.kind !== "android") await watchAgent();
   app.host.onNetworksChanged(() => app.refreshNetworks());
-  await app.refreshNetworks();
+  if (app.host.kind !== "agent") await app.refreshNetworks();
   if (app.core) {
     try { if (await importV030(app.core, app.host, app.info.networks)) app.emit(); } catch { /* nothing to carry over */ }
   }
+  startWatching();
   window.__netadmin = app; // read by the Android instrumented tests and the browser tests
   document.documentElement.dataset.ready = "1";
 

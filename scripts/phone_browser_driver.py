@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""The web app in Chrome on the phone, scanning through the app's own server.
+
+On a running emulator with the release APK installed: tap the Network
+Administrator Server icon (am start), open the published web app in Chrome,
+and check that the page finds the server by itself, scans, and goes back to
+view-only when the server stops. Records Chrome's version and any permission
+prompt Chrome shows. Reuses the element finding of ui_driver.py.
+
+Usage: phone_browser_driver.py OUT_DIR [URL]
+"""
+import os, re, subprocess, sys, time
+
+sys.argv = [sys.argv[0], sys.argv[1], "--screenshots"] + sys.argv[2:]
+import ui_driver as u  # noqa: E402  (reads OUT_DIR and --screenshots from sys.argv)
+
+PKG = u.PKG
+CHROME = "com.android.chrome"
+URL = next((a for a in sys.argv[3:] if a.startswith("http")), "https://jalam1001.github.io/network-administrator/app/#/m/discovery")
+log = u.log
+
+
+def chrome_version():
+    out = u.adb("shell", "dumpsys", "package", CHROME, check=False)
+    m = re.search(r"versionName=(\S+)", out)
+    return m.group(1) if m else None
+
+
+def permission_prompt(root):
+    """Chrome's site permission prompt, if one is up (Local Network Access in newer Chrome)."""
+    for n in root.iter("node"):
+        if n.get("package") == CHROME and n.get("text", "") in ("Allow", "Allow this time", "Allow while visiting the site"):
+            ctx = " ".join(x.get("text", "") for x in root.iter("node") if x.get("package") == CHROME and x.get("text"))
+            if re.search(r"device|network|apps and services", ctx, re.I):
+                return n, ctx
+    return None, None
+
+
+def main():
+    u.H = u.screen_height()
+    adb = u.adb
+    adb("shell", "svc", "power", "stayon", "true", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    adb("shell", "wm", "dismiss-keyguard", check=False)
+    v = chrome_version()
+    if not v:
+        log("Chrome is not installed on this emulator image")
+        log("RESULT: NOT TESTED")
+        return 2
+    log(f"Chrome {v}")
+    # Skip Chrome's first-run screens on this test emulator (no account, no terms page).
+    adb("shell", "sh", "-c", "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line", check=False)
+    adb("shell", "am", "set-debug-app", "--persistent", CHROME, check=False)
+    adb("shell", "am", "force-stop", CHROME, check=False)
+    adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+
+    t0 = time.time()
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.ServerActivity")
+    log("tapped the Network Administrator Server icon (am start ServerActivity)")
+    up = False
+    adb("forward", "tcp:47123", "tcp:47123", check=False)
+    import urllib.request
+    while time.time() - t0 < 15:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:47123/api/health", timeout=2) as r:
+                up = b"netadmin-agent" in r.read()
+            if up:
+                break
+        except OSError:
+            pass
+        time.sleep(0.5)
+    log(f"server listening: {up} after {time.time() - t0:.1f} s")
+    notes = adb("shell", "dumpsys", "notification", "--noredact", check=False)
+    log("server notification shown: " + str("Network Administrator Server" in notes))
+
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)
+    log(f"opened {URL} in Chrome")
+    t1 = time.time()
+    prompt_seen = None
+    connected = False
+    while time.time() - t1 < 60:
+        root = u.dump()
+        n, ctx = permission_prompt(root)
+        if n is not None:
+            prompt_seen = ctx
+            log(f"Chrome permission prompt: {ctx[:200]}")
+            x, y, _, _ = u.center(n)
+            adb("shell", "input", "tap", str(x), str(y))
+            log("tapped Allow on this test emulator")
+            time.sleep(1)
+            continue
+        if u.find(root, text="Connect to the server") is not None and u.find(root, text="asks your permission") is not None:
+            log("page asks for a tap before Chrome's permission prompt; tapping Connect to the server")
+            u.tap(text="Connect to the server")
+            continue
+        if u.find(root, text="wlan0") is not None and u.find(root, text="Looking for the server") is None:
+            connected = True
+            break
+        u.dismiss_system_dialog(root)
+        time.sleep(1)
+    log(f"page connected to the app's server by itself: {connected} after {time.time() - t1:.1f} s; permission prompt: {prompt_seen or 'none shown'}")
+    u.shot("06-phone-browser-connected.png")
+    if not connected:
+        raise RuntimeError("the page in Chrome did not connect to the server; " + u.describe(u.dump()))
+
+    u.tap(text="I administer this network")
+    u.tap(text="Start Scan")
+    t2 = time.time()
+    msg = ""
+    while time.time() - t2 < 180:
+        n = u.find(u.dump(), text="Scan complete")
+        if n is not None:
+            msg = u.text_of(n)
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError("scan in Chrome did not finish within 180 s")
+    log(f"scan in Chrome finished after {time.time() - t2:.1f} s: {msg}")
+    u.scroll_to(text="Devices (", tries=12)
+    adb("shell", "input", "swipe", "540", str(int(u.H * 0.6)), "540", str(int(u.H * 0.35)), "400")
+    time.sleep(1)
+    u.shot("07-phone-browser-results.png")
+
+    adb("shell", "am", "force-stop", PKG)
+    log("server stopped (app force-stopped)")
+    t3 = time.time()
+    back = False
+    while time.time() - t3 < 20:
+        if u.find(u.dump(), text="The local server stopped") is not None:
+            back = True
+            break
+        time.sleep(1)
+    log(f"page went back to view-only: {back} after {time.time() - t3:.1f} s")
+    if not back:
+        raise RuntimeError("page did not notice that the server stopped")
+    log("RESULT: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001
+        log(f"RESULT: FAIL: {e}")
+        u.shot("phone-browser-failure.png")
+        sys.exit(1)

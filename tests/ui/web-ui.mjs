@@ -5,6 +5,20 @@
 // verification report go to OUT_DIR. Usage: node web-ui.mjs OUT_DIR
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+
+// The local agent, started and stopped by the test to check that the page
+// finds it by itself and notices when it goes away.
+let agent = null;
+async function startAgent() {
+  agent = spawn(process.execPath, ["backend/netadmin-agent.mjs", "serve"], { stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch("http://127.0.0.1:47123/api/health")).ok) return; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("the local agent did not start");
+}
+function stopAgent() { agent?.kill(); agent = null; }
 
 const OUT = process.argv[2] ?? "build/web-ui";
 mkdirSync(OUT, { recursive: true });
@@ -75,9 +89,12 @@ try {
   p = await page({ width: 412, height: 915 });
   await p.goto(`${BASE}#/m/discovery`);
   await ready(p);
-  await p.click("#agent-connect");
+  check("no agent yet: the page says it is looking for the server", (await p.textContent("#network-card")).includes("Looking for the server"));
+  const a0 = Date.now();
+  await startAgent();
+  await until(p, () => window.__netadmin.host.kind === "agent", 10000);
   await p.waitForSelector("#network-select:not([disabled])", { timeout: 10000 });
-  check("connects to the local agent", (await p.evaluate(() => window.__netadmin.host.kind)) === "agent");
+  check("finds the local agent by itself, no button pressed", (await p.evaluate(() => window.__netadmin.host.kind)) === "agent", `${Date.now() - a0} ms after the agent started`);
   check("networks card lists this computer's networks", (await p.locator(".net-row").count()) >= 1);
   await p.fill("#range-input", "8.8.8.0/24");
   check("public range refused as you type", (await p.textContent("#range-check")).includes("Only private"));
@@ -131,6 +148,14 @@ try {
   await p.click("#clear-saved");
   check("Clear saved results empties the list", (await p.textContent("#results-body")).includes("No results yet"));
 
+  // the agent stops: the page goes back to view-only, then reconnects by itself
+  stopAgent();
+  await until(p, () => window.__netadmin.host.kind === "browser", 10000);
+  check("goes back to view-only when the agent stops", (await p.textContent("#network-card")).includes("server stopped"));
+  await startAgent();
+  await until(p, () => window.__netadmin.host.kind === "agent", 10000);
+  check("reconnects by itself when the agent is back", (await p.evaluate(() => window.__netadmin.host.kind)) === "agent");
+
   // dark theme and tablet size
   await p.click("#more-button");
   await p.click("[data-theme-pick=dark]");
@@ -154,6 +179,7 @@ try {
 } catch (e) {
   check(`test run: ${e.message}`, false);
 } finally {
+  stopAgent();
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;

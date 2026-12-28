@@ -62,7 +62,6 @@ jobs:
           npm install --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
           cd ../..
-          node backend/netadmin-agent.mjs serve > out/agent-serve.log 2>&1 &
           node tests/ui/serve.mjs dist 8080 > out/static-serve.log 2>&1 &
           sleep 2
           node tests/ui/web-ui.mjs out/web-ui 2>&1 | tee out/web-ui-report.txt
@@ -162,9 +161,9 @@ jobs:
             echo "WASM in web app SHA-256: $b"
             [ "$a" = "$b" ] && echo "SAME WASM CORE IN APK AND WEB APP: PASS" || { echo "SAME WASM CORE: FAIL"; exit 1; }
             unzip -v "out/$apk" assets/wasm/netadmin_core.wasm | grep -q ' Stored ' && echo "WASM stored uncompressed: PASS" || { echo "WASM compressed: FAIL"; exit 1; }
-            (cd dist && find . -type f ! -name .nojekyll | sort) > dist-files.txt
-            (cd apkx/assets && find . -type f | sort) > apk-files.txt
-            diff dist-files.txt apk-files.txt && echo "APK assets match the web app file list: PASS" || { echo "asset list differs: FAIL"; exit 1; }
+            (cd dist && find . -type f ! -name .nojekyll | sort | xargs sha256sum) > dist-files.txt
+            (cd apkx/assets && find . -type f | sort | xargs sha256sum) > apk-files.txt
+            diff dist-files.txt apk-files.txt && echo "Every file of the web app is in the APK byte for byte ($(wc -l < dist-files.txt) files, SHA-256 each): PASS" || { echo "APK assets differ from the web app: FAIL"; exit 1; }
             echo
             echo "Platform (Kotlin) code in the APK: $(unzip -l "out/$apk" 'classes*.dex' | tail -n1 | awk '{print $1}') bytes of dex"
           } | tee out/apk-report.txt
@@ -214,7 +213,7 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
-      - name: Instrumented tests, then the release APK (upgrade from v0.3.0, real UI run)
+      - name: Instrumented tests, release APK (upgrade from v0.3.0, real UI run), web app in Chrome through the phone server
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -224,7 +223,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sh scripts/run-emulator-tests.sh; a=$?; sh scripts/release-apk-checks.sh apk/network-administrator-v$(tr -d ' \n' < VERSION).apk build/emulator --screenshots; b=$?; echo "instrumented=$a release-apk=$b"; [ $a -eq 0 ] && [ $b -eq 0 ]
+          script: sh scripts/emulator-all.sh apk/network-administrator-v$(tr -d ' \n' < VERSION).apk build/emulator
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -292,7 +291,9 @@ jobs:
           v=$(tr -d ' \n' < VERSION)
           ok=0
           for i in $(seq 1 20); do
-            if curl -fsS "$base/app/js/version.js" | grep -q "\"$v\""; then ok=1; break; fi
+            # GitHub's CDN can serve the old files for a few minutes after a deploy.
+            if [ "$(curl -fsS "$base/app/js/app.js?t=$i" | sha256sum | cut -d' ' -f1)" = "$(sha256sum dist/js/app.js | cut -d' ' -f1)" ] \
+               && curl -fsS "$base/app/js/version.js" | grep -q "\"$v\""; then ok=1; break; fi
             sleep 15
           done
           [ $ok = 1 ] || { echo "live web app is not v$v"; exit 1; }
@@ -303,12 +304,77 @@ jobs:
           a=$(sha256sum live.wasm | cut -d' ' -f1); b=$(sha256sum dist/wasm/netadmin_core.wasm | cut -d' ' -f1)
           echo "  live WASM $a"; echo "  built WASM $b"
           [ "$a" = "$b" ] && echo "  live WASM is this build: PASS"
-          for f in manifest.webmanifest sw.js icons/icon-192.png icons/icon-512.png; do
-            curl -fsS -o /dev/null -w "  $f HTTP %{http_code}\n" "$base/app/$f"
+          echo "every file of the live web app against this build, byte for byte:"
+          n=0; bad=0
+          for f in $(cd dist && find . -type f ! -name .nojekyll | sed 's#^\./##' | sort); do
+            n=$((n+1))
+            a=$(curl -fsS "$base/app/$f?nocache=$n" | sha256sum | cut -d' ' -f1); b=$(sha256sum "dist/$f" | cut -d' ' -f1)
+            [ "$a" = "$b" ] || { echo "  DIFFERS: $f"; bad=$((bad+1)); }
           done
+          [ $bad = 0 ] && echo "  all $n files identical to the build (and to the APK's assets): PASS" || { echo "  $bad of $n files differ: FAIL"; exit 1; }
           for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark; do
             curl -fsS -o /dev/null -w "  screenshots/$f.png HTTP %{http_code}, %{size_download} bytes\n" "$base/screenshots/$f.png"
           done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The live web app in desktop Chromium, scanning through the local agent
+        run: |
+          set -o pipefail
+          mkdir -p out
+          cd tests/ui && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@latest && npx playwright install --with-deps chromium && cd ../..
+          node backend/netadmin-agent.mjs serve > out/agent.log 2>&1 &
+          sleep 2
+          node tests/ui/live-agent.mjs https://jalam1001.github.io/network-administrator/app/ out 2>&1 | tee out/live-agent-report.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-check
+          path: out/
+
+  phone-live:
+    name: Live web app in Chrome on an Android emulator, through the phone server
+    needs: [live-check, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk/
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Phone server and the published web app in Chrome
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sh scripts/phone-browser-check.sh apk/network-administrator-v$(tr -d ' \n' < VERSION).apk build/phone-live
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-live
+          path: build/phone-live/
 
   release:
     name: Publish GitHub Release

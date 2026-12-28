@@ -60,6 +60,11 @@ async function defaultGateway() {
     const r = await run("ip", ["-4", "route", "show", "default"]);
     const m = /default via (\S+)(?: dev (\S+))?/.exec(r.stdout);
     if (m) return { iface: m[2] ?? null, gateway: m[1], source: "ip route" };
+    // Android (Termux): the default route is in a per-network table, so ask
+    // which route an outside address would take. Nothing is sent.
+    const g = await run("ip", ["-4", "route", "get", "1.1.1.1"]);
+    const m2 = /via (\S+)(?:.* dev (\S+))?/.exec(g.stdout);
+    if (m2) return { iface: m2[2] ?? null, gateway: m2[1], source: "ip route get" };
     return { iface: null, gateway: null, source: null };
   }
   if (process.platform === "darwin" || process.platform.endsWith("bsd")) {
@@ -76,12 +81,33 @@ async function defaultGateway() {
 }
 
 async function dnsServers() {
+  // Termux keeps its resolver file under $PREFIX/etc.
+  const files = [process.env.PREFIX && `${process.env.PREFIX}/etc/resolv.conf`, "/etc/resolv.conf"].filter(Boolean);
+  for (const f of files) {
+    try {
+      const t = await readFile(f, "utf8");
+      const list = [...t.matchAll(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
+      if (list.length) return list;
+    } catch { /* try the next one */ }
+  }
+  // No resolv.conf (Windows): the servers Node's resolver read from the system settings.
+  return dns.getServers().filter((s) => /^\d+\.\d+\.\d+\.\d+$/.test(s));
+}
+
+/** os.networkInterfaces(), or on Android (Termux), where that call is refused, `ip -4 -o addr`. */
+async function interfaces() {
   try {
-    const t = await readFile("/etc/resolv.conf", "utf8");
-    return [...t.matchAll(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
+    return { list: os.networkInterfaces(), source: "Node os.networkInterfaces()" };
   } catch {
-    // No resolv.conf (Windows): the servers Node's resolver read from the system settings.
-    return dns.getServers().filter((s) => /^\d+\.\d+\.\d+\.\d+$/.test(s));
+    const r = await run("ip", ["-4", "-o", "addr", "show"]);
+    const list = {};
+    for (const m of r.stdout.matchAll(/^\d+:\s+(\S+)\s+inet\s+(\d+\.\d+\.\d+\.\d+)\/(\d+)/gm)) {
+      const p = Number(m[3]);
+      const mask = p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0;
+      const netmask = [24, 16, 8, 0].map((sh) => (mask >>> sh) & 255).join(".");
+      (list[m[1]] ??= []).push({ family: "IPv4", address: m[2], netmask, internal: m[2].startsWith("127."), mac: null });
+    }
+    return { list, source: "ip -4 -o addr" };
   }
 }
 
@@ -108,7 +134,8 @@ export async function hostInfo() {
   const gw = await defaultGateway();
   const dns = await dnsServers();
   const networks = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+  const ifs = await interfaces();
+  for (const [name, list] of Object.entries(ifs.list)) {
     for (const a of list ?? []) {
       if ((a.family !== "IPv4" && a.family !== 4) || a.internal) continue;
       const prefixLength = prefixOf(a.netmask);
@@ -132,7 +159,7 @@ export async function hostInfo() {
   return {
     kind: "agent",
     platform: `${os.type()} ${os.release()} (local agent, Node ${process.versions.node})`,
-    source: `Node os.networkInterfaces()${gw.source ? ` and ${gw.source}` : ""}`,
+    source: `${ifs.source}${gw.source ? ` and ${gw.source}` : ""}`,
     icmp: (await pingAvailable()) ? "ping" : null,
     networks,
   };

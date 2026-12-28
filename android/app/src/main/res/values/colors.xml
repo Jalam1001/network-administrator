@@ -2,4 +2,6 @@
 <resources>
     <!-- Launcher icon background, the same in light and dark mode (as in v0.1 and v0.2). -->
     <color name="icon_bg">#FF0F172A</color>
+    <!-- Server icon: dark green, so it is easy to tell apart from the app icon. -->
+    <color name="server_bg">#FF14532D</color>
 </resources>

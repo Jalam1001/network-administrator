@@ -106,6 +106,8 @@ dependencies {
 
     // JVM unit tests: the host's probes and limits against loopback.
     testImplementation "junit:junit:4.13.2"
+    // A real org.json for the JVM tests (the Android one is a stub there).
+    testImplementation "org.json:json:20240303"
 
     // On-device tests (emulator in CI): probes on a real network stack, the bridge and the shared UI.
     androidTestImplementation "androidx.test:runner:1.6.2"

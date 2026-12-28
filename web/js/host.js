@@ -4,12 +4,32 @@
 //
 //   AndroidHost  inside the Android app: a message channel (NetAdminHost)
 //                that only the bundled page's origin can use.
-//   AgentHost    a browser on a computer with the optional local agent
-//                (backend/netadmin-agent.mjs) on http://127.0.0.1:47123.
+//   AgentHost    a browser talking to a local server on http://127.0.0.1:47123:
+//                the Node agent on a computer (backend/netadmin-agent.mjs), or
+//                the Android app's own server (Network Administrator Server
+//                icon) for a browser on the phone. Both answer the same calls.
 //   BrowserHost  a browser on its own. Browsers cannot open sockets, so it
 //                cannot scan, and says so. It never fakes a result.
 
 export const AGENT_URL = "http://127.0.0.1:47123";
+
+/** Chrome's Local Network Access: requests from a public page to 127.0.0.1
+ * say so, which also exempts them from mixed-content blocking once allowed.
+ * Browsers that do not know the option ignore it. */
+const LOOPBACK = { targetAddressSpace: "loopback" };
+
+export const onAndroid = () => /Android/i.test(navigator.userAgent);
+
+/** "granted", "prompt", "denied", or "unknown" when the browser has no such permission. */
+export async function loopbackPermission() {
+  for (const name of ["loopback-network", "local-network-access", "local-network"]) {
+    try {
+      const st = await navigator.permissions.query({ name });
+      return st.state;
+    } catch { /* this browser does not know the name */ }
+  }
+  return "unknown";
+}
 
 function download(name, mime, text) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -86,7 +106,7 @@ export class AndroidHost {
 
 export class AgentHost {
   kind = "agent";
-  label = "Web browser with the local agent";
+  label = "Web browser with the local server";
   canScan = true;
   constructor(base = AGENT_URL) { this.base = base; }
   /** Resolves to this host if the agent answers, otherwise throws. */
@@ -94,9 +114,10 @@ export class AgentHost {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const r = await fetch(this.base + "/api/health", { cache: "no-store", signal: ctl.signal });
+      const r = await fetch(this.base + "/api/health", { ...LOOPBACK, cache: "no-store", signal: ctl.signal });
       const h = await r.json();
       if (h.agent !== "netadmin-agent") throw new Error("not a Network Administrator agent");
+      this.server = h.server ?? "node"; // "android" for the app's own server
       if (h.bridgeVersion !== 2) throw new Error(`agent ${h.version} is not compatible with this version; use the v0.4.0 agent`);
       this.version = h.version;
       return this;
@@ -105,7 +126,7 @@ export class AgentHost {
     }
   }
   async hostInfo() {
-    const r = await fetch(this.base + "/api/host", { cache: "no-store" });
+    const r = await fetch(this.base + "/api/host", { ...LOOPBACK, cache: "no-store" });
     if (!r.ok) throw new Error(`agent answered HTTP ${r.status}`);
     return r.json();
   }
@@ -113,7 +134,7 @@ export class AgentHost {
   run(actions, onResult) {
     const fail = (e) => { for (const a of actions) if (!seen.has(a.id)) onResult({ id: a.id, ok: false, error: String(e?.message ?? e) }); };
     const seen = new Set();
-    fetch(this.base + "/api/run", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ actions }) })
+    fetch(this.base + "/api/run", { ...LOOPBACK, method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ actions }) })
       .then(async (r) => {
         if (!r.ok) throw new Error(`agent answered HTTP ${r.status}`);
         const reader = r.body.getReader();
@@ -139,14 +160,14 @@ export class AgentHost {
   }
   cancel(ids) {
     if (!ids?.length) return;
-    fetch(this.base + "/api/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
+    fetch(this.base + "/api/cancel", { ...LOOPBACK, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
   }
   async saveFile(name, mime, text) { return download(name, mime, text); }
   async legacy() { return null; }
   onNetworksChanged() {}
 }
 
-/** The Android app's channel, or a plain browser. The agent is connected on request. */
+/** The Android app's channel, or a plain browser. A local server is found by app.js, which looks for one every few seconds. */
 export function detectHost() {
   return AndroidHost.detect() ?? new BrowserHost();
 }

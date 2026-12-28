@@ -6,6 +6,7 @@ import { app, esc, connectAgent } from "./app.js";
 import { svgIcon } from "./icons.js";
 import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
+import { onAndroid } from "./host.js";
 
 const PHASE = {
   idle: "Idle", starting: "Starting", probing: "Probing addresses", names: "Looking up names (DNS, mDNS, NetBIOS)",
@@ -61,12 +62,23 @@ const val = (v, mono = false) => (v === null || v === undefined || v === "" ? "U
 function networksCard() {
   const nets = app.info.networks ?? [];
   if (!app.host.canScan) {
-    return `<section class="card" id="network-card"><h2>Networks on this device</h2>
-      <p class="notice">This browser cannot scan: browsers do not let web pages open network sockets.</p>
-      <p>On an Android phone or tablet, install the Network Administrator app. On a computer, run the local agent and connect to it.</p>
+    const st = app.agentState;
+    const steps = onAndroid()
+      ? `<p>On this phone or tablet, the Network Administrator app does the scanning for this page.</p>
+      <ol class="planned-list small"><li>Install the Network Administrator app from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a>, if it is not installed yet.</li>
+      <li>Tap its <strong>Network Administrator Server</strong> icon. A notification shows while the server runs.</li><li>Come back here. This page connects by itself within a few seconds.</li></ol>`
+      : `<p>On a computer, the small local agent does the scanning for this page. On an Android phone or tablet, use the Network Administrator app.</p>
       <ol class="planned-list small"><li>Download network-administrator-agent-v0.4.0.zip from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a> and unzip it.</li>
-      <li>In a terminal there, run <code class="mono">node netadmin-agent.mjs serve</code> (Node 18 or newer).</li><li>Tap Connect to the local agent.</li></ol>
-      <div class="buttons"><button class="btn primary" type="button" id="agent-connect">Connect to the local agent</button></div>
+      <li>In a terminal there, run <code class="mono">node netadmin-agent.mjs serve</code> (Node 18 or newer).</li><li>Come back here. This page connects by itself within a few seconds.</li></ol>`;
+    const state = st === "needs-tap"
+      ? `<p class="note">This browser asks your permission before a web page can reach a server on this device. Tap the button, then choose Allow.</p>`
+      : st === "blocked"
+        ? `<p class="note bad">This browser blocks this page from reaching the server. In the site settings for this page, allow Local network (or Loopback network), then reload.</p>`
+        : `<p class="note" id="agent-looking">${st === "lost" ? "The server stopped." : "Looking for the server"} · checking every few seconds.</p>`;
+    return `<section class="card" id="network-card"><h2>Networks on this device</h2>
+      <p class="notice">This page cannot scan by itself: browsers do not let web pages open network sockets.</p>
+      ${steps}${state}
+      <div class="buttons"><button class="btn primary" type="button" id="agent-connect">${st === "needs-tap" ? "Connect to the server" : "Connect now"}</button></div>
       ${app.agentError ? `<p class="note bad" id="agent-error">${esc(app.agentError)}</p>` : ""}</section>`;
   }
   const rows = nets.map((n) => `<div class="net-row" id="net-${esc(n.interface)}">${svgIcon(icon(n.transport))}<div>

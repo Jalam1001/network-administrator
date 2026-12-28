@@ -56,6 +56,10 @@ export function originAllowed(origin, extra = []) {
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
+export function hostAllowed(h) {
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(String(h ?? ""));
+}
+
 export function createServer(host, { allowOrigin = [] } = {}) {
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin;
@@ -69,6 +73,8 @@ export function createServer(host, { allowOrigin = [] } = {}) {
       res.end(JSON.stringify(body));
     };
     if (!originAllowed(origin, allowOrigin)) return send(403, { ok: false, error: "origin_not_allowed" });
+    // DNS rebinding guard: only answer requests addressed to this computer by its loopback name.
+    if (!hostAllowed(req.headers.host)) return send(421, { ok: false, error: "host_not_allowed" });
     if (req.method === "OPTIONS") {
       const h = { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "600" };
       // Chrome's Private Network Access preflight.
@@ -90,7 +96,7 @@ export function createServer(host, { allowOrigin = [] } = {}) {
     }
     switch (`${req.method} ${url.pathname}`) {
       case "GET /api/health":
-        return send(200, { ok: true, agent: "netadmin-agent", version: VERSION, bridgeVersion: BRIDGE_VERSION });
+        return send(200, { ok: true, agent: "netadmin-agent", server: "node", version: VERSION, bridgeVersion: BRIDGE_VERSION });
       case "GET /api/host":
         return send(200, await host.hostInfo());
       case "POST /api/run": {

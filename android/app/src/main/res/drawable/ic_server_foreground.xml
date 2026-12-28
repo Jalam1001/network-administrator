@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Network Administrator Server launcher icon: two server units, inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M30,32h48v18H30z M37,38.5v5h5v-5z M48,40h22v2H48z M30,58h48v18H30z M37,64.5v5h5v-5z M48,66h22v2H48z" />
+</vector>
