@@ -89,7 +89,7 @@ function phoneServerHtml(st) {
     h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
       <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
       <p class="small menu-note">Pairing code</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p>
-      <p class="small menu-note">The first time, the browser warns that it does not know this phone's certificate. Check that the fingerprint it shows is this one (SHA-256), then choose to proceed:</p>
+      <p class="small menu-note">The first time, the browser warns that it does not know this phone's certificate. That is expected: the certificate was made on this phone. Choose Advanced, then Proceed. To be sure it is this phone, its certificate's SHA-256 fingerprint is:</p>
       <p class="small menu-note mono menu-fp" id="ps-fingerprint">${esc(st.lanFingerprint ?? "")}</p>
       <button type="button" role="menuitem" data-action="ps-forget">Forget paired devices (${st.paired ?? 0})</button>`;
   } else if (st.lanAllowed && on && st.lanError) h += `<p class="small menu-note bad">${esc(st.lanError)}</p>`;

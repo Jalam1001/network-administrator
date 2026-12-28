@@ -4,7 +4,8 @@
 # the Node agent (tests/js/agent-contract.mjs, through adb forward), then use
 # the published web app in Chrome on the emulator through that server.
 # Then removes the app and checks that the page's Start the server button
-# falls back to the APK download.
+# falls back to the APK download, and finally plays another device on the
+# network against the app's https server (phone_lan_driver.py).
 # Usage: phone-browser-check.sh APK OUT_DIR [URL]
 set -u
 apk=$1; out=$2; url=${3:-https://jalam1001.github.io/network-administrator/app/#/m/discovery}
@@ -34,6 +35,9 @@ status=0
   [ $r -eq 2 ] && echo "NOT INSTALLED FALLBACK: NOT TESTED"
   [ $r -eq 1 ] && status=1
   adb install -r "$apk" >/dev/null || status=1
+  echo
+  echo "== Another device on the network: Allow other devices, Chrome's certificate warning, pairing, a scan over https =="
+  python3 scripts/phone_lan_driver.py "$out" "$url" || status=1
   echo
   if adb logcat -d -b crash | grep -q io.github.jalam1001.netadmin; then echo "CRASH FOUND:"; adb logcat -d -b crash | tail -n 60; status=1; else echo "no crash for io.github.jalam1001.netadmin in the crash log"; fi
   echo

@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Another device on the network, played by Chrome on the emulator.
+
+On a running emulator with the release APK freshly installed:
+  1. in the app's menu, start the server and turn on Allow other devices;
+     read the address and the pairing code the app shows (and check that
+     the notification shows the same);
+  2. open that https address in Chrome: Chrome's certificate warning (the
+     page Javed will see the first time), Advanced, Proceed;
+  3. the page the phone serves itself: its address is filled in; enter the
+     code, connect, scan;
+  4. another page (OTHER_URL: the build on localhost, or the live github.io
+     page) pairs with the next code and connects;
+  5. turning Allow other devices off sends that page back to view-only.
+
+Chrome is read through its DevTools socket where it hides the page from the
+accessibility tree (see tests/js/cdp-page.mjs). The certificate warning is a
+Chrome page, so it is shown in a screenshot for the report.
+
+Usage: phone_lan_driver.py OUT_DIR OTHER_URL
+"""
+import os, re, subprocess, sys, time
+from urllib.parse import urlparse
+
+sys.argv = [sys.argv[0], sys.argv[1], "--screenshots"] + sys.argv[2:]
+import ui_driver as u  # noqa: E402
+
+PKG = u.PKG
+CHROME = "com.android.chrome"
+OTHER = next((a for a in sys.argv[3:] if a.startswith("http")), "http://localhost:8080/#/m/discovery")
+log = u.log
+adb = u.adb
+CDP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "js", "cdp-page.mjs")
+
+
+def cdp(key, *args, quiet=False):
+    adb("forward", "tcp:9333", "localabstract:chrome_devtools_remote", check=False)
+    r = subprocess.run(["node", CDP, "9333", key, *args], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        if not quiet:
+            log(f"DevTools {args[0]}: {r.stderr.strip()[:200]}")
+        return None
+    return r.stdout
+
+
+def app_menu():
+    """Open the app's menu and return the phone server section once it has been read."""
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+    u.wait_for(text="Ready", timeout=40)
+    u.tap(rid="more-button")
+    return u.wait_for(rid="ps-toggle", timeout=15)
+
+
+def server_state():
+    root = u.dump()
+    def t(rid):
+        n = u.find(root, rid=rid)
+        return u.text_of(n).strip() if n is not None else None
+    return t("ps-address"), t("ps-code"), t("ps-fingerprint")
+
+
+def note_text():
+    return adb("shell", "dumpsys", "notification", "--noredact", check=False)
+
+
+def page_text(key):
+    return cdp(key, "text", quiet=True) or ""
+
+
+def wait_page(key, pred, timeout, what):
+    end = time.time() + timeout
+    while time.time() < end:
+        t = page_text(key)
+        if pred(t):
+            return t
+        time.sleep(1)
+    raise RuntimeError(f"{what}: not seen within {timeout} s; page text: {page_text(key)[:300]!r}")
+
+
+def main():
+    u.H = u.screen_height()
+    adb("shell", "svc", "power", "stayon", "true", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    adb("shell", "wm", "dismiss-keyguard", check=False)
+    adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+    adb("shell", "am", "force-stop", PKG)
+
+    # 1. The app's menu: start the server, allow other devices.
+    app_menu()
+    u.shot("lan-01-menu-off.png")
+    if u.find(u.dump(), text="Start the server") is not None:
+        u.tap(rid="ps-toggle")
+    u.wait_for(text="Stop the server", timeout=15)
+    lan = u.find(u.dump(), rid="ps-lan")
+    log("Allow other devices is off by default: " + str(lan is not None and lan.get("checked") == "false"))
+    u.tap(rid="ps-lan")
+    addr = code = fp = None
+    end = time.time() + 20
+    while time.time() < end and not (addr and code):
+        addr, code, fp = server_state()
+        time.sleep(1)
+    if not addr or not code:
+        raise RuntimeError("the app did not show an address and pairing code; " + u.describe(u.dump()))
+    log(f"the app shows the address {addr}, pairing code {code}, certificate fingerprint {fp}")
+    u.shot("lan-02-menu-on.png")
+    n = note_text()
+    log("the notification shows the same address and code: " + str(addr in n and code in n))
+    host = urlparse(addr).netloc
+    if not re.match(r"^\d+\.\d+\.\d+\.\d+:47124$", host):
+        raise RuntimeError(f"unexpected address {addr}")
+
+    # 2. Chrome opens the address: the certificate warning.
+    log(subprocess.run(["sh", "scripts/chrome-prep.sh"], capture_output=True, text=True).stdout.strip())
+    if OTHER.startswith("http://localhost:8080"):
+        adb("reverse", "tcp:8080", "tcp:8080", check=False)
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"{addr}/#/m/discovery", CHROME)
+    t = wait_page(host, lambda x: "private" in x.lower() or "Network Administrator" in x, 40, "Chrome's certificate warning or the page")
+    if "Network Administrator" in t and "private" not in t.lower():
+        log("Chrome opened the page with no warning (it already trusted the certificate)")
+    else:
+        log("Chrome's warning: " + " ".join(t.split())[:400])
+        u.shot("lan-03-chrome-certificate-warning.png")
+        cdp(host, "clickid", "details-button")
+        time.sleep(1)
+        u.shot("lan-04-chrome-advanced.png")
+        adv = page_text(host)
+        log("after Advanced: " + " ".join(adv.split())[:300])
+        if cdp(host, "clickid", "proceed-link") is None:
+            raise RuntimeError("Chrome's warning has no Proceed link")
+        log("tapped Proceed on this test emulator")
+
+    # 3. The page the phone serves itself.
+    wait_page(host, lambda x: "Use a phone on your network" in x, 40, "the page served by the phone")
+    filled = cdp(host, "text", quiet=True)
+    log("the page served by the phone loaded over https")
+    cdp(host, "fill", "lan-code", code)
+    cdp(host, "clickid", "lan-connect")
+    t0 = time.time()
+    wait_page(host, lambda x: "Looking for the server" not in x and "Use a phone on your network" not in x and ("wlan0" in x or "eth0" in x), 30, "connected to the phone server")
+    log(f"the page served by the phone paired and connected in {time.time() - t0:.1f} s")
+    u.shot("lan-05-phone-page-connected.png")
+    cdp(host, "click", "I administer this network")
+    cdp(host, "click", "Start Scan")
+    t0 = time.time()
+    t = wait_page(host, lambda x: "Scan complete" in x, 180, "scan through the network server")
+    log(f"scan through the network server finished after {time.time() - t0:.1f} s: " + re.search(r"Scan complete[^\n]*", t).group(0))
+    u.shot("lan-06-phone-page-scan.png")
+
+    # 4. Another page pairs with the next code.
+    new_code = None
+    end = time.time() + 10
+    while time.time() < end:
+        m = re.search(r"Pairing code: (\d{6})", note_text())
+        if m and m.group(1) != code:
+            new_code = m.group(1)
+            break
+        time.sleep(1)
+    log(f"the code changed after pairing: {new_code is not None}")
+    if not new_code:
+        raise RuntimeError("the pairing code did not change after a pairing")
+    okey = urlparse(OTHER).netloc
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
+    wait_page(okey, lambda x: "Use a phone on your network" in x, 40, f"the page at {OTHER}")
+    cdp(okey, "fill", "lan-address", host)
+    cdp(okey, "fill", "lan-code", new_code)
+    cdp(okey, "clickid", "lan-connect")
+    t0 = time.time()
+    wait_page(okey, lambda x: "Use a phone on your network" not in x and ("wlan0" in x or "eth0" in x), 40, f"{OTHER} connected to the phone server")
+    log(f"{OTHER} paired with the next code and connected in {time.time() - t0:.1f} s")
+    u.shot("lan-07-other-page-connected.png")
+
+    # 5. Allow other devices off: the page goes back to view-only.
+    app_menu()
+    u.tap(rid="ps-lan")
+    time.sleep(2)
+    log("Allow other devices turned off; the app shows no address: " + str(server_state()[0] is None))
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
+    t0 = time.time()
+    wait_page(okey, lambda x: "server stopped" in x or "Use a phone on your network" in x, 30, "view-only after the switch was turned off")
+    log(f"the page went back to view-only after {time.time() - t0:.1f} s")
+    adb("shell", "am", "force-stop", PKG)
+    log("RESULT: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001
+        log(f"RESULT: FAIL: {e}")
+        u.shot("lan-failure.png")
+        sys.exit(1)
