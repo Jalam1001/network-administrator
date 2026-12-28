@@ -3,15 +3,24 @@
 v0.4.0 restores the WASM-first design from MASTER_PRD.md: one Rust core compiled to WebAssembly holds the logic, one web app is the interface, and each platform adds only a thin host for what the web platform cannot do.
 
 ```
-            web/ (one web app: HTML, CSS, ES modules)
-                 |  calls  netadmin_core.wasm  (core/, Rust)
-                 |
-        +--------+-----------------+---------------------+
-        |                          |                     |
-  Android app (APK)          Browser / PWA          Browser + local agent
-  WebView + Kotlin host      no host: no sockets    Node agent on 127.0.0.1:47123
-  (android/)                 cannot scan            (backend/)
+                 web/ (one web app: HTML, CSS, ES modules)
+                      |  calls  netadmin_core.wasm  (core/, Rust)
+                      |
+     +----------------+---------------------------+
+     |                                            |
+  Android app (APK)                     Web page or installed PWA
+  WebView + Kotlin host                 (GitHub Pages, any browser)
+  (android/)                            no sockets of its own: it finds a
+                                        local server on 127.0.0.1:47123
+                                                  |
+                        +-------------------------+------------------------+
+                        |                                                  |
+            on a phone: the APK's                           on a computer (or Termux):
+            Network Administrator Server                    the Node local agent
+            (same Kotlin host code)                         (backend/)
 ```
+
+One codebase: the APK, the web page and the PWA run the same web app files and the same WASM file. CI checks this byte for byte: every file of the web app has the same SHA-256 inside the APK, in the web app build and on the live site. Only the layer under the page differs: the in-app bridge, the APK's server, or the Node agent, and all three carry out the same three kinds of action with the same limits.
 
 ## The WASM core (core/)
 
@@ -47,11 +56,17 @@ host/Probes.kt: carries out reach, udp and neighbors with Java sockets and InetA
 host/Rules.kt: the safety checks above, again on the Android side.
 host/NetworkReader.kt: interfaces, addresses, gateway, DNS servers and connection type from ConnectivityManager.
 host/LegacyStore.kt: reads the v0.3.0 SQLite result once, read-only, so it can be carried over.
-host/HostBridge.kt: the message channel, a pool of 64 probe threads and the Wi-Fi multicast lock for mDNS.
+host/ActionRunner.kt: carries out the core's actions with a pool of 64 probe threads and the Wi-Fi multicast lock for mDNS; shared by the bridge and the server.
+host/HostBridge.kt: the in-app message channel.
+host/AgentServer.kt, AgentService.kt, ServerActivity.kt: the phone server and its icon.
+
+## The phone server (Network Administrator Server)
+
+The APK has a second launcher icon. Tapping it starts AgentService, a foreground service with a notification and Stop, which runs AgentServer.kt on 127.0.0.1:47123. AgentServer serves exactly the local agent's interface below with the same ActionRunner the in-app bridge uses, so a browser on the phone (the web page or the installed PWA) scans with the app's own network code. It is plain sockets with no libraries. Like the Node agent it accepts browser calls only from the published web app and from pages on the device's own localhost (Origin and CORS), only requests addressed to 127.0.0.1 or localhost (a guard against DNS rebinding), and only JSON POST bodies (which forces a CORS preflight); the page marks its requests with targetAddressSpace "loopback" for Chrome's Local Network Access. tests/js/agent-contract.mjs is one contract test that both servers must pass.
 
 ## Local agent (backend/)
 
-netadmin-agent.mjs is a small HTTP server on 127.0.0.1:47123 (GET /api/health, GET /api/host, POST /api/run streaming results, POST /api/cancel) that accepts calls from the published web app and from localhost. lib/host.mjs does the same three actions as the Android host with Node sockets and the system ping command. It also has a command line (info, scan) that runs the same WASM core and scan driver without a browser.
+netadmin-agent.mjs is a small HTTP server on 127.0.0.1:47123 (GET /api/health, GET /api/host, POST /api/run streaming results, POST /api/cancel) that accepts calls from the published web app and from localhost. lib/host.mjs does the same three actions as the Android host with Node sockets and the system ping command. It also has a command line (info, scan) that runs the same WASM core and scan driver without a browser. In Termux on Android it reads $PREFIX/etc/resolv.conf, finds the gateway with ip route get when /proc/net/route is closed, and lists addresses with ip addr when Node cannot.
 
 ## What is not in WASM, and why
 

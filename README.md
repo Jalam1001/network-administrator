@@ -2,11 +2,18 @@
 
 An app for administering local networks you are responsible for. Version v0.4.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
 
-The same web app and the same WASM file run in three places:
+The same web app and the same WASM file run in three places, one codebase:
 
 1. The Android app (APK). A thin Kotlin host shows the web app in the system WebView and opens the sockets the core asks for.
-2. A web browser or installed PWA, from GitHub Pages. A browser cannot open raw network sockets, so on its own it shows the app but cannot scan.
-3. The same web app connected to the local agent, a small Node program on a computer (Windows, Linux, WSL2, macOS). The agent opens the sockets on that computer, so the browser can scan its networks.
+2. A web page in a browser, from GitHub Pages.
+3. The same page installed as an app (PWA).
+
+A browser cannot open network sockets, so the page and the PWA scan through a local server on 127.0.0.1:47123 and find it by themselves:
+
+On an Android phone or tablet, the APK's second icon, Network Administrator Server, starts that server with one tap (a notification with Stop shows while it runs). It uses the app's own network code.
+On a computer (Windows, Linux, WSL2, macOS), the local agent, a small Node program, is that server. It also runs in Termux on Android.
+
+Both servers answer the same interface, and CI checks both against the same contract. CI also checks that the APK, the web app and the live site carry the same files, byte for byte.
 
 Product website: https://jalam1001.github.io/network-administrator/
 Web app: https://jalam1001.github.io/network-administrator/app/
@@ -32,7 +39,7 @@ How each value is obtained and every known limitation: docs/DISCOVERY.md. Archit
 
 ## Android app
 
-Android 13 or later is the supported target; it installs on Android 8.0 and later. It needs a current Android System WebView (updated through Google Play). It asks for three normal permissions granted at install without a prompt: INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE. No location permission, no runtime prompts, no root.
+Android 13 or later is the supported target; it installs on Android 8.0 and later. It needs a current Android System WebView (updated through Google Play). It asks for INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE for scanning, and FOREGROUND_SERVICE and FOREGROUND_SERVICE_SPECIAL_USE for the server icon; all are granted at install without a prompt. POST_NOTIFICATIONS is asked once, only when you first tap the server icon on Android 13 or later. No location permission, no root.
 
 Download network-administrator-v0.4.0.apk on the phone or tablet and open it. It installs over v0.1.0, v0.2.0 and v0.3.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
 
@@ -44,19 +51,23 @@ adb install -r network-administrator-v0.4.0.apk
 
 Open https://jalam1001.github.io/network-administrator/app/ in a current browser. It can be installed as an app from the browser menu and then opens offline. In a plain browser it shows the dashboard and the modules but cannot scan.
 
-## Local agent (scanning from a computer)
+## Scanning from a browser
 
-Needs Node 18 or newer. Download network-administrator-agent-v0.4.0.zip from the release, unzip it, and in a terminal in that folder run:
+On the phone or tablet: install the APK, tap the Network Administrator Server icon, then open the web app in the browser. The page connects within a few seconds; nothing to press. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. Stop the server from its notification. On Android 13 and later the server icon asks once to show notifications, so that the notification with Stop can appear.
+
+On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.4.0.zip from the release, unzip it, and in a terminal in that folder run:
 
 ```
 node netadmin-agent.mjs serve
 ```
 
-It listens on 127.0.0.1 port 47123, on this computer only. Open the web app, open Network Discovery and tap Connect to the local agent. The agent also works on its own:
+It listens on 127.0.0.1 port 47123, on this computer only. Open the web app; it connects by itself. The agent also works on its own:
 
 ```
 node netadmin-agent.mjs scan 192.168.1.0/24
 ```
+
+The server answers only requests from the published web app or a page on this device's localhost, addressed to 127.0.0.1 or localhost, and it probes only private, link-local and loopback addresses.
 
 ## Building
 
@@ -80,7 +91,7 @@ network-administrator/
   core/                Rust WASM core: ranges, packets, discovery engine, results (and Topology code for v0.5.0)
   web/                 the shared web app: dashboard, modules, Discovery screen, PWA files
   android/             thin Android host: WebView, sockets, network details
-  backend/             local agent for computers (Node)
+  backend/             local agent for computers and Termux (Node)
   site/                product website (GitHub Pages root; the web app is served at /app/)
   tests/               range vectors, engine tests (Node), browser tests
   scripts/             build, version check, emulator and upgrade checks
@@ -90,7 +101,7 @@ network-administrator/
 
 ## Continuous integration and release
 
-.github/workflows/build.yml runs on GitHub-hosted runners. On every push it checks the version, runs the core tests, builds the WASM core and the web app, runs the engine tests and the browser tests (headless Chromium, with a real scan through the local agent), builds the APK and checks that it carries the same WASM file as the web app, and runs the instrumented tests on Android 13 and 15 emulators, including an upgrade from the published v0.3.0 APK with a saved result. A push to main deploys the website and the web app to GitHub Pages and checks the live site. A tag vX.Y.Z attaches the APK, the WASM core, the web app zip, the agent zip and the test reports to that release.
+.github/workflows/build.yml runs on GitHub-hosted runners. On every push it checks the version, runs the core tests, builds the WASM core and the web app, runs the engine tests, the local-server contract and the browser tests (headless Chromium, finding the local agent by itself and scanning through it), builds the APK and checks that it carries every web app file byte for byte, and on Android 13 and 15 emulators runs the instrumented tests, an upgrade from the published v0.3.0 APK with a saved result, and the web app in Chrome scanning through the phone server. A push to main deploys the website and the web app to GitHub Pages, checks every live file against the build, and runs the live page in desktop Chromium and in Chrome on an emulator. A tag vX.Y.Z attaches the APK, the WASM core, the web app zip, the agent zip and the test reports to that release.
 
 ## Signing
 

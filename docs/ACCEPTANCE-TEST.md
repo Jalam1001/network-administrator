@@ -61,7 +61,17 @@ Put your subnet back and scan again. Then switch off one listed device and tap R
 
 Close the app from recent apps, open it, open Network Discovery. Expected: the last result with its "Saved results from" line. Clear saved results removes it.
 
-### A8. Note for the report
+### A8. The web app in the phone's browser, through the server icon
+
+On the home screen or app drawer, find the second icon, Network Administrator Server (dark green, two server boxes). Tap it. Expected: on Android 13 and later it asks once to allow notifications (choose Allow; the server runs either way), a short message says the server started, and a notification "Network Administrator Server" with Stop stays in the notification shade.
+
+Open Chrome on the same phone and go to https://jalam1001.github.io/network-administrator/app/, then Network Discovery. Expected: within a few seconds the page shows the phone's Wi-Fi network in the Network drop-down, without pressing anything. If Chrome asks whether the page may reach apps or services on this device, choose Allow, and note the exact wording it shows. Run a scan (steps A4 and A5). It should find the same devices as the app.
+
+Tap Stop on the notification. Expected: within a few seconds the page says the local server stopped and goes back to view-only. Tap the server icon again: the page reconnects by itself.
+
+Optional: install the page as an app from Chrome's menu (Add to Home screen or Install app) and repeat from the installed app.
+
+### A9. Note for the report
 
 Device model, Android version, Android System WebView version (Settings, Apps, Android System WebView), how many devices the router lists and how many the scan found, and the time the full scan took.
 
@@ -69,7 +79,7 @@ Device model, Android version, Android System WebView version (Settings, Apps, A
 
 ### W1. Web app
 
-Open https://jalam1001.github.io/network-administrator/app/. Expected: the same dashboard. Network Discovery says this browser cannot scan and offers Connect to the local agent.
+Open https://jalam1001.github.io/network-administrator/app/. Expected: the same dashboard. On a computer without the agent, Network Discovery says the page cannot scan by itself, gives the agent steps, and says it is looking for the server.
 
 ### W2. Install as an app
 
@@ -78,6 +88,10 @@ From the browser menu choose Install app (Chrome, Edge) or Add to Home Screen. O
 ## Computers with the local agent (Windows 10, WSL2, Kali)
 
 You need Node 18 or newer (`node --version`). Download network-administrator-agent-v0.4.0.zip from the v0.4.0 release and unzip it.
+
+### C0. Termux on an Android phone (optional)
+
+In Termux: `pkg install nodejs`, unzip the agent zip, and run `node netadmin-agent.mjs info`. Expected: the phone's Wi-Fi network with its gateway and DNS servers. Do not run the agent in Termux and the server icon at the same time: both use port 47123, and the second one says the port is in use.
 
 ### C1. Agent on its own
 
@@ -101,7 +115,7 @@ Expected: a scan of the default range ending with the device list. On Windows an
 node netadmin-agent.mjs serve
 ```
 
-Leave it running. On the same computer open the web app, Network Discovery, and tap Connect to the local agent. Expected: the Network drop-down lists the computer's networks. Run steps A4 to A7 there. Status on the dashboard says it is running with the local agent.
+Leave it running. On the same computer open the web app and Network Discovery. Expected: within a few seconds, without pressing anything, the Network drop-down lists the computer's networks. Stop the agent with Ctrl-C: the page says the server stopped; start it again: the page reconnects by itself. Run steps A4 to A7 there. Status on the dashboard says it is running with the local agent.
 
 WSL2 note: WSL2 normally sits behind its own virtual network (172.x), so a scan from WSL2 sees that network, not your Wi-Fi, unless mirrored networking is turned on. Note which you see.
 

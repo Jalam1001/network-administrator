@@ -178,6 +178,20 @@ try {
   await p.close();
 } catch (e) {
   check(`test run: ${e.message}`, false);
+  try {
+    for (const pg of browser.contexts().flatMap((c) => c.pages())) {
+      console.log("DIAG", JSON.stringify(await pg.evaluate(async () => {
+        const perm = {};
+        for (const name of ["loopback-network", "local-network", "local-network-access"]) {
+          try { perm[name] = (await navigator.permissions.query({ name })).state; } catch (err) { perm[name] = `throws ${err.name}`; }
+        }
+        let health = null;
+        try { health = await (await fetch("http://127.0.0.1:47123/api/health")).json(); } catch (err) { health = `fetch failed: ${err.message}`; }
+        const a = window.__netadmin;
+        return { url: location.href, hidden: document.hidden, host: a?.host?.kind, state: a?.agentState, error: a?.agentError, perm, health };
+      })));
+    }
+  } catch (d) { console.log("DIAG failed", d.message); }
 } finally {
   stopAgent();
   await browser.close();
