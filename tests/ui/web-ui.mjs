@@ -204,7 +204,7 @@ try {
   if (NEXT_DIST) {
     const next = JSON.parse(readFileSync(`${NEXT_DIST}/build.json`, "utf8"));
     await serveSite(NEXT_DIST);
-    await p.goto(`${BASE}#/`);
+    await p.reload(); // the person opens the page again
     const t0 = Date.now();
     const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).catch(() => false);
     check("a new build replaces the kept copy on the next visit, by itself", ok, `${build0} to ${next.build} in ${Date.now() - t0} ms`);
