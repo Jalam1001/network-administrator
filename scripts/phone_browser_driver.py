@@ -49,9 +49,19 @@ def main():
         return 2
     log(f"Chrome {v}")
     # Skip Chrome's first-run screens on this test emulator (no account, no terms page).
-    adb("shell", "sh", "-c", "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line", check=False)
+    # Chrome reads its command line from /data/local/ on a rooted (test) image and
+    # from /data/local/tmp/ for the debug app; write both, as root where possible.
+    adb("root", check=False)
+    time.sleep(2)
+    adb("wait-for-device", check=False)
+    if URL.startswith("http://localhost:8080"):
+        adb("reverse", "tcp:8080", "tcp:8080", check=False)  # restarting adbd as root drops it
+    flags = "_ --disable-fre --no-default-browser-check --no-first-run --disable-signin-promo"
+    for f in ("/data/local/chrome-command-line", "/data/local/tmp/chrome-command-line"):
+        adb("shell", "sh", "-c", f"echo '{flags}' > {f} && chmod 644 {f}", check=False)
     adb("shell", "am", "set-debug-app", "--persistent", CHROME, check=False)
     adb("shell", "am", "force-stop", CHROME, check=False)
+    adb("shell", "pm", "clear", CHROME, check=False)
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
 
     t0 = time.time()
@@ -93,6 +103,8 @@ def main():
             log("page asks for a tap before Chrome's permission prompt; tapping Connect to the server")
             u.tap(text="Connect to the server")
             continue
+        if u.find(root, text="Welcome to Chrome") is not None:
+            raise RuntimeError("Chrome's first-run screen is showing (it asks to accept Google's terms); not accepted by this test")
         if u.find(root, text="wlan0") is not None and u.find(root, text="Looking for the server") is None:
             connected = True
             break
