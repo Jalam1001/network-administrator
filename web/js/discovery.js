@@ -7,6 +7,13 @@ import { svgIcon } from "./icons.js";
 import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
 import { onAndroid } from "./host.js";
+import { APK_URL, APK_PACKAGE } from "./version.js";
+
+const DOWNLOADED = "netadmin.v1.serverDownloaded";
+/** Opens the app's Network Administrator Server through an Android intent link.
+ * If the app is not installed, Chrome goes to the fallback: the APK download. */
+const startServerLink = () =>
+  `intent://server/start#Intent;scheme=netadmin;package=${APK_PACKAGE};S.browser_fallback_url=${encodeURIComponent(APK_URL)};end`;
 
 const PHASE = {
   idle: "Idle", starting: "Starting", probing: "Probing addresses", names: "Looking up names (DNS, mDNS, NetBIOS)",
@@ -16,6 +23,8 @@ const REACH = { reachable: ["good", "Reachable"], mdns_only: ["warn", "Seen via 
 
 // Kept for the life of the page, so a scan keeps running while you look at other modules.
 const d = {
+  askDownload: false,
+  startTapped: false,
   networkId: null,
   rangeText: "",
   rangeTouched: false,
@@ -63,10 +72,20 @@ function networksCard() {
   const nets = app.info.networks ?? [];
   if (!app.host.canScan) {
     const st = app.agentState;
+    const downloaded = localStorage.getItem(DOWNLOADED) === "1";
     const steps = onAndroid()
-      ? `<p>On this phone or tablet, the Network Administrator app does the scanning for this page.</p>
-      <ol class="planned-list small"><li>Install the Network Administrator app from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a>, if it is not installed yet.</li>
-      <li>Tap its <strong>Network Administrator Server</strong> icon. A notification shows while the server runs.</li><li>Come back here. This page connects by itself within a few seconds.</li></ol>`
+      ? (d.askDownload
+        ? `<div class="panel" id="download-ask"><p><strong>Download the Network Administrator app?</strong></p>
+          <p class="small">It is the server this page scans through (about 300 KB, from the project's GitHub). After the download, open it: Android asks whether to install it. Then come back here and tap Start the server.</p>
+          <div class="buttons"><a class="btn primary" id="download-yes" href="${esc(APK_URL)}" download>Download</a><button class="btn" type="button" id="download-no">Not now</button></div></div>`
+        : `<p>To scan from this browser, this page needs the Network Administrator Server, which comes with the Android app.</p>
+          <div class="buttons">
+            <a class="btn${downloaded ? " primary" : ""}" id="start-server" href="${esc(startServerLink())}">Start the server</a>
+            <button class="btn${downloaded ? "" : " primary"}" type="button" id="download-server">${downloaded ? "Download again" : "Download the server"}</button></div>
+          <p class="small">${downloaded
+            ? "Installed it? Tap Start the server. This page cannot see whether the app is installed: if it is not, Start opens the download instead."
+            : "First time: tap Download the server and install it. If the app is already installed, tap Start the server."} The app's own <strong>Network Administrator Server</strong> icon starts it too.</p>
+          ${d.startTapped && !app.host.canScan ? `<p class="note" id="start-wait">Waiting for the server… If nothing happens within a few seconds, the app may not be installed yet.</p>` : ""}`)
       : `<p>On a computer, the small local agent does the scanning for this page. On an Android phone or tablet, use the Network Administrator app.</p>
       <ol class="planned-list small"><li>Download network-administrator-agent-v0.4.0.zip from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a> and unzip it.</li>
       <li>In a terminal there, run <code class="mono">node netadmin-agent.mjs serve</code> (Node 18 or newer).</li><li>Come back here. This page connects by itself within a few seconds.</li></ol>`;
@@ -267,6 +286,18 @@ export function mountDiscovery(main) {
     }
   };
   main.onclick = async (e) => {
+    const link = e.target.closest("a");
+    if (link?.id === "download-yes") {
+      localStorage.setItem(DOWNLOADED, "1");
+      d.askDownload = false;
+      setTimeout(onAppChange, 300); // let the download start first
+      return;
+    }
+    if (link?.id === "start-server") {
+      d.startTapped = true;
+      setTimeout(() => { if (d.root) onAppChange(); }, 300);
+      return; // the link itself opens the app
+    }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (b.id === "start-scan") begin("scan");
@@ -278,6 +309,8 @@ export function mountDiscovery(main) {
       d.message = null;
       updateAll();
     } else if (b.id === "methods-toggle") { d.methodsOpen = !d.methodsOpen; updateResults(); }
+    else if (b.id === "download-server") { d.askDownload = true; onAppChange(); }
+    else if (b.id === "download-no") { d.askDownload = false; onAppChange(); }
     else if (b.id === "agent-connect") {
       b.disabled = true;
       b.textContent = "Connecting…";

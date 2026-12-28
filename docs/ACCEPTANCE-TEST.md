@@ -61,13 +61,15 @@ Put your subnet back and scan again. Then switch off one listed device and tap R
 
 Close the app from recent apps, open it, open Network Discovery. Expected: the last result with its "Saved results from" line. Clear saved results removes it.
 
-### A8. The web app in the phone's browser, through the server icon
+### A8. The web app in the phone's browser, with its Start the server button
 
-On the home screen or app drawer, find the second icon, Network Administrator Server (dark green, two server boxes). Tap it. Expected: on Android 13 and later it asks once to allow notifications (choose Allow; the server runs either way), a short message says the server started, and a notification "Network Administrator Server" with Stop stays in the notification shade.
+Open https://jalam1001.github.io/network-administrator/app/ in Chrome on the phone (or tap the link in the Claude app, which opens it in a Chrome tab). The header shows v0.4.0 and a build number. Open Network Discovery.
 
-Open Chrome on the same phone and go to https://jalam1001.github.io/network-administrator/app/, then Network Discovery. Expected: within a few seconds the page shows the phone's Wi-Fi network in the Network drop-down, without pressing anything. If Chrome asks whether the page may reach apps or services on this device, choose Allow, and note the exact wording it shows. Run a scan (steps A4 and A5). It should find the same devices as the app.
+If the app is not installed: tap Download the server. The page asks first ("Download the Network Administrator app?"); tap Download. Open the downloaded file; Android asks whether to install it (and, the first time, whether Chrome may install apps). Install it, then go back to the page.
 
-Tap Stop on the notification. Expected: within a few seconds the page says the local server stopped and goes back to view-only. Tap the server icon again: the page reconnects by itself.
+Tap Start the server. Expected: the app's server starts (on Android 13 and later it asks once to show notifications; choose Allow, though the server runs either way), the notification "Network Administrator Server" with Stop appears, and you come back to the page. Within a few seconds the Network drop-down shows the phone's Wi-Fi network, without pressing anything else. If Chrome asks whether the page may reach apps or services on this device, choose Allow and note the exact wording. Run a scan (steps A4 and A5): it should find the same devices as the app.
+
+Tap Stop on the notification. Expected: within a few seconds the page says the local server stopped and goes back to view-only. Tap Start the server again: it reconnects. The app's own Network Administrator Server icon starts it too.
 
 Optional: install the page as an app from Chrome's menu (Add to Home screen or Install app) and repeat from the installed app.
 

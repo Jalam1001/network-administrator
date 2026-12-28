@@ -2,7 +2,7 @@
 // theme, About and the local agent. The same file runs on GitHub Pages and
 // inside the Android app. All decisions about networks are made by the WASM
 // core (js/lib/core.js); see js/discovery.js for module 1.
-import { APP_NAME, APP_VERSION } from "./version.js";
+import { APP_NAME, APP_VERSION, APP_BUILD } from "./version.js";
 import { MODULES, moduleById } from "./modules.js";
 import { svgIcon } from "./icons.js";
 import { loadCore } from "./lib/core.js";
@@ -152,7 +152,7 @@ function aboutDialog() {
   const where = app.host.kind === "android" ? "Android app (the system WebView runs the shared web app)" : app.host.label;
   d.innerHTML = `<h2 id="about-title">About ${APP_NAME}</h2>
     <dl class="kv mt-12">
-      <dt>Version</dt><dd>${APP_VERSION}</dd>
+      <dt>Version</dt><dd>${APP_VERSION}, build ${esc(APP_BUILD)}</dd>
       <dt>Running in</dt><dd>${esc(where)}</dd>
       <dt>Platform</dt><dd>${esc(app.rawInfo?.platform ?? "Unknown")}</dd>
       <dt>WASM core</dt><dd>${app.core ? `netadmin-core ${esc(app.core.info.version)}, ${app.core.bytes.toLocaleString("en")} bytes` : esc(app.coreError ?? "Not loaded")}</dd>
@@ -174,11 +174,14 @@ function statusCard() {
   const icon = (t) => ({ "Wi-Fi": "wifi", VPN: "lock", Ethernet: "ethernet", Cellular: "cellular" }[t] ?? "network");
   const list = nets.length
     ? nets.map((n) => `<div class="net-row">${svgIcon(icon(n.transport))}<div>${esc(n.transport)} · ${esc(n.interface ?? "unknown")} · <span class="mono">${esc(n.ipv4 ?? "no IPv4")}</span>${n.isDefault ? ' <span class="badge info">Default</span>' : ""}</div></div>`).join("")
-    : `<p class="note">${app.host.canScan ? "No active network. Connect to Wi-Fi or Ethernet." : "A browser on its own cannot see this device's networks. Use the Android app, or connect the local agent on a computer."}</p>`;
+    : `<p class="note">${app.host.canScan ? "No active network. Connect to Wi-Fi or Ethernet."
+      : onAndroid() ? "This page scans through the Network Administrator Server on this phone. Open Network Discovery to download or start it."
+      : "A browser on its own cannot see this device's networks. Run the local agent on this computer; this page finds it by itself."}</p>`;
   return `<section class="card" id="status-card" aria-labelledby="status-title">
     <div class="card-head"><h2 id="status-title">Status</h2><span class="badge ${ok ? "good" : app.core ? "bad" : "warn"}">${ok ? "Ready" : app.core ? "Core problem" : app.coreError ? "Core not loaded" : "Starting"}</span></div>
     <p>Running in: ${esc(where)}${app.core ? ` (WASM core ${esc(app.core.info.version)})` : ""}</p>
     ${app.coreError ? `<p class="note bad">${esc(app.coreError)}</p>` : ""}
+    ${app.updateNote ? `<p class="note bad" id="update-note">${esc(app.updateNote)}</p>` : ""}
     <div>${list}</div>
   </section>`;
 }
@@ -211,7 +214,7 @@ function route() {
   if (current === "discovery" && page !== "discovery") unmountDiscovery();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
-  $("#page-sub").textContent = mod ? "" : `v${APP_VERSION} · ${app.host.kind === "android" ? "Android app" : app.host.label}`;
+  $("#page-sub").textContent = mod ? "" : subtitle();
   $("#menu-button").hidden = !!mod;
   $("#back-button").hidden = !mod;
   const main = $("#main");
@@ -226,9 +229,34 @@ function route() {
   document.title = mod ? `${mod.title} · ${APP_NAME}` : APP_NAME;
 }
 
+function subtitle() {
+  return `v${APP_VERSION} · build ${APP_BUILD} · ${app.host.kind === "android" ? "Android app" : app.host.label}`;
+}
+
+/** A browser may still run a copy it kept from an older build. build.json is
+ * never taken from the copy: if it names another build, get the new service
+ * worker and load the page again, once. */
+async function checkForNewerBuild() {
+  if (app.host.kind === "android" || APP_BUILD === "dev") return;
+  try {
+    const r = await fetch(new URL("../build.json", import.meta.url), { cache: "no-store" });
+    const b = await r.json();
+    app.latestBuild = b.build;
+    if (!b.build || b.build === APP_BUILD) return;
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* no service worker */ }
+    if (sessionStorage.getItem("netadmin.reloadedFor") !== b.build) {
+      sessionStorage.setItem("netadmin.reloadedFor", b.build);
+      location.reload();
+    } else {
+      app.updateNote = `A newer version (build ${b.build}) is available. Close this page and open it again.`;
+      app.emit();
+    }
+  } catch { /* offline: keep the kept copy */ }
+}
+
 function rerenderShell() {
   if (current === "dashboard") $("#main").innerHTML = dashboard();
-  $("#page-sub").textContent = current === "dashboard" ? `v${APP_VERSION} · ${app.host.kind === "android" ? "Android app" : app.host.label}` : "";
+  $("#page-sub").textContent = current === "dashboard" ? subtitle() : "";
 }
 
 // ------------------------------------------------------------------ start
@@ -264,6 +292,7 @@ async function start() {
   } catch (e) {
     app.coreError = `The WASM core could not be loaded: ${e.message ?? e}`;
   }
+  checkForNewerBuild();
   if (app.host.kind !== "android") await watchAgent();
   app.host.onNetworksChanged(() => app.refreshNetworks());
   if (app.host.kind !== "agent") await app.refreshNetworks();

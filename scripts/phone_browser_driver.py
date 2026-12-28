@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The web app in Chrome on the phone, scanning through the app's own server.
 
-On a running emulator with the release APK installed: tap the Network
-Administrator Server icon (am start), open the published web app in Chrome,
-and check that the page finds the server by itself, scans, and goes back to
-view-only when the server stops. Records Chrome's version and any permission
+On a running emulator with the release APK installed and the server off:
+open the web app in Chrome, tap the page's Start the server button (an
+intent:// link to the app), and check that the server starts, the page finds
+it by itself, scans, and goes back to view-only when the server stops. With
+--not-installed: the app is removed first, and Start must fall back to the
+APK download. Records Chrome's version and any permission
 prompt Chrome shows. Reuses the element finding of ui_driver.py.
 
-Usage: phone_browser_driver.py OUT_DIR [URL]
+Usage: phone_browser_driver.py OUT_DIR [URL] [--not-installed]
 """
 import os, re, subprocess, sys, time
 
@@ -17,6 +19,7 @@ import ui_driver as u  # noqa: E402  (reads OUT_DIR and --screenshots from sys.a
 PKG = u.PKG
 CHROME = "com.android.chrome"
 URL = next((a for a in sys.argv[3:] if a.startswith("http")), "https://jalam1001.github.io/network-administrator/app/#/m/discovery")
+NOT_INSTALLED = "--not-installed" in sys.argv
 log = u.log
 
 
@@ -48,46 +51,105 @@ def main():
         log("RESULT: NOT TESTED")
         return 2
     log(f"Chrome {v}")
-    # Skip Chrome's first-run screens on this test emulator (no account, no terms page).
-    # Chrome reads its command line from /data/local/ on a rooted (test) image and
-    # from /data/local/tmp/ for the debug app; write both, as root where possible.
-    r = subprocess.run(["adb", "root"], capture_output=True, text=True)
-    log(f"adb root: {(r.stdout + r.stderr).strip()}; ro.debuggable={adb('shell', 'getprop', 'ro.debuggable', check=False).strip()}")
-    time.sleep(2)
-    adb("wait-for-device", check=False)
+    # Skip Chrome's first-run screens on this test emulator (no account, no terms accepted).
+    log(subprocess.run(["sh", "scripts/chrome-prep.sh"], capture_output=True, text=True).stdout.strip())
     if URL.startswith("http://localhost:8080"):
         adb("reverse", "tcp:8080", "tcp:8080", check=False)  # restarting adbd as root drops it
-    flags = "_ --disable-fre --no-default-browser-check --no-first-run --disable-signin-promo"
-    for f in ("/data/local/chrome-command-line", "/data/local/tmp/chrome-command-line"):
-        # One argument: adb joins its arguments with spaces for the device shell.
-        adb("shell", f"echo '{flags}' > {f}; chmod 644 {f}", check=False)
-    adb("shell", "am", "set-debug-app", "--persistent", CHROME, check=False)
-    adb("shell", "am", "force-stop", CHROME, check=False)
-    adb("shell", "pm", "clear", CHROME, check=False)
-    log("Chrome command line files: " + adb("shell", "ls -l /data/local/chrome-command-line /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line", check=False).replace("\n", " | "))
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
 
-    t0 = time.time()
-    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.ServerActivity")
-    log("tapped the Network Administrator Server icon (am start ServerActivity)")
-    up = False
-    adb("forward", "tcp:47123", "tcp:47123", check=False)
     import urllib.request
-    while time.time() - t0 < 15:
+
+    def server_up():
         try:
             with urllib.request.urlopen("http://127.0.0.1:47123/api/health", timeout=2) as r:
-                up = b"netadmin-agent" in r.read()
-            if up:
-                break
+                return b"netadmin-agent" in r.read()
         except OSError:
-            pass
+            return False
+
+    def decline_promos(root):
+        promo = next((x for x in root.iter("node") if x.get("package") == CHROME and x.get("text", "") in ("No thanks", "No, thanks", "Not now")), None)
+        if promo is None:
+            return False
+        x, y, _, _ = u.center(promo)
+        adb("shell", "input", "tap", str(x), str(y))
+        log(f"declined a Chrome promotion screen ({promo.get('text')})")
+        time.sleep(1)
+        return True
+
+    def tap_start_on_page():
+        end = time.time() + 40
+        while time.time() < end:
+            root = u.dump()
+            if decline_promos(root):
+                continue
+            if u.find(root, text="Welcome to Chrome") is not None:
+                return "first-run"
+            n = u.find(root, text="Start the server")
+            if n is not None and n.get("bounds") != "[0,0][0,0]":
+                u.tap(text="Start the server")
+                return "tapped"
+            time.sleep(1)
+        return "not found"
+
+    adb("forward", "tcp:47123", "tcp:47123", check=False)
+
+    if NOT_INSTALLED:
+        adb("uninstall", PKG, check=False)
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)
+        log(f"app uninstalled; opened {URL} in Chrome")
+        st = tap_start_on_page()
+        log(f"Start the server: {st}")
+        if st != "tapped":
+            raise RuntimeError(f"could not tap Start the server ({st})")
+        end = time.time() + 30
+        seen = None
+        while time.time() < end and not seen:
+            root = u.dump()
+            for x in root.iter("node"):
+                t = x.get("text", "") + " " + x.get("content-desc", "")
+                if x.get("package") == CHROME and re.search(r"network-administrator-v[\d.]+-test\.apk|raw\.githubusercontent|apk-drop", t):
+                    seen = t.strip()
+                    break
+            time.sleep(1)
+        log(f"with the app not installed, Start went to the APK download: {bool(seen)} ({(seen or 'nothing seen')[:160]})")
+        u.shot("08-phone-browser-not-installed.png")
+        if not seen:
+            raise RuntimeError("Start did not fall back to the APK download")
+        log("RESULT: PASS")
+        return 0
+
+    adb("shell", "am", "force-stop", PKG)  # server off: the page's own Start button must start it
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)
+    log(f"opened {URL} in Chrome with the server off")
+    st = tap_start_on_page()
+    if st == "first-run":
+        u.shot("phone-browser-chrome-first-run.png")
+        log("Chrome's first-run screen is showing (it asks to accept Google's terms). This test does not accept terms, so the page could not be opened in Chrome here.")
+        log("RESULT: NOT TESTED")
+        return 2
+    if st != "tapped":
+        raise RuntimeError("the page shows no Start the server button; " + u.describe(u.dump()))
+    t0 = time.time()
+    up = False
+    while time.time() - t0 < 20 and not up:
+        root = u.dump()
+        # Chrome may ask before it opens another app from a page.
+        for x in root.iter("node"):
+            if x.get("package") == CHROME and x.get("text", "") in ("Open", "Continue") and \
+                    re.search(r"Network Administrator|open .* app|leave", " ".join(y.get("text", "") for y in root.iter("node")), re.I):
+                cx, cy, _, _ = u.center(x)
+                adb("shell", "input", "tap", str(cx), str(cy))
+                log(f"Chrome asked before opening the app; tapped {x.get('text')}")
+                break
+        up = server_up()
         time.sleep(0.5)
-    log(f"server listening: {up} after {time.time() - t0:.1f} s")
+    log(f"tapped Start the server on the page: server running {up} after {time.time() - t0:.1f} s")
     notes = adb("shell", "dumpsys", "notification", "--noredact", check=False)
     log("server notification shown: " + str("Network Administrator Server" in notes))
+    if not up:
+        raise RuntimeError("the page's Start button did not start the server")
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)  # back to the page if the app stayed in front
 
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)
-    log(f"opened {URL} in Chrome")
     t1 = time.time()
     prompt_seen = None
     connected = False

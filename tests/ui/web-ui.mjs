@@ -2,9 +2,12 @@
 // dashboard and navigation, Discovery in a plain browser, then with the
 // local agent a real scan of loopback addresses through the screen, saved
 // results, Refresh, Stop, Clear, theme, PWA files. Screenshots for the
-// verification report go to OUT_DIR. Usage: node web-ui.mjs OUT_DIR
+// verification report go to OUT_DIR. The test serves the web app itself
+// (DIST on port 8080) and, to check that a kept copy is replaced, switches
+// to NEXT_DIST, the same app stamped with another build id.
+// Usage: node web-ui.mjs OUT_DIR DIST NEXT_DIST
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 
 // The local agent, started and stopped by the test to check that the page
@@ -19,6 +22,21 @@ async function startAgent() {
   throw new Error("the local agent did not start");
 }
 function stopAgent() { agent?.kill(); agent = null; }
+
+let site = null;
+async function serveSite(dir) {
+  site?.kill();
+  await new Promise((r) => setTimeout(r, 300));
+  site = spawn(process.execPath, ["tests/ui/serve.mjs", dir, "8080"], { stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch("http://localhost:8080/build.json", { cache: "no-store" })).ok) return; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`could not serve ${dir}`);
+}
+const DIST = process.argv[3] ?? "dist";
+const NEXT_DIST = process.argv[4] ?? null;
+await serveSite(DIST);
 
 const OUT = process.argv[2] ?? "build/web-ui";
 mkdirSync(OUT, { recursive: true });
@@ -177,7 +195,42 @@ try {
   check("PWA manifest with 192 and 512 px icons", man.icons.some((i) => i.sizes === "192x192") && man.icons.some((i) => i.sizes === "512x512"));
   const sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((ok) => setTimeout(() => ok(false), 10000))]));
   check("service worker registered for offline use", sw);
+
+  // A new build replaces the copy the browser kept (the service worker's cache).
+  const build0 = (await p.textContent("#page-sub")).match(/build (\S+)/)?.[1];
+  check("header shows the build id", !!build0 && build0 !== "dev", build0);
+  if (NEXT_DIST) {
+    const next = JSON.parse(readFileSync(`${NEXT_DIST}/build.json`, "utf8"));
+    await serveSite(NEXT_DIST);
+    await p.goto(`${BASE}#/`);
+    const t0 = Date.now();
+    const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).catch(() => false);
+    check("a new build replaces the kept copy on the next visit, by itself", ok, `${build0} to ${next.build} in ${Date.now() - t0} ms`);
+    await serveSite(DIST);
+  }
   await p.close();
+
+  // A phone browser: the page offers to download the server, asks first, then Start opens the app.
+  const phone = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2,
+    userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" });
+  p = await phone.newPage();
+  p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+  await p.goto(`${BASE}#/m/discovery`);
+  await ready(p);
+  check("phone browser: offers Download the server and Start the server, no terminal steps",
+    (await p.locator("#download-server").count()) === 1 && (await p.locator("#start-server").count()) === 1 && !(await p.textContent("#network-card")).includes("terminal"));
+  const href = await p.getAttribute("#start-server", "href");
+  check("Start the server opens the app's server, with the APK download as the fallback",
+    href.startsWith("intent://server/start#Intent;scheme=netadmin;package=io.github.jalam1001.netadmin;S.browser_fallback_url=https%3A%2F%2Fgithub.com%2FJalam1001%2Fnetwork-administrator%2Fraw%2Fapk-drop%2Fnetwork-administrator-v") && href.endsWith(";end"), href);
+  await p.click("#download-server");
+  check("Download the server asks first", (await p.locator("#download-ask").count()) === 1 && (await p.textContent("#download-ask")).includes("Download the Network Administrator app?"));
+  const dl = await p.getAttribute("#download-yes", "href");
+  check("Download points at the tested APK", /^https:\/\/github\.com\/Jalam1001\/network-administrator\/raw\/apk-drop\/network-administrator-v[\d.]+-test\.apk$/.test(dl), dl);
+  await p.screenshot({ path: `${OUT}/web-07-phone-download-ask.png`, fullPage: true });
+  await p.click("#download-no");
+  check("Not now goes back without downloading", (await p.locator("#download-ask").count()) === 0);
+  await p.screenshot({ path: `${OUT}/web-08-phone-start.png`, fullPage: true });
+  await phone.close();
   check("nothing on the pages breaks the Content Security Policy", cspErrors.length === 0, cspErrors[0] ?? "");
 } catch (e) {
   check(`test run: ${e.message}`, false);
@@ -197,6 +250,7 @@ try {
   } catch (d) { console.log("DIAG failed", d.message); }
 } finally {
   stopAgent();
+  site?.kill();
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;

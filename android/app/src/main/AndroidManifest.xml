@@ -50,6 +50,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The web app's "Start the server" button (an intent:// link to
+                 netadmin://server/start). It only starts the local server. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="netadmin" android:host="server" android:path="/start" />
+            </intent-filter>
         </activity>
         <service
             android:name=".AgentService"

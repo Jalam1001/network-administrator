@@ -206,3 +206,7 @@ dialog::backdrop { background: var(--scrim); }
 .mt-8 { margin-top: 8px; }
 .mt-12 { margin-top: 12px; }
 .mt-16 { margin-top: 16px; }
+
+/* The "Download the app?" question on a phone browser. */
+.panel { border: 2px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px 16px; margin: 12px 0; }
+.panel p + p { margin-top: 6px; }

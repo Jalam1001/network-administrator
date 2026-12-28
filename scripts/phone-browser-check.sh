@@ -3,6 +3,8 @@
 # Administrator Server, check it against the same local-server contract as
 # the Node agent (tests/js/agent-contract.mjs, through adb forward), then use
 # the published web app in Chrome on the emulator through that server.
+# Then removes the app and checks that the page's Start the server button
+# falls back to the APK download.
 # Usage: phone-browser-check.sh APK OUT_DIR [URL]
 set -u
 apk=$1; out=$2; url=${3:-https://jalam1001.github.io/network-administrator/app/#/m/discovery}
@@ -26,6 +28,12 @@ status=0
   adb forward tcp:47123 tcp:47123
   sleep 3
   node tests/js/agent-contract.mjs http://127.0.0.1:47123 android || status=1
+  echo
+  echo "== Start the server with the app not installed: the page falls back to the APK download =="
+  python3 scripts/phone_browser_driver.py "$out" "$url" --not-installed; r=$?
+  [ $r -eq 2 ] && echo "NOT INSTALLED FALLBACK: NOT TESTED"
+  [ $r -eq 1 ] && status=1
+  adb install -r "$apk" >/dev/null || status=1
   echo
   if adb logcat -d -b crash | grep -q io.github.jalam1001.netadmin; then echo "CRASH FOUND:"; adb logcat -d -b crash | tail -n 60; status=1; else echo "no crash for io.github.jalam1001.netadmin in the crash log"; fi
   echo

@@ -62,9 +62,8 @@ jobs:
           npm install --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
           cd ../..
-          node tests/ui/serve.mjs dist 8080 > out/static-serve.log 2>&1 &
-          sleep 2
-          node tests/ui/web-ui.mjs out/web-ui 2>&1 | tee out/web-ui-report.txt
+          BUILD_ID=next-build sh scripts/build-web.sh dist-next
+          node tests/ui/web-ui.mjs out/web-ui dist dist-next 2>&1 | tee out/web-ui-report.txt
 
       - name: Sizes
         if: always()

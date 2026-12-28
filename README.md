@@ -53,7 +53,7 @@ Open https://jalam1001.github.io/network-administrator/app/ in a current browser
 
 ## Scanning from a browser
 
-On the phone or tablet: install the APK, tap the Network Administrator Server icon, then open the web app in the browser. The page connects within a few seconds; nothing to press. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. Stop the server from its notification. On Android 13 and later the server icon asks once to show notifications, so that the notification with Stop can appear.
+On the phone or tablet: open the web app in the browser and go to Network Discovery. The first time, tap Download the server (the page asks first, then Android asks to install the app). After that, tap Start the server: the app's server starts, a notification with Stop shows, and the page connects by itself. The app's own Network Administrator Server icon starts it too. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. On Android 13 and later the server asks once to show notifications, so that the notification with Stop can appear.
 
 On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.4.0.zip from the release, unzip it, and in a terminal in that folder run:
 
