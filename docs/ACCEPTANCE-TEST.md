@@ -1,48 +1,36 @@
-# v0.3.0 acceptance test on a physical Android device
+# v0.4.0 acceptance test on physical devices
 
-The automated tests run on Android emulators. These steps cover what only a real phone or tablet on a real network can show.
+The automated tests run on Android emulators and in headless Chromium on CI. These steps cover what only real devices on a real network can show. Scan only networks you administer. Write down anything that differs from what a step says.
 
-These steps check Network Discovery on a network you administer, such as your home Wi-Fi. Scan only networks you are authorized to administer. Each step says what you should see. Write down anything that differs.
+Devices from MASTER_PRD.md: Samsung Galaxy S26, OnePlus 8 Pro, Samsung Galaxy Tab A9 (Android); a Windows 10 PC, WSL2 on it, and a Kali Linux machine (web app with the local agent).
 
-Before you start, have the router's admin page open, or another way to list the devices connected to it (most routers show a "connected devices" or "DHCP clients" page). That list is the reference to compare the scan against.
+Have the router's list of connected devices open (its admin page, "connected devices" or "DHCP clients"). That list is the reference for every scan.
 
-## 1. Install the APK
+## Android (S26, OnePlus 8 Pro, Tab A9)
 
-Use a phone or tablet with Android 13 or later. If v0.2.0 is installed, leave it installed: this also tests the upgrade.
+### A1. Upgrade from v0.3.0
 
-On the device, open https://jalam1001.github.io/network-administrator/ and tap Download the APK, or open the v0.3.0 release page:
+Leave v0.3.0 installed, with a saved scan in it. Open https://jalam1001.github.io/network-administrator/ on the device and tap Download the Android app, then open network-administrator-v0.4.0.apk.
 
-https://github.com/Jalam1001/network-administrator/releases/tag/v0.3.0
+Expected: Android offers Update (not Install) and asks for no permission. After it opens, About (menu in the top right) shows Version 0.4.0 and Core self-test "8 of 8 passed".
 
-Open network-administrator-v0.3.0.apk. Android should offer Update if v0.2.0 is installed, and Install otherwise. Android should not ask for any permission at install or when the app opens.
+### A2. Saved result carried over
 
-Optional, from a computer with adb (one command at a time):
+Open Network Discovery.
 
-```
-adb install -r network-administrator-v0.3.0.apk
-```
+Expected: the v0.3.0 devices are listed under "Saved results from <date and time>: N devices in <range> ... carried over from v0.3.0."
 
-```
-adb shell dumpsys package io.github.jalam1001.netadmin | grep -A4 "requested permissions"
-```
+### A3. Dashboard and menu
 
-Expected: INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE, and nothing else.
+Go back to the dashboard. Expected: Status shows Ready, "Running in: Android app (WASM core 0.4.0)" and the Wi-Fi network with its address. Nine module cards follow: Network Discovery works, the other eight say Planned with their release (Network Topology v0.5.0).
 
-## 2. Dashboard
+Open the menu (top left). Open two Planned modules from it: each page says "Planned for vX" and lists its planned scope. Return with the back arrow and with the system Back gesture. Rotate the device; on the Tab A9 the module list also shows at the side in landscape. Switch the theme in the top-right menu between Light, Dark and System. Text should stay easy to read in each.
 
-Open the app. The header shows Network Administrator and v0.3.0. System status shows App runtime "Native Android (Kotlin, Jetpack Compose)", Connectivity "Online (Wi-Fi)", "Network modules: 1 of 9 implemented" and "Network Discovery scanning: Available (native)". Nine module cards follow. Network Discovery has the badge Available; the other eight say Placeholder.
+### A4. Network details and range checks
 
-Open each placeholder module: its page says Not implemented and lists its planned scope. Return with the Dashboard link, with the system Back gesture, and by tapping the header. Rotate the device: the page you are on stays open. Turn on dark theme in Android's settings: the app follows it.
+Turn off any VPN. In Network Discovery, the Network drop-down shows the Wi-Fi network (for example "Wi-Fi · wlan0 · 192.168.1.0/24") and the range is prefilled. Compare the address and gateway with the phone's Wi-Fi settings.
 
-## 3. Network details
-
-Connect the phone to your Wi-Fi (turn off any VPN). Open Network Discovery.
-
-Expected: the card says "Native discovery available". Under This device's network: Interface (usually wlan0), the phone's IPv4 address, the subnet (for example 192.168.1.0/24), the default gateway (the router's address), Connection Wi-Fi, and DNS servers. Compare the address and gateway with Settings, Wi-Fi, your network, on the phone. A note says Android does not give apps the device's own MAC address.
-
-## 4. Range checks
-
-The range field is prefilled with your subnet. Type each of these and read the line under the field; Start Scan should be disabled for the bad ones:
+Type each of these and read the line under the field; Start Scan stays disabled for the bad ones:
 
 8.8.8.0/24: "Only private ... addresses can be scanned."
 10.0.0.0/16: "Too many addresses. One scan covers at most 1024 addresses (a /22)."
@@ -51,51 +39,74 @@ The range field is prefilled with your subnet. Type each of these and read the l
 
 Put your own subnet back.
 
-## 5. Full scan
+### A5. Full scan
 
-Leave the authorization box unticked: Start Scan is disabled. Tick it. Tap Start Scan.
+Start Scan is disabled until "I administer this network or have permission to scan it" is ticked. Tick it and tap Start Scan.
 
-Expected while it runs: the progress bar fills, "N / 254 probed" counts up, Elapsed time and Devices found update. On a /24 the scan should finish in roughly 10 to 40 seconds.
+Expected while it runs: progress, "N / 254 probed", elapsed time and devices found update. Go to the dashboard and to a Planned module and back: every screen responds at once and the scan is still running.
 
-While it runs, go back to the dashboard, open a placeholder module, and open Network Discovery again. Every screen should respond at once, and the scan should still be running when you return.
+Expected at the end: "Scan complete: N devices. Results saved on this device." The router is tagged Default gateway and this device This device. Every listed device must be on the router's list; a listed device the router does not know is a failure (note its address). Some phones and laptops with firewalls may be missing; note how many. Hostnames show their source. MAC address is Unknown for most devices on Android 10 and later (see docs/DISCOVERY.md). Manufacturer is Unknown.
 
-Expected at the end: "Scan complete: N devices. Results saved on this device." The list includes the router (tagged Default gateway) and this phone (tagged This device). Compare the list with the router's list of connected devices:
+New in v0.4.0, please check: reverse DNS now asks the router directly. If Private DNS is on in the phone's settings, note whether hostnames with source Reverse DNS appear (in v0.3.0 they usually did not).
 
-Every listed device must exist on the router's list. A listed device that the router does not know about is a failure; note its IP address.
-Some devices on the router's list may be missing, typically phones and laptops with firewalls that ignore every probe. That is a known limitation, not a failure, but note how many were missed.
-Response times should be plausible (a few ms to a few hundred ms).
-Hostname shows a name with its source (Reverse DNS, mDNS or NetBIOS) where one answered, and otherwise Unknown. Check two or three names against the router's list.
-MAC address is Unknown for most devices on Android (see docs/DISCOVERY.md). Windows PCs with file sharing on may show one with source NetBIOS; if so, compare it with the router's list.
-Manufacturer is Unknown for every device in this version, with a note why.
+Open "How these results were obtained": it lists the probe methods, name lookups and the neighbor table outcome.
 
-Open "How these results were obtained" at the bottom. It lists the probe methods, mDNS response counts, and what happened when the app tried to read the neighbor table (expected on Android 10 and later: not permitted).
+### A6. Stop and Refresh
 
-## 6. Stop
+Set the range to a /22 that contains your subnet, Start Scan, and after a few seconds Stop Scan. Expected: within about a second "Scan stopped: N devices."
 
-Change the range to cover a /22 that includes your subnet (for example 192.168.0.0/22 if your subnet is 192.168.1.0/24), tap Start Scan, and after a few seconds tap Stop Scan.
+Put your subnet back and scan again. Then switch off one listed device and tap Refresh. Expected: the same devices, and the switched-off one shows Not responding.
 
-Expected: within about a second the progress shows Stopped and the message "Scan stopped: N devices." Start Scan is enabled again. Devices found before the stop are listed.
+### A7. Saved result after closing
 
-Set the range back to your subnet and run a full scan again so the saved result is a complete one.
+Close the app from recent apps, open it, open Network Discovery. Expected: the last result with its "Saved results from" line. Clear saved results removes it.
 
-## 7. Refresh
+### A8. Note for the report
 
-Turn off Wi-Fi on one listed device (or unplug it). Tap Refresh.
+Device model, Android version, Android System WebView version (Settings, Apps, Android System WebView), how many devices the router lists and how many the scan found, and the time the full scan took.
 
-Expected: network details are re-read, every listed device is probed again, the list keeps the same devices with their names, and the device you switched off now shows Not responding. Switch it back on and tap Refresh again; it returns to Reachable (this can take a minute while it reconnects).
+## Web app and PWA (any device)
 
-## 8. Saved results
+### W1. Web app
 
-Close the app completely (swipe it away from recent apps) and open it again, then open Network Discovery.
+Open https://jalam1001.github.io/network-administrator/app/. Expected: the same dashboard. Network Discovery says this browser cannot scan and offers Connect to the local agent.
 
-Expected: "Saved results from <date and time>: N devices in <range>" with the list from the last scan. Clear saved results removes it.
+### W2. Install as an app
 
-## 9. Website
+From the browser menu choose Install app (Chrome, Edge) or Add to Home Screen. Open it from the icon, turn on airplane mode, close and open it again. Expected: it opens offline.
 
-On a computer or the phone, open https://jalam1001.github.io/network-administrator/.
+## Computers with the local agent (Windows 10, WSL2, Kali)
 
-Expected: a product page for v0.3.0 with screenshots, a Download the APK button that downloads network-administrator-v0.3.0.apk, links to the repository and the release notes, and the permissions and limitations. It does not scan.
+You need Node 18 or newer (`node --version`). Download network-administrator-agent-v0.4.0.zip from the v0.4.0 release and unzip it.
+
+### C1. Agent on its own
+
+In a terminal in the unzipped folder:
+
+```
+node netadmin-agent.mjs info
+```
+
+Expected: this computer's networks with address, gateway and DNS servers, and a default range for the main one.
+
+```
+node netadmin-agent.mjs scan
+```
+
+Expected: a scan of the default range ending with the device list. On Windows and Kali, MAC addresses should appear for most devices (from the neighbor table).
+
+### C2. Web app with the agent
+
+```
+node netadmin-agent.mjs serve
+```
+
+Leave it running. On the same computer open the web app, Network Discovery, and tap Connect to the local agent. Expected: the Network drop-down lists the computer's networks. Run steps A4 to A7 there. Status on the dashboard says it is running with the local agent.
+
+WSL2 note: WSL2 normally sits behind its own virtual network (172.x), so a scan from WSL2 sees that network, not your Wi-Fi, unless mirrored networking is turned on. Note which you see.
+
+Kali note: if `ping` needs extra rights there, the agent falls back to TCP probes; "How these results were obtained" says which was used.
 
 ## What to send back
 
-For each step: passed or failed, and for failures what you saw. For step 5: how many devices the router lists, how many the scan found, and the IP of any device the scan listed that the router does not know. The phone model and Android version, and whether v0.2.0 was installed before step 1.
+For each step: passed or failed, and for failures what you saw. One device at a time is fine.

@@ -1,0 +1,147 @@
+// Browser tests of the shared web app (headless Chromium, Playwright):
+// dashboard and navigation, Discovery in a plain browser, then with the
+// local agent a real scan of loopback addresses through the screen, saved
+// results, Refresh, Stop, Clear, theme, PWA files. Screenshots for the
+// verification report go to OUT_DIR. Usage: node web-ui.mjs OUT_DIR
+import { chromium } from "playwright";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const OUT = process.argv[2] ?? "build/web-ui";
+mkdirSync(OUT, { recursive: true });
+const BASE = "http://localhost:8080/";
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
+
+const browser = await chromium.launch();
+async function page(viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+  return p;
+}
+const ready = (p) => p.waitForFunction(() => document.documentElement.dataset.ready === "1", null, { timeout: 15000 });
+
+try {
+  // ---- dashboard, phone size
+  let p = await page({ width: 412, height: 915 });
+  const t0 = Date.now();
+  await p.goto(BASE);
+  await ready(p);
+  const startMs = Date.now() - t0;
+  const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
+  check("app starts and the WASM core loads", info.core?.version === "0.4.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
+  check("v0.4.0 core is built without Topology", info.core?.topology === false);
+  check("plain browser host", info.host === "browser");
+  check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
+  check("nine module cards", (await p.locator(".module-card").count()) === 9);
+  check("only Discovery works, the other eight are Planned", (await p.locator(".module-card.planned").count()) === 8);
+  check("Topology card is Planned", await p.locator("#module-topology.planned").count() === 1);
+  await p.screenshot({ path: `${OUT}/web-01-dashboard-phone.png`, fullPage: false });
+
+  // ---- drawer and every module page
+  await p.click("#menu-button");
+  check("menu drawer opens", await p.isVisible("#drawer"));
+  await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
+  await p.click("#drawer a[href='#/m/inventory']");
+  check("placeholder page from the drawer", (await p.textContent("#main")).includes("Planned for v0.6.0"));
+  for (const id of ["topology", "inventory", "diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
+    await p.goto(`${BASE}#/m/${id}`);
+    const ok = await p.locator(`#placeholder-${id}`).count();
+    await p.click("#back-button");
+    const back = await p.locator("#status-card").count();
+    check(`module ${id} opens and Back returns`, ok === 1 && back === 1);
+  }
+
+  // ---- Discovery without the agent
+  await p.goto(`${BASE}#/m/discovery`);
+  await p.waitForSelector("#agent-connect");
+  check("plain browser says it cannot scan", (await p.textContent("#network-card")).includes("cannot scan"));
+  check("no Start Scan in a plain browser, only Connect to the local agent", (await p.locator("#start-scan").count()) === 0);
+  await p.screenshot({ path: `${OUT}/web-03a-discovery-browser.png`, fullPage: true });
+  await p.close();
+
+  // ---- with the local agent
+  p = await page({ width: 412, height: 915 });
+  await p.goto(`${BASE}#/m/discovery`);
+  await ready(p);
+  await p.click("#agent-connect");
+  await p.waitForSelector("#network-select:not([disabled])", { timeout: 10000 });
+  check("connects to the local agent", (await p.evaluate(() => window.__netadmin.host.kind)) === "agent");
+  check("networks card lists this computer's networks", (await p.locator(".net-row").count()) >= 1);
+  await p.fill("#range-input", "8.8.8.0/24");
+  check("public range refused as you type", (await p.textContent("#range-check")).includes("Only private"));
+  await p.fill("#range-input", "10.0.0.0/16");
+  check("too large range refused", (await p.textContent("#range-check")).includes("at most 1024"));
+  await p.fill("#range-input", "127.0.0.1-127.0.0.8");
+  check("valid range described", (await p.textContent("#range-check")).includes("8 addresses: 127.0.0.1 to 127.0.0.8"));
+  check("Start disabled until the box is ticked", await p.isDisabled("#start-scan"));
+  await p.check("#auth-checkbox");
+  check("Start enabled after ticking", !(await p.isDisabled("#start-scan")));
+  await p.screenshot({ path: `${OUT}/web-03-discovery-agent.png`, fullPage: true });
+  const s0 = Date.now();
+  await p.click("#start-scan");
+  await p.waitForFunction(() => /complete|stopped/.test(document.getElementById("scan-message").textContent), null, { timeout: 60000 });
+  const scanMs = Date.now() - s0;
+  const msg = await p.textContent("#scan-message");
+  check("scan through the screen completes", msg.includes("Scan complete") && msg.includes("Results saved"), `${msg} in ${scanMs} ms`);
+  const cards = await p.locator(".device").count();
+  check("device cards shown", cards >= 1, `${cards} devices`);
+  check("each device shows its fields", (await p.textContent(".device")).includes("Detected by"));
+  await p.click("#methods-toggle");
+  check("how results were obtained", (await p.locator("#methods li").count()) >= 3);
+  await p.screenshot({ path: `${OUT}/web-04-results-phone.png`, fullPage: true });
+
+  // navigate away and back while a scan runs; then Stop
+  await p.fill("#range-input", "127.0.0.1-127.0.0.200");
+  await p.click("#start-scan");
+  await p.click("#back-button");
+  await p.goto(`${BASE}#/m/inventory`);
+  await p.goto(`${BASE}#/m/discovery`);
+  check("scan keeps running across navigation", !(await p.isDisabled("#stop-scan")));
+  const st = Date.now();
+  await p.click("#stop-scan");
+  await p.waitForFunction(() => /stopped/.test(document.getElementById("scan-message").textContent), null, { timeout: 5000 });
+  check("Stop ends the scan quickly", Date.now() - st < 2000, `${Date.now() - st} ms`);
+
+  // saved result after a reload, Refresh, Clear
+  await p.reload();
+  await ready(p);
+  await p.waitForSelector("#saved-header", { timeout: 10000 });
+  check("saved result shown after reload", (await p.textContent("#saved-header")).includes("Saved results from"));
+  await p.check("#auth-checkbox");
+  await p.click("#refresh");
+  await p.waitForFunction(() => /Refresh (complete|stopped)/.test(document.getElementById("scan-message").textContent), null, { timeout: 60000 });
+  check("Refresh re-checks the listed devices", (await p.textContent("#scan-message")).includes("Refresh complete"));
+  await p.click("#clear-saved");
+  check("Clear saved results empties the list", (await p.textContent("#results-body")).includes("No results yet"));
+
+  // dark theme and tablet size
+  await p.click("#more-button");
+  await p.click("[data-theme-pick=dark]");
+  check("dark theme applies", (await p.evaluate(() => document.documentElement.dataset.theme)) === "dark");
+  await p.goto(`${BASE}#/`);
+  await p.screenshot({ path: `${OUT}/web-05-dashboard-dark.png` });
+  await p.close();
+
+  p = await page({ width: 1280, height: 800 });
+  await p.goto(`${BASE}#/m/discovery`);
+  await ready(p);
+  check("side module list on a wide screen", await p.isVisible("#sidenav"));
+  await p.screenshot({ path: `${OUT}/web-06-discovery-tablet.png` });
+
+  // PWA files
+  const man = await (await p.request.get(`${BASE}manifest.webmanifest`)).json();
+  check("PWA manifest with 192 and 512 px icons", man.icons.some((i) => i.sizes === "192x192") && man.icons.some((i) => i.sizes === "512x512"));
+  const sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((ok) => setTimeout(() => ok(false), 10000))]));
+  check("service worker registered for offline use", sw);
+  await p.close();
+} catch (e) {
+  check(`test run: ${e.message}`, false);
+} finally {
+  await browser.close();
+}
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} browser checks passed`);
+writeFileSync(`${OUT}/web-ui-report.json`, JSON.stringify(results, null, 2));
+process.exit(failed ? 1 : 0);

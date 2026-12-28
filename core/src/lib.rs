@@ -14,6 +14,8 @@ pub mod engine;
 pub mod ipv4;
 pub mod json;
 pub mod net;
+/// Network Topology (Phase 2, v0.5.0). Built only with `--features topology`.
+#[cfg(feature = "topology")]
 pub mod topo;
 pub mod wire;
 
@@ -84,10 +86,12 @@ fn reject(code: &str) -> Value {
     obj(vec![("ok", false.into()), ("code", code.into()), ("message", ipv4::message(code).into())])
 }
 
+#[cfg(feature = "topology")]
 fn scans_of(v: &Value) -> Vec<Value> {
     v.get("scans").as_arr().to_vec()
 }
 
+#[cfg(feature = "topology")]
 fn cols_of(v: &Value) -> u32 {
     v.get("cols").as_u32().unwrap_or(2)
 }
@@ -117,6 +121,7 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             ("version", VERSION.into()),
             ("abi", ABI_VERSION.into()),
             ("maxScanAddresses", ipv4::MAX_SCAN_ADDRESSES.into()),
+            ("topology", cfg!(feature = "topology").into()),
         ]),
         "core.selftest" => selftest(),
         "range.check" => {
@@ -164,7 +169,9 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
         }),
         "scan.snapshot" => ENGINE.with(|e| e.borrow().snapshot(now_of(&v))),
         "scan.importV030" => engine::import_v030(v.get("saved")),
+        #[cfg(feature = "topology")]
         "topo.build" => topo::to_value(&topo::build(&scans_of(&v), cols_of(&v))),
+        #[cfg(feature = "topology")]
         "topo.view" => {
             let m = topo::build(&scans_of(&v), cols_of(&v));
             let svg = topo::svg(&m, &topo::DrawOptions {
@@ -177,10 +184,12 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             });
             obj(vec![("model", topo::to_value(&m)), ("svg", svg.into())])
         }
+        #[cfg(feature = "topology")]
         "topo.details" => {
             let m = topo::build(&scans_of(&v), cols_of(&v));
             topo::details(&m, v.get("id").str_or("")).unwrap_or(Value::Null)
         }
+        #[cfg(feature = "topology")]
         "topo.html" => {
             let m = topo::build(&scans_of(&v), cols_of(&v));
             obj(vec![(
@@ -188,10 +197,12 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
                 topo::html(&m, v.get("title").str_or("Network topology"), v.get("generated").str_or(""), v.get("source").str_or("Network Discovery results"), v.get("dark").truthy()).into(),
             )])
         }
+        #[cfg(feature = "topology")]
         "topo.exportJson" => {
             let f = topo::snapshot_file(&scans_of(&v), v.get("name").str_or("Network topology"), v.get("createdAt").as_i64().unwrap_or(0), v.get("appVersion").str_or(""), VERSION, cols_of(&v));
             obj(vec![("text", f.to_json_pretty().into())])
         }
+        #[cfg(feature = "topology")]
         "topo.import" => match topo::read_snapshot(v.get("text").str_or("")) {
             Ok(s) => obj(vec![("ok", true.into()), ("snapshot", s)]),
             Err(msg) => obj(vec![("ok", false.into()), ("message", msg.into())]),

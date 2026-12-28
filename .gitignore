@@ -9,3 +9,4 @@
 /core/target/
 /dist/
 node_modules/
+__pycache__/

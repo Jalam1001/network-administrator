@@ -1,65 +1,103 @@
-# Building and testing (v0.3.0)
+# Building and testing (v0.4.0)
+
+CI (.github/workflows/build.yml) is the reference build. These are the same steps by hand.
 
 ## Requirements
 
-JDK 17. The Android SDK with platform 35 and build tools (Android Studio installs them, or the command-line tools with `sdkmanager "platforms;android-35" "build-tools;35.0.0"`). Gradle itself comes from the wrapper in android/. For the emulator tests: an emulator or a phone with USB debugging, adb on the PATH, and Python 3 for the UI driver.
+Rust through rustup: core/rust-toolchain.toml names the version and the wasm32-unknown-unknown target, and rustup installs both the first time cargo runs in core/. Node 18 or newer. For the APK: JDK 17 and the Android SDK with platform 35 and build tools; tell Gradle where the SDK is with ANDROID_HOME or android/local.properties (`sdk.dir=/path/to/sdk`). For the emulator checks: adb on the PATH and Python 3.
 
-Tell Gradle where the SDK is, either with ANDROID_HOME or with a file android/local.properties containing `sdk.dir=/path/to/Android/sdk`.
-
-## Unit tests and APK
-
-From the repository root:
+## WASM core
 
 ```
-cd android
-./gradlew testReleaseUnitTest
-./gradlew assembleRelease
+cd core && cargo test
 ```
 
-The signed release APK is android/app/build/outputs/apk/release/app-release.apk. Unit test reports are in android/app/build/reports/tests/testReleaseUnitTest/.
-
-A debug build, for development:
-
 ```
-./gradlew assembleDebug
+cd core && cargo test --features topology
 ```
 
-## Install
+The second command also tests the Topology code written for v0.5.0, which is not in the v0.4.0 build.
+
+```
+sh scripts/build-wasm.sh
+```
+
+writes build/netadmin_core.wasm.
+
+## Web app
+
+```
+sh scripts/build-web.sh
+```
+
+assembles dist/: the files of web/ plus the WASM core. dist/ is what the APK bundles and what GitHub Pages serves at /app/. To try it, serve dist/ on localhost (a service worker and WebAssembly need http, not file://):
+
+```
+node tests/ui/serve.mjs dist 8080
+```
+
+and open http://localhost:8080/.
+
+## Engine and browser tests
+
+```
+node --test tests/js/*.test.mjs
+```
+
+runs the discovery engine (the same WASM core and scan driver as the app) against loopback addresses with the Node host.
+
+The browser tests need Playwright and its Chromium in tests/ui (CI installs them there):
+
+```
+node backend/netadmin-agent.mjs serve
+```
+
+```
+node tests/ui/web-ui.mjs build/web-ui
+```
+
+with dist/ served on port 8080 as above. They open the dashboard and every module, check Discovery in a plain browser, connect to the agent, run a scan of 127.0.0.1 to 127.0.0.8 through the screen, Stop, Refresh, saved results and Clear, the dark theme, the wide layout and the PWA files, and save screenshots.
+
+## Android APK
+
+dist/ must exist first (the build stops with a message if it does not).
+
+```
+cd android && ./gradlew testReleaseUnitTest assembleRelease
+```
+
+The signed APK is android/app/build/outputs/apk/release/app-release.apk. It installs over earlier releases (same application id and signing key):
 
 ```
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-It installs over earlier releases because the application id and the signing key are the same.
+## Emulator checks
 
-## Instrumented tests on an emulator or device
-
-Start an emulator (Android 13 or later) or attach a phone, check that `adb devices` lists exactly one, then from the repository root:
+With one emulator or device listed by `adb devices`:
 
 ```
 sh scripts/run-emulator-tests.sh
 ```
 
-This runs connectedDebugAndroidTest: the discovery engine on the device's own network, the SQLite store, dashboard navigation through all nine modules and the discovery screen (range checks, authorization, a full scan, navigating away and back during the scan, Stop, Refresh and saved results). The log is saved to build/emulator/instrumented-log.txt. On a phone, the scan test scans the phone's own subnet; run it only on a network you administer.
-
-## Release APK checks on an emulator
+runs the instrumented tests: the Kotlin host on the device's network stack (network details, probing the gateway, DNS over UDP, the neighbor table) and the web app in the WebView (core loads, self-test, the dashboard, a scan through the screen, Stop).
 
 ```
 sh scripts/release-apk-checks.sh android/app/build/outputs/apk/release/app-release.apk build/emulator --screenshots
 ```
 
-This downloads the published v0.2.0 APK, installs it, upgrades it to the given APK, starts the app and uses the real UI through adb and uiautomator: dashboard, a placeholder module, system Back, Network Discovery, the authorization box and a full scan. It checks the crash log and saves screenshots in build/emulator/. It clears the app's data first, so use an emulator, not your own phone.
+downloads the published v0.3.0 APK, installs it, runs a real scan in it so it saves a result, upgrades to the given APK, checks that the version changed and that the v0.3.0 result is shown, then drives the real UI through a full scan and checks the crash log. It removes the app first, so use an emulator, not your own phone.
 
-## Other checks
+## Version
 
 ```
 sh scripts/check-version.sh
 ```
 
-The JVM part of the engine can also be checked without the Android SDK: the discovery package has no Android imports. CI is the reference build.
+VERSION is the single source; the core, the web app, the service worker cache name, the website and README must agree with it.
 
 ## Releasing
 
-1. Change VERSION, and the version shown in README.md and site/index.html, then commit to main. CI must pass on main; it also deploys the website.
-2. Create the tag vX.Y.Z on that commit, either with `git tag vX.Y.Z` and `git push origin vX.Y.Z`, or from GitHub's Draft a new release page. The tag must match VERSION.
-3. The tag build runs every test again and attaches network-administrator-vX.Y.Z.apk, its .sha256 file and the test reports to the release.
+1. Change VERSION and the places check-version.sh lists, write docs/RELEASE-NOTES-X.Y.Z.md, merge to main. CI must pass on main; it deploys the website and the web app and checks the live site.
+2. Create the release on GitHub's new release page with the tag vX.Y.Z on main (tag pushes are not possible from the agent session). The tag must match VERSION.
+3. The tag build runs every test again and attaches the APK and its .sha256, the WASM core, the web app zip, the local agent zip and the test reports to the release.

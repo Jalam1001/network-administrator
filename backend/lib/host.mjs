@@ -5,6 +5,7 @@
 // the WASM core does. Every action is checked against the same limits as in
 // the Android app before anything is sent.
 import os from "node:os";
+import dns from "node:dns";
 import net from "node:net";
 import dgram from "node:dgram";
 import { execFile } from "node:child_process";
@@ -78,7 +79,8 @@ async function dnsServers() {
     const t = await readFile("/etc/resolv.conf", "utf8");
     return [...t.matchAll(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
   } catch {
-    return [];
+    // No resolv.conf (Windows): the servers Node's resolver read from the system settings.
+    return dns.getServers().filter((s) => /^\d+\.\d+\.\d+\.\d+$/.test(s));
   }
 }
 

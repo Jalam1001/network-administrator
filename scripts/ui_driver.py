@@ -3,8 +3,9 @@
 would: open Network Discovery, tick the authorization box, start a scan and
 wait for it to finish. Saves screenshots for the product website.
 
-The app exposes its Compose test tags as view ids (testTagsAsResourceId), so
-elements are found by the same tags the instrumented tests use.
+Since v0.4.0 the screens are the shared web app in a WebView. Android's
+accessibility tree exposes the page's text, so elements are found by their
+visible text (and by HTML id where the WebView reports it as a view id).
 
 Usage: ui_driver.py OUT_DIR [--screenshots]
 Exit status 0 only if every step worked. Each step is logged to stdout.
@@ -48,13 +49,18 @@ def text_of(node):
 
 
 def find(root, rid=None, text=None):
+    """Smallest node whose id is rid, or whose own text (or description) contains text."""
+    best = None
     for n in root.iter("node"):
-        if rid is not None and n.get("resource-id", "") != rid:
-            continue
-        if text is not None and text not in text_of(n):
-            continue
-        return n
-    return None
+        if rid is not None and n.get("resource-id", "").split("/")[-1] == rid:
+            return n
+        if text is not None:
+            own = n.get("text", "") + " " + n.get("content-desc", "")
+            if text in own:
+                return n
+            if best is None and text in text_of(n) and len(list(n.iter("node"))) < 4:
+                best = n
+    return best
 
 
 def center(node):
@@ -144,6 +150,10 @@ def scroll_top():
     time.sleep(0.8)
 
 
+def count_text(root, text):
+    return sum(1 for n in root.iter("node") if n.get("text", "") == text)
+
+
 def main():
     global H
     H = screen_height()
@@ -155,65 +165,66 @@ def main():
     adb("shell", "wm", "dismiss-keyguard", check=False)
     time.sleep(1)
     adb("shell", "am", "force-stop", PKG)
-    adb("shell", "pm", "clear", PKG)  # start without saved results
+    if "--keep-data" not in sys.argv:
+        adb("shell", "pm", "clear", PKG)  # start without saved results
     for attempt in (1, 2):
         t = adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
         log("launch: " + " ".join(l.strip() for l in t.splitlines() if "TotalTime" in l or "Status" in l))
         try:
-            wait_for(rid="status-card", timeout=30)
+            wait_for(text="Ready", timeout=40)
             break
         except RuntimeError as e:
             if attempt == 2:
                 raise
-            log(f"dashboard not found after launch, launching again: {e}")
+            log(f"dashboard not ready after launch, launching again: {e}")
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(2)
-    ver = find(dump(), rid="app-version")
-    log("dashboard shown, header version: " + (text_of(ver) if ver is not None else "missing"))
+    root = dump()
+    log("dashboard shown: " + ("v0.4.0" if find(root, text="v0.4.0") is not None else "version text missing")
+        + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {count_text(root, 'Planned')}")
     shot("01-dashboard.png")
 
-    tap(rid="module-topology")
-    wait_for(text="Not implemented.")
+    if "--carried-over" in sys.argv:
+        tap(text="Network Discovery")
+        n = wait_for(text="carried over from v0.3.0", timeout=20)
+        log("v0.3.0 saved result shown after the upgrade: " + text_of(n)[:200])
+        log("RESULT: PASS")
+        return
+
+    tap(text="Device Inventory")
+    wait_for(text="Planned for v0.6.0")
     log("placeholder module page shown")
     shot("04-placeholder.png")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    wait_for(rid="status-card")
+    wait_for(text="Ready")
     log("system Back returned to the dashboard")
 
-    tap(rid="module-discovery")
-    wait_for(text="Default gateway")
+    tap(text="Network Discovery")
+    wait_for(text="Networks on this device")
     scroll_top()
     shot("02-discovery.png")
     log("network card: " + text_of(find(dump(), text="Default gateway"))[:300])
 
-    tap(rid="auth-checkbox")
-    tap(rid="start-scan")
+    tap(text="I administer this network")
+    tap(text="Start Scan")
     t0 = time.time()
-    wait_for(rid="stop-scan", timeout=10)
     log("scan started")
     end = t0 + 180
+    msg = ""
     while time.time() < end:
-        n = find(dump(), rid="scan-message")
-        if n is not None and ("complete" in text_of(n) or "failed" in text_of(n)):
+        n = find(dump(), text="Scan complete")
+        if n is not None:
+            msg = text_of(n)
             break
         time.sleep(2)
     else:
         raise RuntimeError("scan did not finish within 180 s")
-    msg = text_of(find(dump(), rid="scan-message"))
     log(f"scan finished after {time.time() - t0:.1f} s: {msg}")
-    if "complete" not in msg:
-        raise RuntimeError("scan did not complete: " + msg)
-    # Bring the device list into view: the "Devices" heading near the top of the screen.
-    scroll_top()
-    head = scroll_to(rid="clear-saved", tries=12)
-    _, _, y1, _ = center(head)
-    if y1 > H * 0.25:
-        adb("shell", "input", "swipe", "540", str(y1), "540", str(int(H * 0.18)), "600")
-        time.sleep(1.2)
+    scroll_to(text="Clear saved results", tries=12)
     root = dump()
-    devices = [n.get("resource-id")[7:] for n in root.iter("node") if n.get("resource-id", "").startswith("device-")]
-    log("device cards on screen: " + ", ".join(devices))
-    if not devices:
+    reach = count_text(root, "Reachable") + count_text(root, "Seen via mDNS only")
+    log(f"device cards on screen: {reach}")
+    if reach == 0:
         raise RuntimeError("no device card visible after the scan")
     shot("03-results.png")
 
@@ -226,7 +237,9 @@ def main():
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:
         raise RuntimeError("app process is not running at the end")
-    log(f"app still running (pid {pid})")
+    mem = adb("shell", "dumpsys", "meminfo", PKG, check=False)
+    m = re.search(r"TOTAL PSS:\s+(\d+)", mem) or re.search(r"TOTAL\s+(\d+)", mem)
+    log(f"app still running (pid {pid}); memory TOTAL PSS {m.group(1) if m else 'unknown'} kB")
     log("RESULT: PASS")
 
 

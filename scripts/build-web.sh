@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Assemble the static site in dist/ from web/ plus the compiled WASM core.
-# dist/ is what GitHub Pages serves and what the Android app bundles.
+# Assemble the web app in dist/ from web/ plus the compiled WASM core.
+# dist/ is what the Android app bundles and what GitHub Pages serves at /app/.
 set -eu
 cd "$(dirname "$0")/.."
 [ -f build/netadmin_core.wasm ] || sh scripts/build-wasm.sh
@@ -12,4 +12,4 @@ mkdir -p dist/wasm
 cp build/netadmin_core.wasm dist/wasm/netadmin_core.wasm
 # Pages: serve files as-is, no Jekyll processing.
 touch dist/.nojekyll
-echo "assembled dist/ ($(find dist -type f | wc -l) files)"
+echo "assembled dist/ ($(find dist -type f | wc -l) files, core $(wc -c < dist/wasm/netadmin_core.wasm) bytes)"

@@ -1,215 +1,233 @@
+// The shared app shell: top bar, module menu, dashboard, placeholder pages,
+// theme, About and the local agent. The same file runs on GitHub Pages and
+// inside the Android app. All decisions about networks are made by the WASM
+// core (js/lib/core.js); see js/discovery.js for module 1.
 import { APP_NAME, APP_VERSION } from "./version.js";
-import { MODULES, ICONS } from "./modules.js";
-import { instantiateCore, runSelfTest } from "./selftest.js";
-import { discoveryView, mountDiscovery, unmountDiscovery, updateDiscovery, discoveryAvailability }
-  from "./discovery/view.js";
+import { MODULES, moduleById } from "./modules.js";
+import { svgIcon } from "./icons.js";
+import { loadCore } from "./lib/core.js";
+import { detectHost, AgentHost } from "./host.js";
+import { store, importV030 } from "./store.js";
+import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 
-const state = {
-  wasm: { status: "loading", report: null, error: null, bytes: null, core: null },
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (s) => document.querySelector(s);
+
+export const app = {
+  core: null,
+  coreError: null,
+  selftest: null,
+  host: detectHost(),
+  rawInfo: null,
+  info: { networks: [], notes: [] },
+  agentError: null,
+  listeners: new Set(),
+  /** Re-read the host's networks; the core describes them. */
+  async refreshNetworks() {
+    try {
+      this.rawInfo = await this.host.hostInfo();
+      this.info = this.core ? this.core.call("net.describe", { host: this.rawInfo }) : { networks: [], notes: [] };
+    } catch (e) {
+      this.info = { networks: [], notes: [`Could not read network details: ${e.message ?? e}`] };
+    }
+    this.emit();
+  },
+  emit() { for (const f of this.listeners) f(); },
 };
 
-const isAndroidApp = /NetworkAdministratorAndroid\//.test(navigator.userAgent);
-const platformLabel = isAndroidApp ? "Android app (WebView)" : "Web browser";
+// ------------------------------------------------------------------ theme
 
-const $ = (sel) => document.querySelector(sel);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function applyTheme() {
+  const t = store.settings().theme;
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+}
 
-async function loadWasm() {
-  try {
-    const res = await fetch("wasm/netadmin_core.wasm", { cache: "no-cache" });
-    const bytes = res.headers.get("content-length");
-    const core = await instantiateCore(res);
-    state.wasm.core = core;
-    state.wasm.report = runSelfTest(core, APP_VERSION);
-    state.wasm.bytes = bytes ? Number(bytes) : null;
-    state.wasm.status = state.wasm.report.failed === 0 ? "ok" : "fail";
-  } catch (e) {
-    state.wasm.status = "error";
-    state.wasm.error = String(e && e.message || e);
+// ------------------------------------------------------------- navigation
+
+function navList(current) {
+  const item = (href, icon, label, active, planned) =>
+    `<li><a href="${href}"${active ? ' aria-current="page"' : ""}${planned ? ' class="planned"' : ""}>${svgIcon(icon)}<span>${esc(label)}${planned ? "<small>Planned</small>" : ""}</span></a></li>`;
+  return `<ul class="nav-list">${item("#/", "home", "Dashboard", current === "dashboard")}${MODULES.map((m) =>
+    item(`#/m/${m.id}`, m.id, `${m.n}  ${m.title}`, current === m.id, !m.implemented)).join("")}</ul>`;
+}
+
+function openDrawer(open) {
+  $("#drawer").hidden = !open;
+  $("#drawer-scrim").hidden = !open;
+  $("#menu-button").setAttribute("aria-expanded", String(open));
+  if (open) $("#drawer a[aria-current]")?.focus();
+}
+
+function overflowMenu() {
+  const t = store.settings().theme;
+  const radio = (v, label) => `<button type="button" role="menuitemradio" aria-checked="${t === v}" data-theme-pick="${v}">${label}</button>`;
+  let agent = "";
+  if (app.host.kind !== "android") {
+    agent = `<hr><h3>Local agent</h3>` + (app.host.kind === "agent"
+      ? `<p class="small" style="padding:4px 10px">Connected, version ${esc(app.host.version)}</p><button type="button" role="menuitem" data-action="agent-off">Disconnect</button>`
+      : `<button type="button" role="menuitem" data-action="agent-on">Connect to the local agent</button>`
+        + (app.agentError ? `<p class="small note bad" style="padding:4px 10px">${esc(app.agentError)}</p>` : ""));
   }
-  render();
+  return `<h3>Theme</h3>${radio("system", "System")}${radio("light", "Light")}${radio("dark", "Dark")}${agent}<hr><button type="button" role="menuitem" data-action="about">About</button>`;
 }
 
-function wasmSummary() {
-  const w = state.wasm;
-  if (w.status === "loading") return { tone: "pending", text: "Loading…" };
-  if (w.status === "error") return { tone: "bad", text: "Failed to load" };
-  const r = w.report;
-  return {
-    tone: w.status === "ok" ? "good" : "bad",
-    text: `Self-test ${r.passed}/${r.total} passed`,
-  };
+function showOverflow(open) {
+  const m = $("#overflow");
+  if (open) {
+    m.innerHTML = overflowMenu();
+    m.hidden = false;
+    m.querySelector("button")?.focus();
+  } else m.hidden = true;
+  $("#more-button").setAttribute("aria-expanded", String(open));
 }
 
-function overallStatus() {
-  const w = state.wasm.status;
-  if (w === "loading") return { tone: "pending", text: "Starting up" };
-  if (w === "ok") return { tone: "good", text: "Operational" };
-  return { tone: "bad", text: "Core problem detected" };
+export async function connectAgent() {
+  app.agentError = null;
+  try {
+    app.host = await new AgentHost().connect();
+    store.setSettings({ agent: true });
+    await app.refreshNetworks();
+  } catch (e) {
+    app.agentError = `The local agent did not answer at 127.0.0.1:47123 (${e.message ?? e}). Start it with: node netadmin-agent.mjs serve`;
+    app.emit();
+  }
+  return !app.agentError;
 }
 
-function statusRow(label, value, tone = "neutral") {
-  return `<div class="status-row"><dt>${esc(label)}</dt>` +
-    `<dd><span class="dot ${tone}" aria-hidden="true"></span>${esc(value)}</dd></div>`;
+function aboutDialog() {
+  const d = $("#about");
+  const st = app.selftest;
+  const where = app.host.kind === "android" ? "Android app (the system WebView runs the shared web app)" : app.host.label;
+  d.innerHTML = `<h2 id="about-title">About ${APP_NAME}</h2>
+    <dl class="kv" style="margin-top:12px">
+      <dt>Version</dt><dd>${APP_VERSION}</dd>
+      <dt>Running in</dt><dd>${esc(where)}</dd>
+      <dt>Platform</dt><dd>${esc(app.rawInfo?.platform ?? "Unknown")}</dd>
+      <dt>WASM core</dt><dd>${app.core ? `netadmin-core ${esc(app.core.info.version)}, ${app.core.bytes.toLocaleString("en")} bytes` : esc(app.coreError ?? "Not loaded")}</dd>
+      <dt>Core self-test</dt><dd>${st ? `${st.passed} of ${st.total} passed` : "Not run"}</dd>
+    </dl>
+    <p class="small" style="margin-top:12px">Every scan decision is made by the WASM core. The Android app and the local agent only open the sockets it asks for, and only to private, link-local and loopback addresses.</p>
+    <p class="small" style="margin-top:8px">Source: <a href="https://github.com/Jalam1001/network-administrator" target="_blank" rel="noopener">github.com/Jalam1001/network-administrator</a></p>
+    <div class="buttons" style="margin-top:16px"><button class="btn primary" type="button" id="about-close">Close</button></div>`;
+  d.showModal();
+  $("#about-close").onclick = () => d.close();
 }
+
+// ------------------------------------------------------------------ pages
 
 function statusCard() {
-  const o = overallStatus();
-  const w = wasmSummary();
-  const implemented = MODULES.filter((m) => m.implemented).length;
-  return `
-  <section class="card status-card" aria-labelledby="status-h">
-    <div class="card-head">
-      <h2 id="status-h">System status</h2>
-      <span class="pill ${o.tone}">${esc(o.text)}</span>
-    </div>
-    <dl class="status-list">
-      ${statusRow("Web runtime", "Running", "good")}
-      ${statusRow("WASM core", w.text, w.tone)}
-      ${statusRow("Platform", platformLabel)}
-      ${statusRow("Connectivity (reported by device)", navigator.onLine ? "Online" : "Offline",
-        navigator.onLine ? "good" : "warn")}
-      ${statusRow("Network modules", `${implemented} of ${MODULES.length} implemented`,
-        implemented ? "good" : "warn")}
-      ${(() => { const d = discoveryAvailability(isAndroidApp);
-        return statusRow("Network Discovery scanning", d.text, d.tone); })()}
-    </dl>
-    <a class="text-link" href="#/system">View WASM self-test details</a>
+  const ok = app.core && app.selftest && app.selftest.passed === app.selftest.total;
+  const where = app.host.kind === "android" ? "Android app" : app.host.label;
+  const nets = app.info.networks ?? [];
+  const icon = (t) => ({ "Wi-Fi": "wifi", VPN: "lock", Ethernet: "ethernet", Cellular: "cellular" }[t] ?? "network");
+  const list = nets.length
+    ? nets.map((n) => `<div class="net-row">${svgIcon(icon(n.transport))}<div>${esc(n.transport)} · ${esc(n.interface ?? "unknown")} · <span class="mono">${esc(n.ipv4 ?? "no IPv4")}</span>${n.isDefault ? ' <span class="badge info">Default</span>' : ""}</div></div>`).join("")
+    : `<p class="note">${app.host.canScan ? "No active network. Connect to Wi-Fi or Ethernet." : "A browser on its own cannot see this device's networks. Use the Android app, or connect the local agent on a computer."}</p>`;
+  return `<section class="card" id="status-card" aria-labelledby="status-title">
+    <div class="card-head"><h2 id="status-title">Status</h2><span class="badge ${ok ? "good" : app.core ? "bad" : "warn"}">${ok ? "Ready" : app.core ? "Core problem" : app.coreError ? "Core not loaded" : "Starting"}</span></div>
+    <p>Running in: ${esc(where)}${app.core ? ` (WASM core ${esc(app.core.info.version)})` : ""}</p>
+    ${app.coreError ? `<p class="note bad">${esc(app.coreError)}</p>` : ""}
+    <div>${list}</div>
   </section>`;
 }
 
-function homeView() {
-  const cards = MODULES.map((m) => `
-    <li>
-      <a class="module-card" href="#/${m.id}">
-        <span class="icon">${ICONS[m.id]}</span>
-        <span class="module-text">
-          <span class="module-title">${esc(m.title)}</span>
-          <span class="module-summary">${esc(m.summary)}</span>
-        </span>
-        <span class="badge${m.implemented ? " ready" : ""}">${m.implemented ? "Available" : "Placeholder"}</span>
-      </a>
-    </li>`).join("");
-  return `
-    ${statusCard()}
-    <section aria-labelledby="modules-h">
-      <h2 id="modules-h" class="section-h">Modules</h2>
-      <p class="note">Version ${APP_VERSION} adds Network Discovery. The other modules are
-      placeholders with no working network functions yet.</p>
-      <ul class="module-grid">${cards}</ul>
-    </section>`;
+function dashboard() {
+  const cards = MODULES.map((m) => `<a class="module-card${m.implemented ? "" : " planned"}" href="#/m/${m.id}" id="module-${m.id}">
+      <span class="tile">${svgIcon(m.id)}</span><strong>${m.n}&nbsp; ${esc(m.title)}</strong><p>${esc(m.summary)}</p>
+      <span>${m.implemented ? '<span class="badge good">Works</span>' : '<span class="badge plan">Planned</span>'}</span></a>`).join("");
+  return `${statusCard()}<h2>Modules</h2><div class="module-grid">${cards}</div>`;
 }
 
-function moduleView(m) {
-  return `
-    <a class="back-link" href="#/">${ICONS.back}<span>Dashboard</span></a>
-    <section class="card module-page">
-      <div class="module-page-head">
-        <span class="icon big">${ICONS[m.id]}</span>
-        <div>
-          <h2>${esc(m.title)}</h2>
-          <p class="module-summary">${esc(m.summary)}</p>
-        </div>
-      </div>
-      <div class="placeholder-banner" role="note">
-        <strong>Not implemented.</strong> This is a placeholder page in v${APP_VERSION}.
-        Nothing on this page performs any network operation.
-      </div>
-      <h3>Planned scope (subject to change)</h3>
-      <ul class="plain-list">${m.planned.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
-      <p class="note">This module will be built in a future release.</p>
-    </section>`;
+function placeholder(m) {
+  return `<section class="card" id="placeholder-${m.id}">
+    <div class="card-head"><h2>${m.n}&nbsp; ${esc(m.title)}</h2><span class="badge plan">Planned for ${esc(m.release)}</span></div>
+    <p>${esc(m.summary)}</p>
+    <p class="note">This module is not built yet and performs no network operations.</p>
+    <h3>Planned scope</h3>
+    <ul class="planned-list">${m.planned.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+    <div class="buttons"><a class="btn" href="#/">Back to the dashboard</a></div>
+  </section>`;
 }
 
-function systemView() {
-  const w = state.wasm;
-  let body;
-  if (w.status === "loading") {
-    body = `<p>Running self-test…</p>`;
-  } else if (w.status === "error") {
-    body = `<div class="placeholder-banner bad" role="alert"><strong>WASM core failed to load.</strong>
-      ${esc(w.error)}</div>`;
-  } else {
-    const r = w.report;
-    const rows = r.results.map((t) => `
-      <li class="test ${t.ok ? "ok" : "fail"}">
-        <span class="test-mark">${t.ok ? "PASS" : "FAIL"}</span>
-        <span class="test-name">${esc(t.name)}</span>
-        <span class="test-values">expected ${esc(t.expected)}, got ${esc(t.actual)}</span>
-      </li>`).join("");
-    body = `
-      <p class="pill ${w.status === "ok" ? "good" : "bad"}">${r.passed} of ${r.total} checks passed
-        in ${r.durationMs.toFixed(2)} ms</p>
-      <ul class="test-list">${rows}</ul>
-      <p class="note">These checks run inside the WebAssembly module compiled from the Rust
-      core (core/). Expected values are published test vectors (RFC 1071, the CRC-32 check
-      value) plus one cross-check against an independent JavaScript CRC-32.
-      ${w.bytes ? `Module size: ${w.bytes} bytes.` : ""}</p>
-      <button class="btn" id="rerun" type="button">Run again</button>`;
-  }
-  return `
-    <a class="back-link" href="#/">${ICONS.back}<span>Dashboard</span></a>
-    <section class="card">
-      <h2>WASM self-test</h2>
-      ${body}
-    </section>`;
-}
-
-function navHtml(current) {
-  const items = [{ id: "", title: "Dashboard", icon: ICONS.home },
-    ...MODULES.map((m) => ({ id: m.id, title: m.title, icon: ICONS[m.id] })),
-    { id: "system", title: "Self-test", icon: ICONS.status }];
-  return items.map((i) => `
-    <a href="#/${i.id}" class="nav-item${i.id === current ? " active" : ""}"
-       ${i.id === current ? 'aria-current="page"' : ""}>
-      ${i.icon}<span>${esc(i.title)}</span></a>`).join("");
-}
+let current = null;
 
 function route() {
-  const id = (location.hash.replace(/^#\/?/, "") || "").split(/[/?]/)[0];
-  if (!id) return { id: "", title: "Dashboard", html: homeView };
-  if (id === "system") return { id, title: "WASM self-test", html: systemView };
-  if (id === "discovery") return { id, title: "Network Discovery", html: () => discoveryView(viewCtx) };
-  const m = MODULES.find((x) => x.id === id);
-  if (m) return { id, title: m.title, html: () => moduleView(m) };
-  return { id: "", title: "Not found", html: () =>
-    `<section class="card"><h2>Page not found</h2><a class="text-link" href="#/">Back to dashboard</a></section>` };
+  const h = location.hash || "#/";
+  const m = /^#\/m\/([a-z]+)/.exec(h);
+  const mod = m ? moduleById(m[1]) : null;
+  const page = mod ? mod.id : "dashboard";
+  if (current === "discovery" && page !== "discovery") unmountDiscovery();
+  current = page;
+  $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
+  $("#page-sub").textContent = mod ? "" : `v${APP_VERSION} · ${app.host.kind === "android" ? "Android app" : app.host.label}`;
+  $("#menu-button").hidden = !!mod;
+  $("#back-button").hidden = !mod;
+  const main = $("#main");
+  if (page === "dashboard") main.innerHTML = dashboard();
+  else if (page === "discovery") mountDiscovery(main);
+  else main.innerHTML = placeholder(mod);
+  const nav = navList(page);
+  $("#sidenav").innerHTML = nav;
+  $("#drawer").innerHTML = `<div class="drawer-head"><h2>Modules</h2><button class="icon-btn" type="button" id="drawer-close" aria-label="Close the module menu">${svgIcon("close")}</button></div>${nav}`;
+  $("#drawer-close").onclick = () => openDrawer(false);
+  openDrawer(false);
+  document.title = mod ? `${mod.title} · ${APP_NAME}` : APP_NAME;
 }
 
-let lastRoute = null;
-const viewCtx = { esc, ICONS, core: () => state.wasm.core };
-
-function render() {
-  const r = route();
-  $("#sidenav").innerHTML = navHtml(r.id);
-  // The discovery page keeps its own state and updates itself in place;
-  // re-rendering it would reset the range field mid-edit.
-  if (r.id === "discovery" && lastRoute === "discovery") {
-    updateDiscovery();
-    return;
-  }
-  if (lastRoute === "discovery") unmountDiscovery();
-  $("#main").innerHTML = r.html();
-  if (r.id === "discovery") mountDiscovery();
-  document.title = r.id ? `${r.title} · ${APP_NAME}` : APP_NAME;
-  const rerun = $("#rerun");
-  if (rerun) rerun.addEventListener("click", () => {
-    state.wasm = { status: "loading", report: null, error: null, bytes: null };
-    render();
-    loadWasm();
-  });
-  if (lastRoute !== null && lastRoute !== r.id) {
-    window.scrollTo(0, 0);
-    $("#main").focus({ preventScroll: true });
-  }
-  lastRoute = r.id;
+function rerenderShell() {
+  if (current === "dashboard") $("#main").innerHTML = dashboard();
+  $("#page-sub").textContent = current === "dashboard" ? `v${APP_VERSION} · ${app.host.kind === "android" ? "Android app" : app.host.label}` : "";
 }
 
-$("#app-name").textContent = APP_NAME;
-$("#app-version").textContent = `v${APP_VERSION}`;
-window.addEventListener("hashchange", render);
-window.addEventListener("online", render);
-window.addEventListener("offline", render);
-render();
-loadWasm();
+// ------------------------------------------------------------------ start
+
+async function start() {
+  applyTheme();
+  $("#menu-button").innerHTML = svgIcon("menu");
+  $("#back-button").innerHTML = svgIcon("back");
+  $("#more-button").innerHTML = svgIcon("dots");
+  $("#menu-button").onclick = () => openDrawer($("#drawer").hidden);
+  $("#drawer-scrim").onclick = () => openDrawer(false);
+  $("#back-button").onclick = () => { location.hash = "#/"; };
+  $("#more-button").onclick = (e) => { e.stopPropagation(); showOverflow($("#overflow").hidden); };
+  document.addEventListener("click", (e) => { if (!$("#overflow").contains(e.target)) showOverflow(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { showOverflow(false); openDrawer(false); } });
+  $("#overflow").onclick = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.themePick) { store.setSettings({ theme: b.dataset.themePick }); applyTheme(); showOverflow(false); }
+    else if (b.dataset.action === "about") { showOverflow(false); aboutDialog(); }
+    else if (b.dataset.action === "agent-on") { b.disabled = true; b.textContent = "Connecting…"; await connectAgent(); showOverflow(true); }
+    else if (b.dataset.action === "agent-off") { store.setSettings({ agent: false }); location.reload(); }
+  };
+  window.addEventListener("hashchange", route);
+  app.listeners.add(rerenderShell);
+  route();
+
+  try {
+    const t0 = performance.now();
+    app.core = await loadCore(fetch(new URL("../wasm/netadmin_core.wasm", import.meta.url), { cache: "no-cache" }));
+    app.coreLoadMs = performance.now() - t0;
+    app.selftest = app.core.call("core.selftest");
+  } catch (e) {
+    app.coreError = `The WASM core could not be loaded: ${e.message ?? e}`;
+  }
+  if (app.host.kind !== "android" && store.settings().agent) {
+    try { app.host = await new AgentHost().connect(1500); } catch { /* not running now; the menu offers Connect */ }
+  }
+  app.host.onNetworksChanged(() => app.refreshNetworks());
+  await app.refreshNetworks();
+  if (app.core) {
+    try { if (await importV030(app.core, app.host, app.info.networks)) app.emit(); } catch { /* nothing to carry over */ }
+  }
+  window.__netadmin = app; // read by the Android instrumented tests and the browser tests
+  document.documentElement.dataset.ready = "1";
+
+  if ("serviceWorker" in navigator && app.host.kind !== "android" && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* offline copy is optional */ });
+  }
+}
+
+start();

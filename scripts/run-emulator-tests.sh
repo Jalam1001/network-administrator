@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Runs the instrumented tests (engine on the device network stack, SQLite
-# store, Compose dashboard and discovery screens) on a running emulator or
-# device, and saves what they logged to build/emulator/instrumented-log.txt.
+# Runs the instrumented tests (the host on the device network stack, and the
+# shared web app with its WASM core in the WebView, including a scan)
+# on a running emulator or device, and saves what they logged to build/emulator/instrumented-log.txt.
 # Used by CI; also works locally with one device attached (adb devices).
 set -u
 cd "$(dirname "$0")/.."

@@ -39,7 +39,7 @@ import java.io.ByteArrayInputStream
  * any other request is refused, and links to other sites open in the browser.
  */
 class MainActivity : Activity() {
-    private lateinit var webView: WebView
+    internal lateinit var webView: WebView
     private lateinit var bridge: HostBridge
     private val main = Handler(Looper.getMainLooper())
     private var filePick: ValueCallback<Array<Uri>>? = null
