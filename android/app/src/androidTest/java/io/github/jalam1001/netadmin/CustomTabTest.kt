@@ -8,6 +8,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
@@ -62,12 +63,17 @@ class CustomTabTest {
         var tapped = false
         t = System.currentTimeMillis()
         while (!tapped && System.currentTimeMillis() - t < 40_000) {
-            dev.findObject(By.text("No thanks"))?.let { it.click(); Log.i(tag, "declined a Chrome promotion screen") }
-            val start = dev.findObject(By.text("Start the server"))
-            if (start != null) {
-                start.click()
-                tapped = true
-            } else Thread.sleep(500)
+            // The page redraws while it loads, so a found element can go stale before the tap: look again.
+            try {
+                dev.findObject(By.text("No thanks"))?.let { it.click(); Log.i(tag, "declined a Chrome promotion screen") }
+                val start = dev.findObject(By.text("Start the server"))
+                if (start != null) {
+                    start.click()
+                    tapped = true
+                } else Thread.sleep(500)
+            } catch (e: StaleObjectException) {
+                Thread.sleep(300)
+            }
         }
         assertTrue("the page shows Start the server", tapped)
         t = System.currentTimeMillis()
