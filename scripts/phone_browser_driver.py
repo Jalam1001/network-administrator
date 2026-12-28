@@ -59,11 +59,12 @@ def main():
         adb("reverse", "tcp:8080", "tcp:8080", check=False)  # restarting adbd as root drops it
     flags = "_ --disable-fre --no-default-browser-check --no-first-run --disable-signin-promo"
     for f in ("/data/local/chrome-command-line", "/data/local/tmp/chrome-command-line"):
-        adb("shell", "sh", "-c", f"echo '{flags}' > {f} && chmod 644 {f}", check=False)
+        # One argument: adb joins its arguments with spaces for the device shell.
+        adb("shell", f"echo '{flags}' > {f}; chmod 644 {f}", check=False)
     adb("shell", "am", "set-debug-app", "--persistent", CHROME, check=False)
     adb("shell", "am", "force-stop", CHROME, check=False)
     adb("shell", "pm", "clear", CHROME, check=False)
-    log("Chrome command line files: " + adb("shell", "sh", "-c", "ls -l /data/local/chrome-command-line /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line", check=False).replace("\n", " | "))
+    log("Chrome command line files: " + adb("shell", "ls -l /data/local/chrome-command-line /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line", check=False).replace("\n", " | "))
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
 
     t0 = time.time()

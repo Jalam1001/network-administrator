@@ -80,13 +80,27 @@ With one emulator or device listed by `adb devices`:
 sh scripts/run-emulator-tests.sh
 ```
 
-runs the instrumented tests: the Kotlin host on the device's network stack (network details, probing the gateway, DNS over UDP, the neighbor table) and the web app in the WebView (core loads, self-test, the dashboard, a scan through the screen, Stop).
+runs the instrumented tests: the Kotlin host on the device's network stack (network details, probing the gateway, DNS over UDP, the neighbor table), the web app in the WebView (core loads, self-test, the dashboard, a scan through the screen, Stop), and the phone server (started from its icon, used over HTTP, stopped).
 
 ```
 sh scripts/release-apk-checks.sh android/app/build/outputs/apk/release/app-release.apk build/emulator --screenshots
 ```
 
 downloads the published v0.3.0 APK, installs it, runs a real scan in it so it saves a result, upgrades to the given APK, checks that the version changed and that the v0.3.0 result is shown, then drives the real UI through a full scan and checks the crash log. It removes the app first, so use an emulator, not your own phone.
+
+## Phone server and the web app in Chrome
+
+```
+sh scripts/phone-browser-check.sh android/app/build/outputs/apk/release/app-release.apk build/phone-browser
+```
+
+installs the APK, taps its Network Administrator Server icon (am start), opens the published web app in Chrome on the emulator and checks that the page finds the server by itself, scans and goes back to view-only when the server stops, then runs the same server contract as the Node agent (tests/js/agent-contract.mjs) against the phone server through adb forward. A URL after the output folder opens another copy of the page, such as this build's dist/ served on the computer and reached with adb reverse (scripts/emulator-all.sh does that).
+
+The same contract against a running Node agent:
+
+```
+node tests/js/agent-contract.mjs http://127.0.0.1:47123 node
+```
 
 ## Version
 
