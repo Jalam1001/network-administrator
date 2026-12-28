@@ -1,6 +1,6 @@
 # Verification report, v0.4.0 (Phase 1 of MASTER_PRD.md)
 
-Build: commit 61dff29 on branch v0.4.0, GitHub Actions run 52319383406, 28 December 2026. All results below come from that run unless marked otherwise. Emulator results are from Android emulators, not physical devices. Physical-device testing is the acceptance step (docs/ACCEPTANCE-TEST.md) and has not been done yet.
+Build: branch v0.4.0, GitHub Actions run on the branch, 28 December 2026, then merged to main; the final main build (commit 0556dca, run 52326769290) passed the same checks again, including both emulators, the upgrade and the live-site check. All results below come from that run unless marked otherwise. Emulator results are from Android emulators, not physical devices. Physical-device testing is the acceptance step (docs/ACCEPTANCE-TEST.md) and has not been done yet.
 
 ## Environment
 
@@ -27,14 +27,14 @@ Emulators: sdk_gphone64_x86_64 (Pixel 6 profile), Android 13 (API 33) with WebVi
 | v0.3.0 saved result shown after the upgrade | "carried over from v0.3.0" with the v0.3.0 devices | shown on both, 4 devices in 10.0.2.1-10.0.2.254 | PASS (emulator) |
 | Real UI run of the release APK through adb and uiautomator: dashboard, a Planned module, system Back, Discovery, permission box, full scan, results, dark theme | completes, device cards shown | 4 devices on both | PASS (emulator) |
 | Crash log | no crash | no crash on both | PASS (emulator) |
-| GitHub Pages deploy and live-site check | landing page, web app at /app/, live WASM equals this build | runs only on main | NOT TESTED yet |
+| GitHub Pages deploy and live-site check | landing page, web app at /app/, live WASM equals this build | landing 200 and mentions v0.4.0, /app/ 200, live WASM SHA-256 equals the build, manifest, service worker, icons and screenshots 200 | PASS |
 | Physical devices (S26, OnePlus 8 Pro, Tab A9, Windows 10, WSL2, Kali) | docs/ACCEPTANCE-TEST.md | | NOT TESTED |
 
 Same emulator, same 10.0.2.0/24 range, full scan through the real screen: v0.3.0 took 18.2 s (API 35) and 15.5 s (API 33); v0.4.0 took 14.4 s and 14.2 s.
 
 ## Measurements
 
-APK size: 294,795 bytes (v0.3.0: 1,113,351 bytes), 74 percent smaller.
+APK size: 294,847 bytes in the final main build, SHA-256 8abf2a61...ffde41141d (v0.3.0: 1,113,351 bytes), 74 percent smaller. The release build from the tag is rebuilt and its own checksum is published beside it.
 WASM core: 175,197 bytes, 75,234 bytes gzipped. With the Topology code (not shipped): 230,470 bytes.
 Web app (dist): 261,606 bytes in 19 files.
 Platform code in the APK: 95,028 bytes of dex.
@@ -54,4 +54,4 @@ No open defects from the automated tests.
 On Android 10 and later the neighbor table cannot be read (EACCES on /proc/net/arp, netlink refused), as in v0.3.0, so MAC addresses come only from NetBIOS. Unchanged and documented.
 Reverse DNS now goes straight to the network's DNS servers. On the emulator the DNS query to 10.0.2.3 got an answer; whether this helps with Private DNS on a real phone is still to be checked (acceptance step A5).
 Not checked by automation: a real Wi-Fi network with other devices, mDNS and NetBIOS answers from real devices, Windows and macOS hosts for the agent, installing the PWA on a phone.
-Fixed during this verification: the hosts accepted IPv4 addresses with leading zeros (such as 192.168.1.010); both now refuse them, as the core does.
+Fixed during this verification: the dashboard cards now name the planned release, and the elapsed time no longer wraps on phones. The hosts accepted IPv4 addresses with leading zeros (such as 192.168.1.010); both now refuse them, as the core does.
