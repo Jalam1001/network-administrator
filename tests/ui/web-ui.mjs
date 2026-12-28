@@ -58,7 +58,7 @@ async function until(p, fn, timeout = 15000, arg = null) {
   const end = Date.now() + timeout;
   for (;;) {
     // The page may be loading (or reloading itself) right now: try again.
-    try { if (await p.evaluate(fn, arg)) return; } catch (e) { if (!/context was destroyed|navigation|Target closed/i.test(e.message)) throw e; }
+    try { if (await p.evaluate(fn, arg)) return; } catch (e) { if (!/context was destroyed|navigat|detached|closed|reload/i.test(e.message)) throw e; }
     if (Date.now() > end) throw new Error(`timed out after ${timeout} ms waiting for ${fn.toString().slice(0, 80)}`);
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -207,7 +207,7 @@ try {
     await serveSite(NEXT_DIST);
     await p.reload(); // the person opens the page again
     const t0 = Date.now();
-    const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).catch(() => false);
+    const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).catch((e) => { console.log(`DIAG new build: ${e.message.split("\n")[0]}`); return false; });
     check("a new build replaces the kept copy on the next visit, by itself", ok, `${build0} to ${next.build} in ${Date.now() - t0} ms`);
     await serveSite(DIST);
   }
