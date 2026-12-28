@@ -2,13 +2,13 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 28 December 2026, 13:45 UTC, Android APK plan added.
+Last updated: 28 December 2026, 15:10 UTC, Phase 1 built and verified on CI; waiting for release approval.
 
 ## Current status
 
-Phase 1 (WASM architecture restoration, target v0.4.0) is in progress on branch v0.4.0. Nothing from Phase 1 is released yet. The released app is still v0.3.0.
+Phase 1 (WASM architecture restoration, v0.4.0) is built and passes every automated check on CI (docs/VERIFICATION-0.4.0.md). It is being merged to main so the website and the web app deploy. The release itself waits for Javed's approval: he publishes it from the short release link, and CI attaches the files.
 
-Exact next task: get approval for the Phase 1 screens (dashboard, module menu, Network Discovery), then build the shared web UI, the Android build and CI, and test.
+Exact next task: Javed's approval of Phase 1 and the release, then his physical-device acceptance (docs/ACCEPTANCE-TEST.md). Phase 2 (Topology, v0.5.0) starts only after that.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -52,17 +52,18 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 
 | Requirement | Status | Evidence or gap |
 |---|---|---|
-| Recover WASM and web components from earlier releases | Implemented but not verified | core/, web/, backend/ restored from v0.2.0 (2a530d3). Not yet run in CI. |
-| Discovery logic moved into the shared WASM core | Implemented but not verified | core/src/engine.rs and wire.rs: probe plan, DNS, mDNS and NetBIOS packets, neighbor table parsing, results, refresh merge. 40 Rust tests pass locally. |
-| One core for APK and web, no duplicated logic | Implemented but not verified | The Java engine and the Node engine are removed; hosts only run the core's actions. |
-| Local agent for browsers | Implemented but not verified | backend/: host adapter and server. 8 end-to-end tests on loopback pass locally (ported from v0.3.0's engine tests). |
-| Minimal Android host | Implemented but not verified | android/: WebView, message bridge limited to the app's own origin, probes, limits, save dialog, reading v0.3.0's saved result. Not yet built. |
-| Shared web UI and PWA | Not implemented | Waiting for approval of the screen mock-ups. |
-| Preserve methods, permissions, range checks, saved results, device fields | Partially implemented | Engine parity tested in Rust and Node. Permissions unchanged in the manifest. The UI and saved results are not built yet. |
-| APK upgrade from v0.3.0 | Not implemented | Planned as a CI emulator test, as in v0.3.0. |
-| Emulator tests and physical-device procedure | Not implemented | CI must be rewritten for the new layout. |
-| Metrics (APK size, WASM size, share of logic in WASM, timings, memory) | Partially implemented | WASM 230,470 bytes (local build, includes Topology code). The rest needs CI. |
-| MASTER_PRD.md and PROJECT_STATUS.md | Implemented | These two files. |
+| Recover WASM and web components from earlier releases | Completed and verified | core/, web/, backend/ restored from v0.2.0 and rewritten; CI builds and tests them. |
+| Discovery logic in the shared WASM core | Completed and verified | core/src/engine.rs plans every step; 32 core tests, 8 engine tests, browser and emulator scans pass. |
+| One core for APK and web, no duplicated logic | Completed and verified | CI checks the WASM in the APK has the same SHA-256 as the web app's. Kotlin and Node hosts only run three action kinds. |
+| Local agent for browsers | Completed and verified | backend/; command line scan and browser scan through the agent pass on CI. Not yet run on Windows, WSL2 or Kali. |
+| Minimal Android host | Completed and verified (emulator) | android/: WebView, origin-limited message bridge, probes, limits, v0.3.0 result reader. 6 JVM tests, 6 instrumented tests on API 33 and 35. |
+| Shared web UI and PWA | Completed and verified | Dashboard, menu, side list, Discovery, placeholders, themes, manifest, service worker; 40 browser checks pass. |
+| Preserve methods, permissions, range checks, saved results, device fields | Completed and verified (emulator) | Same probes and wording, same three permissions, range checks tested, saved results per network. |
+| APK upgrade from v0.3.0 | Completed and verified (emulator) | Installs over the published v0.3.0 APK and shows its saved result, API 33 and 35. |
+| Emulator tests and physical-device procedure | Completed (emulator); physical NOT TESTED | docs/ACCEPTANCE-TEST.md covers S26, OnePlus 8 Pro, Tab A9, Windows 10, WSL2, Kali. |
+| Metrics | Completed | APK 294,795 bytes, WASM 175,197 bytes, 67 percent of non-interface logic in WASM, startup, scan, memory: docs/VERIFICATION-0.4.0.md. |
+| Website and web app on GitHub Pages | Implemented, deploys on merge to main | Pages job and a live-site check from CI. |
+| MASTER_PRD.md and PROJECT_STATUS.md | Completed | These two files. |
 
 ### Phase 2, Network Topology (v0.5.0)
 
@@ -75,9 +76,9 @@ Not implemented. Modules 3 to 9 are placeholder pages with their planned scope, 
 ## Human approval status
 
 v0.4.0 PRD (28 December 12:25 UTC): superseded by the master PRD (13:14 UTC).
-Menu map: approved 28 December 12:56 UTC ("Draw them"). It covered Discovery and Topology.
-Mock-ups: ten pictures sent 13:15 UTC, no answer yet. Under the master PRD only the dashboard, menu and Discovery pictures belong to Phase 1.
-Phase 1 release: not yet.
+Menu map: approved 28 December 12:56 UTC ("Draw them").
+Architecture and the Phase 1 screens (dashboard, menu, Discovery): approved 28 December 13:46 UTC ("Go ahead ... do with this architecture we are following").
+Phase 1 release: waiting for Javed.
 
 ## Architectural decisions
 
@@ -88,8 +89,8 @@ Android UI: the shared web UI in a WebView, as the v0.4.0 PRD asks, replacing Co
 
 ## Test results
 
-Local, 28 December 2026: cargo test 40 of 40 passed; node --test tests/js 8 of 8 passed. No CI run, emulator run or physical-device run yet for v0.4.0.
+CI, 28 December 2026, branch v0.4.0: core 32 of 32 (40 of 40 with Topology), engine 8 of 8, browser 40 of 40, JVM 6 of 6, instrumented 6 of 6 on API 33 and on API 35, upgrade from v0.3.0 and real UI scan PASS on both emulators, no crash. Details: docs/VERIFICATION-0.4.0.md. Physical devices: not yet tested.
 
 ## Outstanding issues
 
-CI workflow still describes v0.3.0 and must be rewritten. Android host not yet compiled. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI or a browser.
+Physical-device acceptance not done yet. Android 10 and later block the neighbor table, so MAC addresses on Android come only from NetBIOS (as in v0.3.0). The APK is signed with a public development key. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI and a browser.
