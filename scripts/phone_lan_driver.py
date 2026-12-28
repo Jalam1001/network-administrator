@@ -43,20 +43,47 @@ def cdp(key, *args, quiet=False):
     return r.stdout
 
 
+def tap_here(rid=None, text=None):
+    """Tap an element where it is (the top bar is above the area scroll_to accepts)."""
+    n = u.wait_for(rid=rid, text=text, timeout=15)
+    x, y, _, _ = u.center(n)
+    adb("shell", "input", "tap", str(x), str(y))
+    log(f"tapped {rid or text}")
+    time.sleep(0.8)
+
+
+def tap_menu(rid, text):
+    """An item in the app's menu: by id, or by its text where the WebView gives no id."""
+    root = u.dump()
+    n = u.find(root, rid=rid)
+    if n is None or n.get("bounds") == "[0,0][0,0]":
+        n = u.find(root, text=text)
+    if n is None:
+        raise RuntimeError(f"menu item {text!r} not found; " + u.describe(root))
+    x, y, _, _ = u.center(n)
+    adb("shell", "input", "tap", str(x), str(y))
+    log(f"tapped {text}")
+    time.sleep(0.8)
+
+
 def app_menu():
-    """Open the app's menu and return the phone server section once it has been read."""
+    """Open the app's menu and return once the phone server section has been read."""
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
     u.wait_for(text="Ready", timeout=40)
-    u.tap(rid="more-button")
-    return u.wait_for(rid="ps-toggle", timeout=15)
+    tap_here(text="More options")
+    return u.wait_for(text="the server", timeout=15)
 
 
 def server_state():
+    """Address, code and fingerprint as the app's menu shows them (found by id, or by their look)."""
     root = u.dump()
-    def t(rid):
+    texts = [n.get("text", "") for n in root.iter("node") if n.get("text")]
+    def t(rid, pattern):
         n = u.find(root, rid=rid)
-        return u.text_of(n).strip() if n is not None else None
-    return t("ps-address"), t("ps-code"), t("ps-fingerprint")
+        if n is not None and u.text_of(n).strip():
+            return u.text_of(n).strip()
+        return next((x.strip() for x in texts if re.fullmatch(pattern, x.strip())), None)
+    return (t("ps-address", r"https://\d+\.\d+\.\d+\.\d+:47124"), t("ps-code", r"\d{6}"), t("ps-fingerprint", r"([0-9A-F]{2}:){31}[0-9A-F]{2}"))
 
 
 def note_text():
@@ -89,11 +116,12 @@ def main():
     app_menu()
     u.shot("lan-01-menu-off.png")
     if u.find(u.dump(), text="Start the server") is not None:
-        u.tap(rid="ps-toggle")
+        tap_menu("ps-toggle", "Start the server")
     u.wait_for(text="Stop the server", timeout=15)
-    lan = u.find(u.dump(), rid="ps-lan")
-    log("Allow other devices is off by default: " + str(lan is not None and lan.get("checked") == "false"))
-    u.tap(rid="ps-lan")
+    root = u.dump()
+    box = next((n for n in root.iter("node") if n.get("checkable") == "true"), None)
+    log("Allow other devices is off by default: " + (str(box.get("checked") == "false") if box is not None else "switch not found in the UI tree"))
+    tap_menu("ps-lan", "Allow other devices")
     addr = code = fp = None
     end = time.time() + 20
     while time.time() < end and not (addr and code):
@@ -171,7 +199,7 @@ def main():
 
     # 5. Allow other devices off: the page goes back to view-only.
     app_menu()
-    u.tap(rid="ps-lan")
+    tap_menu("ps-lan", "Allow other devices")
     time.sleep(2)
     log("Allow other devices turned off; the app shows no address: " + str(server_state()[0] is None))
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)

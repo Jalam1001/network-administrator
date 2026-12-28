@@ -61,8 +61,15 @@ class CustomTabTest {
         Log.i(tag, "Custom Tab opened in Chrome $chrome")
         val dev = UiDevice.getInstance(inst)
         var tapped = false
+        var reopened = false
         t = System.currentTimeMillis()
-        while (!tapped && System.currentTimeMillis() - t < 40_000) {
+        while (!tapped && System.currentTimeMillis() - t < 45_000) {
+            if (!reopened && System.currentTimeMillis() - t > 20_000) {
+                // Chrome sometimes leaves a freshly opened tab out of the accessibility tree: open the page once more.
+                reopened = true
+                Log.i(tag, "Custom Tab: page not readable after 20 s, opening it once more")
+                ctx.startActivity(tab)
+            }
             // The page redraws while it loads, so a found element can go stale before the tap: look again.
             try {
                 dev.findObject(By.text("No thanks"))?.let { it.click(); Log.i(tag, "declined a Chrome promotion screen") }

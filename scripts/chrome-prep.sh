@@ -5,7 +5,7 @@
 # No terms are accepted. Restarting adbd as root drops adb reverse/forward,
 # so set those up after this.
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
-flags="_ --disable-fre --no-default-browser-check --no-first-run --disable-signin-promo"
+flags="_ --disable-fre --no-default-browser-check --no-first-run --disable-signin-promo --disable-features=AutoDisableAccessibility"
 for f in /data/local/chrome-command-line /data/local/tmp/chrome-command-line; do
   adb shell "echo '$flags' > $f; chmod 644 $f"
 done
