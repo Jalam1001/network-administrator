@@ -191,8 +191,22 @@ def main():
     if not connected:
         raise RuntimeError("the page in Chrome did not connect to the server; " + u.describe(u.dump()))
 
-    u.tap(text="I administer this network")
-    u.tap(text="Start Scan")
+    def tap_retry(text):
+        # Chrome redraws the page as the server's networks arrive; one more pass from the top if an element moved.
+        try:
+            u.tap(text=text)
+        except RuntimeError:
+            log(f"{text}: not reached on the first pass; trying again from the top of the page")
+            u.scroll_top()
+            time.sleep(2)
+            n = u.scroll_to(text=text, tries=14)
+            x, y, _, _ = u.center(n)
+            adb("shell", "input", "tap", str(x), str(y))
+            log(f"tapped {text}")
+            time.sleep(0.8)
+
+    tap_retry("I administer this network")
+    tap_retry("Start Scan")
     t2 = time.time()
     msg = ""
     while time.time() - t2 < 180:
