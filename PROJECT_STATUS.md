@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 28 December 2026, 15:10 UTC, Phase 1 built and verified on CI; waiting for release approval.
+Last updated: 28 December 2026, 18:45 UTC, phone server added to Phase 1 at Javed's request; waiting for release approval.
 
 ## Current status
 
@@ -62,6 +62,10 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 | APK upgrade from v0.3.0 | Completed and verified (emulator) | Installs over the published v0.3.0 APK and shows its saved result, API 33 and 35. |
 | Emulator tests and physical-device procedure | Completed (emulator); physical NOT TESTED | docs/ACCEPTANCE-TEST.md covers S26, OnePlus 8 Pro, Tab A9, Windows 10, WSL2, Kali. |
 | Metrics | Completed | APK 294,795 bytes, WASM 175,197 bytes, 67 percent of non-interface logic in WASM, startup, scan, memory: docs/VERIFICATION-0.4.0.md. |
+| Phone server: the web page and PWA in a phone browser scan through the APK (asked for 28 December 16:31 UTC) | Completed and verified (emulator) | Network Administrator Server icon, AgentServer.kt on 127.0.0.1:47123, 8 JVM tests, instrumented test, 14 contract checks shared with the Node agent, the page in Chrome 109 and 124 on emulators finds it by itself and scans. Physical phone NOT TESTED. |
+| One codebase for web page, PWA and APK | Completed and verified | Every web app file identical in the APK, the build and the live site (SHA-256, CI). |
+| Page finds a local server by itself | Completed and verified | Polls every 3 s while visible; one tap first where Chrome's Local Network Access asks permission (seen in Chromium 161). |
+| Node agent in Termux | Implemented, not verified | $PREFIX/etc/resolv.conf, ip route get, ip addr fallback. Not run in Termux. |
 | Website and web app on GitHub Pages | Implemented, deploys on merge to main | Pages job and a live-site check from CI. |
 | MASTER_PRD.md and PROJECT_STATUS.md | Completed | These two files. |
 
@@ -78,6 +82,7 @@ Not implemented. Modules 3 to 9 are placeholder pages with their planned scope, 
 v0.4.0 PRD (28 December 12:25 UTC): superseded by the master PRD (13:14 UTC).
 Menu map: approved 28 December 12:56 UTC ("Draw them").
 Architecture and the Phase 1 screens (dashboard, menu, Discovery): approved 28 December 13:46 UTC ("Go ahead ... do with this architecture we are following").
+Phone server for phone browsers: asked for 28 December 16:31 UTC ("It should go everywhere where it's needed. And whatever the version we are on right now"); 16:33 UTC: one unified codebase for web page, web app and APK.
 Phase 1 release: waiting for Javed.
 
 ## Architectural decisions
@@ -93,4 +98,4 @@ CI, 28 December 2026, branch v0.4.0: core 32 of 32 (40 of 40 with Topology), eng
 
 ## Outstanding issues
 
-Physical-device acceptance not done yet. Android 10 and later block the neighbor table, so MAC addresses on Android come only from NetBIOS (as in v0.3.0). The APK is signed with a public development key. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI and a browser.
+Physical-device acceptance not done yet, including Chrome on a phone through the server icon (step A8): the emulator images have Chrome 109 and 124, older than the Local Network Access prompt that current Chrome shows. Android 10 and later block the neighbor table, so MAC addresses on Android come only from NetBIOS (as in v0.3.0). The APK is signed with a public development key. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI and a browser.

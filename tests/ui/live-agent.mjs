@@ -47,10 +47,11 @@ try {
     await p.screenshot({ path: `${OUT}/live-needs-tap.png`, fullPage: true });
     // No person is here to answer Chromium's prompt, so give the permission
     // through the DevTools protocol, which is what tapping Allow records.
-    const cdp = await ctx.newCDPSession(p);
+    const { targetInfo } = await (await ctx.newCDPSession(p)).send("Target.getTargetInfo");
+    const cdp = await browser.newBrowserCDPSession();
     for (const name of ["loopback-network", "local-network"]) {
       try {
-        await cdp.send("Browser.setPermission", { permission: { name }, setting: "granted", origin: new URL(URL_).origin });
+        await cdp.send("Browser.setPermission", { permission: { name }, setting: "granted", origin: new URL(URL_).origin, browserContextId: targetInfo.browserContextId });
         note(`granted ${name} for ${new URL(URL_).origin} (stand-in for tapping Allow)`);
       } catch (e) { note(`Browser.setPermission ${name}: ${String(e.message).split("\n")[0]}`); }
     }
