@@ -20,7 +20,9 @@ pub const FORMAT_VERSION: u32 = 1;
 // Layout constants, in SVG user units (CSS pixels at 100 % zoom).
 const NODE_W: f64 = 168.0;
 const NODE_H: f64 = 64.0;
-const GAP_X: f64 = 16.0;
+const GAP_X: f64 = 30.0;
+/// Room left of each device column for the subnet's drop line.
+const INDENT: f64 = 18.0;
 const GAP_Y: f64 = 24.0;
 const PAD: f64 = 20.0;
 const HEAD_H: f64 = 56.0;
@@ -356,7 +358,7 @@ pub fn build(scans: &[Value], cols_hint: u32) -> Model {
 /// gateway and this device above the subnet bar, other devices in rows below.
 fn layout(m: &mut Model, cols: u32) {
     let cols = cols as f64;
-    let inner_w = cols * NODE_W + (cols - 1.0) * GAP_X;
+    let inner_w = INDENT + cols * NODE_W + (cols - 1.0) * GAP_X;
     let group_w = inner_w + 2.0 * PAD;
     let mut y = 0.0;
     for gi in 0..m.groups.len() {
@@ -369,7 +371,7 @@ fn layout(m: &mut Model, cols: u32) {
         let mut order = top_ids.clone();
         order.sort_by_key(|&i| if m.nodes[i].role == "self" { 0 } else { 1 });
         for (k, &i) in order.iter().enumerate() {
-            m.nodes[i].x = gx + PAD + k as f64 * (NODE_W + GAP_X);
+            m.nodes[i].x = gx + PAD + INDENT + k as f64 * (NODE_W + GAP_X);
             m.nodes[i].y = cy;
             m.nodes[i].w = NODE_W;
             m.nodes[i].h = NODE_H;
@@ -389,7 +391,7 @@ fn layout(m: &mut Model, cols: u32) {
         for (k, &i) in dev_ids.iter().enumerate() {
             let c = (k as f64) % cols;
             let r = ((k as f64) / cols).floor();
-            m.nodes[i].x = gx + PAD + c * (NODE_W + GAP_X);
+            m.nodes[i].x = gx + PAD + INDENT + c * (NODE_W + GAP_X);
             m.nodes[i].y = cy + r * (NODE_H + GAP_Y);
             m.nodes[i].w = NODE_W;
             m.nodes[i].h = NODE_H;
@@ -734,12 +736,14 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
             let _ = write!(sub, " · gateway {}", ipv4::format(gw));
         }
         if let Some(r) = &g.range {
-            let _ = write!(sub, " · scanned {r}");
+            if g.subnet.as_deref() != Some(r.as_str()) {
+                let _ = write!(sub, " · scanned {r}");
+            }
         }
         if g.phase.as_deref() == Some("cancelled") {
             sub.push_str(" · scan was stopped early");
         }
-        let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="14" fill="{}">{}</text>"#, g.x + PAD, g.y + 46.0, p.muted, esc(&sub));
+        let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="14" fill="{}">{}</text>"#, g.x + PAD, g.y + 46.0, p.muted, esc(&clip(&sub, 52)));
     }
     // Lines first, so nodes sit on top of them.
     for e in &m.edges {
@@ -750,9 +754,14 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
         let color = if e.verified { p.verified } else { p.inferred };
         let dash = if e.verified { "" } else { r#" stroke-dasharray="7 6""# };
         let d = match (a.role, b.role, e.rel) {
-            (_, "segment", _) => {
-                let (x, y) = if a.y < b.y { anchor_bottom(a) } else { anchor_top(a) };
+            (_, "segment", _) if a.y < b.y => {
+                let (x, y) = anchor_bottom(a);
                 format!("M{x:.0},{y:.0}V{:.0}", b.y + b.h / 2.0)
+            }
+            (_, "segment", _) => {
+                // Below the bar: a short line from the column's drop line to the device.
+                let y = a.y + a.h / 2.0;
+                format!("M{:.0},{y:.0}H{:.0}", a.x - INDENT + 2.0, a.x)
             }
             ("segment", _, "routed") => {
                 let (x, y) = anchor_bottom(b);
@@ -761,7 +770,7 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
             (_, _, "same-device") => {
                 let (x1, y1) = (a.x, a.y + a.h / 2.0);
                 let (x2, y2) = (b.x, b.y + b.h / 2.0);
-                format!("M{x1:.0},{y1:.0}C{:.0},{y1:.0} {:.0},{y2:.0} {x2:.0},{y2:.0}", x1 - 28.0, x2 - 28.0)
+                format!("M{x1:.0},{y1:.0}H-4V{y2:.0}H{x2:.0}")
             }
             _ => {
                 let (x1, y1) = anchor_top(a);
@@ -779,6 +788,18 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
     for n in &m.nodes {
         if n.role == "segment" {
             let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{:.0}" height="{:.0}" rx="3" fill="{}"/>"#, n.x, n.y, n.w, n.h, p.verified);
+            // The subnet continues down beside each column of devices.
+            let mut cols: Vec<(f64, f64)> = Vec::new();
+            for d in m.nodes.iter().filter(|x| x.group == n.group && x.role == "device") {
+                let bottom = d.y + d.h / 2.0;
+                match cols.iter_mut().find(|c| (c.0 - d.x).abs() < 1.0) {
+                    Some(c) => c.1 = c.1.max(bottom),
+                    None => cols.push((d.x, bottom)),
+                }
+            }
+            for (x, bottom) in cols {
+                let _ = write!(s, r#"<path d="M{:.0},{:.0}V{bottom:.0}" stroke="{}" stroke-width="4" stroke-linecap="round"/>"#, x - INDENT + 2.0, n.y + 3.0, p.verified);
+            }
             let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="13" text-anchor="end" fill="{}">subnet {}</text>"#, n.x + n.w, n.y - 6.0, p.muted, esc(&n.label));
             let devices = m.nodes.iter().filter(|x| x.group == n.group && x.role == "device").count();
             if devices == 0 {
