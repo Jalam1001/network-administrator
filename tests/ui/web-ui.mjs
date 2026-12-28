@@ -207,7 +207,7 @@ try {
     await serveSite(NEXT_DIST);
     await p.reload(); // the person opens the page again
     const t0 = Date.now();
-    const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).catch((e) => { console.log(`DIAG new build: ${e.message.split("\n")[0]}`); return false; });
+    const ok = await until(p, (b) => document.getElementById("page-sub")?.textContent.includes(`build ${b}`), 15000, next.build).then(() => true).catch((e) => { console.log(`DIAG new build: ${e.message.split("\n")[0]}`); return false; });
     check("a new build replaces the kept copy on the next visit, by itself", ok, `${build0} to ${next.build} in ${Date.now() - t0} ms`);
     await serveSite(DIST);
   }
