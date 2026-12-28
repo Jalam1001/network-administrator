@@ -19,7 +19,17 @@ async function page(viewport) {
   p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
   return p;
 }
-const ready = (p) => p.waitForFunction(() => document.documentElement.dataset.ready === "1", null, { timeout: 15000 });
+// Poll with page.evaluate: the app's CSP forbids eval, which waitForFunction's polling needs.
+async function until(p, fn, timeout = 15000, arg = null) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await p.evaluate(fn, arg)) return;
+    if (Date.now() > end) throw new Error(`timed out after ${timeout} ms waiting for ${fn.toString().slice(0, 80)}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+const ready = (p) => until(p, () => document.documentElement.dataset.ready === "1");
+const message = (p, re, timeout) => until(p, (src) => new RegExp(src).test(document.getElementById("scan-message")?.textContent ?? ""), timeout, re);
 
 try {
   // ---- dashboard, phone size
@@ -57,7 +67,7 @@ try {
   await p.goto(`${BASE}#/m/discovery`);
   await p.waitForSelector("#agent-connect");
   check("plain browser says it cannot scan", (await p.textContent("#network-card")).includes("cannot scan"));
-  check("no Start Scan in a plain browser, only Connect to the local agent", (await p.locator("#start-scan").count()) === 0);
+  check("Start Scan is disabled in a plain browser", await p.isDisabled("#start-scan"));
   await p.screenshot({ path: `${OUT}/web-03a-discovery-browser.png`, fullPage: true });
   await p.close();
 
@@ -81,7 +91,7 @@ try {
   await p.screenshot({ path: `${OUT}/web-03-discovery-agent.png`, fullPage: true });
   const s0 = Date.now();
   await p.click("#start-scan");
-  await p.waitForFunction(() => /complete|stopped/.test(document.getElementById("scan-message").textContent), null, { timeout: 60000 });
+  await message(p, "complete|stopped", 60000);
   const scanMs = Date.now() - s0;
   const msg = await p.textContent("#scan-message");
   check("scan through the screen completes", msg.includes("Scan complete") && msg.includes("Results saved"), `${msg} in ${scanMs} ms`);
@@ -101,7 +111,7 @@ try {
   check("scan keeps running across navigation", !(await p.isDisabled("#stop-scan")));
   const st = Date.now();
   await p.click("#stop-scan");
-  await p.waitForFunction(() => /stopped/.test(document.getElementById("scan-message").textContent), null, { timeout: 5000 });
+  await message(p, "stopped", 5000);
   check("Stop ends the scan quickly", Date.now() - st < 2000, `${Date.now() - st} ms`);
 
   // saved result after a reload, Refresh, Clear
@@ -111,7 +121,7 @@ try {
   check("saved result shown after reload", (await p.textContent("#saved-header")).includes("Saved results from"));
   await p.check("#auth-checkbox");
   await p.click("#refresh");
-  await p.waitForFunction(() => /Refresh (complete|stopped)/.test(document.getElementById("scan-message").textContent), null, { timeout: 60000 });
+  await message(p, "Refresh (complete|stopped)", 60000);
   check("Refresh re-checks the listed devices", (await p.textContent("#scan-message")).includes("Refresh complete"));
   await p.click("#clear-saved");
   check("Clear saved results empties the list", (await p.textContent("#results-body")).includes("No results yet"));
