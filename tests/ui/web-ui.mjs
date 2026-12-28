@@ -27,10 +27,12 @@ const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
 
 const browser = await chromium.launch();
+const cspErrors = [];
 async function page(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+  p.on("console", (m) => { if (/Content Security Policy/.test(m.text())) cspErrors.push(m.text().slice(0, 160)); });
   return p;
 }
 // Poll with page.evaluate: the app's CSP forbids eval, which waitForFunction's polling needs.
@@ -176,6 +178,7 @@ try {
   const sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((ok) => setTimeout(() => ok(false), 10000))]));
   check("service worker registered for offline use", sw);
   await p.close();
+  check("nothing on the pages breaks the Content Security Policy", cspErrors.length === 0, cspErrors[0] ?? "");
 } catch (e) {
   check(`test run: ${e.message}`, false);
   try {

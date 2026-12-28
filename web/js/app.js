@@ -68,8 +68,8 @@ function overflowMenu() {
   if (app.host.kind !== "android") {
     const where = onAndroid() ? "the Network Administrator Server icon" : "node netadmin-agent.mjs serve";
     agent = `<hr><h3>Local server</h3>` + (app.host.kind === "agent"
-      ? `<p class="small" style="padding:4px 10px">Connected${app.host.server === "android" ? " to the Android app" : ""}, version ${esc(app.host.version)}</p>`
-      : `<p class="small" style="padding:4px 10px">${app.agentState === "blocked" ? "This browser blocks the page from reaching the server. Allow it in this site's settings." : `Not found. Start it with ${esc(where)}; this page connects by itself.`}</p>`
+      ? `<p class="small menu-note">Connected${app.host.server === "android" ? " to the Android app" : ""}, version ${esc(app.host.version)}</p>`
+      : `<p class="small menu-note">${app.agentState === "blocked" ? "This browser blocks the page from reaching the server. Allow it in this site's settings." : `Not found. Start it with ${esc(where)}; this page connects by itself.`}</p>`
         + `<button type="button" role="menuitem" data-action="agent-on">Connect now</button>`);
   }
   return `<h3>Theme</h3>${radio("system", "System")}${radio("light", "Light")}${radio("dark", "Dark")}${agent}<hr><button type="button" role="menuitem" data-action="about">About</button>`;
@@ -151,16 +151,16 @@ function aboutDialog() {
   const st = app.selftest;
   const where = app.host.kind === "android" ? "Android app (the system WebView runs the shared web app)" : app.host.label;
   d.innerHTML = `<h2 id="about-title">About ${APP_NAME}</h2>
-    <dl class="kv" style="margin-top:12px">
+    <dl class="kv mt-12">
       <dt>Version</dt><dd>${APP_VERSION}</dd>
       <dt>Running in</dt><dd>${esc(where)}</dd>
       <dt>Platform</dt><dd>${esc(app.rawInfo?.platform ?? "Unknown")}</dd>
       <dt>WASM core</dt><dd>${app.core ? `netadmin-core ${esc(app.core.info.version)}, ${app.core.bytes.toLocaleString("en")} bytes` : esc(app.coreError ?? "Not loaded")}</dd>
       <dt>Core self-test</dt><dd>${st ? `${st.passed} of ${st.total} passed` : "Not run"}</dd>
     </dl>
-    <p class="small" style="margin-top:12px">Every scan decision is made by the WASM core. The Android app and the local agent only open the sockets it asks for, and only to private, link-local and loopback addresses.</p>
-    <p class="small" style="margin-top:8px">Source: <a href="https://github.com/Jalam1001/network-administrator" target="_blank" rel="noopener">github.com/Jalam1001/network-administrator</a></p>
-    <div class="buttons" style="margin-top:16px"><button class="btn primary" type="button" id="about-close">Close</button></div>`;
+    <p class="small mt-12">Every scan decision is made by the WASM core. The Android app and the local agent only open the sockets it asks for, and only to private, link-local and loopback addresses.</p>
+    <p class="small mt-8">Source: <a href="https://github.com/Jalam1001/network-administrator" target="_blank" rel="noopener">github.com/Jalam1001/network-administrator</a></p>
+    <div class="buttons mt-16"><button class="btn primary" type="button" id="about-close">Close</button></div>`;
   d.showModal();
   $("#about-close").onclick = () => d.close();
 }

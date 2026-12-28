@@ -199,3 +199,10 @@ progress { width: 100%; height: 14px; accent-color: var(--primary); }
 
 dialog { border: 2px solid var(--border); border-radius: 14px; background: var(--card); color: var(--text); max-width: min(520px, 92vw); padding: 20px; }
 dialog::backdrop { background: var(--scrim); }
+
+/* Spacing helpers (the page's CSP allows no inline style attributes). */
+.menu-note { padding: 4px 10px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }

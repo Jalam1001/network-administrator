@@ -83,7 +83,7 @@ function networksCard() {
   }
   const rows = nets.map((n) => `<div class="net-row" id="net-${esc(n.interface)}">${svgIcon(icon(n.transport))}<div>
       <strong>${esc(n.transport)} · ${esc(n.interface ?? "unknown")}</strong>${n.isDefault ? ' <span class="badge info">Default</span>' : ""}
-      <dl class="kv small" style="margin-top:6px"><dt>IPv4 address</dt><dd>${val(n.ipv4 && n.prefixLength != null ? `${n.ipv4}/${n.prefixLength}` : n.ipv4, true)}</dd>
+      <dl class="kv small mt-6"><dt>IPv4 address</dt><dd>${val(n.ipv4 && n.prefixLength != null ? `${n.ipv4}/${n.prefixLength}` : n.ipv4, true)}</dd>
       <dt>Subnet</dt><dd>${val(n.subnet, true)}</dd><dt>Default gateway</dt><dd>${val(n.gateway, true)}</dd>
       <dt>DNS servers</dt><dd>${val(n.dns.join(", "), true)}</dd><dt>MAC address</dt><dd>${val(n.selfMac, true)}</dd></dl>
       ${n.notes.map((t) => `<p class="note">${esc(t)}</p>`).join("")}</div></div>`).join("");
