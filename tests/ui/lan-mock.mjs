@@ -3,14 +3,14 @@
 // with a 6-digit code, a token on every request but health and pair, the web
 // app's own files), passing the network calls on to a Node agent.
 // The real phone server is tested by LanServerTest (JVM) and on emulators.
-// Usage: node lan-mock.mjs CERT KEY DIST PORT AGENT_URL CODE
+// Usage: node lan-mock.mjs CERT KEY DIST PORT AGENT_URL CODE [BIND_ADDRESS]
 import https from "node:https";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { randomBytes } from "node:crypto";
 
-const [cert, key, dist, port, agent, firstCode] = process.argv.slice(2);
+const [cert, key, dist, port, agent, firstCode, bind = "127.0.0.1"] = process.argv.slice(2);
 let code = firstCode;
 const tokens = new Set();
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml",
@@ -55,4 +55,4 @@ https.createServer({ cert: readFileSync(cert), key: readFileSync(key) }, async (
   res.writeHead(r.status, { ...cors, "content-type": r.headers.get("content-type") ?? "application/json", "cache-control": "no-store" });
   for await (const c of r.body) res.write(c);
   res.end();
-}).listen(Number(port), "127.0.0.1", () => console.log(`phone server stand-in on https://127.0.0.1:${port}`));
+}).listen(Number(port), bind, () => console.log(`phone server stand-in on https://${bind}:${port}`));

@@ -331,6 +331,19 @@ jobs:
           sleep 2
           node tests/ui/live-agent.mjs https://jalam1001.github.io/network-administrator/app/ out 2>&1 | tee out/live-agent-report.txt
 
+      - name: The live web app in the newest Chromium, reaching a phone server on a private address
+        run: |
+          set -o pipefail
+          ip=$(hostname -I | tr ' ' '\n' | grep -E '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' | head -n1)
+          echo "this machine's private address: $ip"
+          d=$(mktemp -d)
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$d/key.pem" -out "$d/cert.pem" -days 2 \
+            -subj "/CN=Network Administrator phone server" -addext "subjectAltName=IP:$ip" 2>/dev/null
+          node backend/netadmin-agent.mjs serve --port 47199 > out/agent-lan.log 2>&1 &
+          node tests/ui/lan-mock.mjs "$d/cert.pem" "$d/key.pem" dist 47124 http://127.0.0.1:47199 271828 0.0.0.0 > out/lan-mock.log 2>&1 &
+          sleep 2
+          node tests/ui/live-lan.mjs https://jalam1001.github.io/network-administrator/app/ out "$ip" 271828 2>&1 | tee out/live-lan-report.txt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
