@@ -8,6 +8,8 @@
 //                the Node agent on a computer (backend/netadmin-agent.mjs), or
 //                the Android app's own server (Network Administrator Server
 //                icon) for a browser on the phone. Both answer the same calls.
+//                Or, once paired, the app's server for other devices at
+//                https://<phone address>:47124 (the same calls, with a token).
 //   BrowserHost  a browser on its own. Browsers cannot open sockets, so it
 //                cannot scan, and says so. It never fakes a result.
 
@@ -22,13 +24,41 @@ const LOOPBACK = (() => {
   try { new Request("http://127.0.0.1/", { targetAddressSpace: "loopback" }); return { targetAddressSpace: "loopback" }; } catch { return {}; }
 })();
 
+/** The same for an address on the home network ("local" in current Chrome, "private" in older drafts). */
+const LOCAL = (() => {
+  for (const v of ["local", "private"]) {
+    try { new Request("https://192.168.0.1/", { targetAddressSpace: v }); return { targetAddressSpace: v }; } catch { /* not this value */ }
+  }
+  return {};
+})();
+
+const space = (base) => (/^https?:\/\/(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:|\/|$)/.test(base) ? LOOPBACK : LOCAL);
+
+const LAN_KEY = "netadmin.v1.lanServer";
+
+/** The phone server this browser paired with: {base, token}, or null. */
+export function savedLan() {
+  try { const v = JSON.parse(localStorage.getItem(LAN_KEY)); return v?.base ? v : null; } catch { return null; }
+}
+export function saveLan(v) { if (v) localStorage.setItem(LAN_KEY, JSON.stringify(v)); else localStorage.removeItem(LAN_KEY); }
+
+/** "192.168.1.37", "192.168.1.37:47124" or "https://192.168.1.37:47124/..." → "https://192.168.1.37:47124"; null if it is not an address. */
+export function normalizeAddress(text, port) {
+  let t = String(text ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  if (!t) return null;
+  const m = /^(\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(t);
+  if (!m) return null;
+  if (/^\d/.test(m[1]) && m[1].split(".").some((x) => Number(x) > 255)) return null;
+  return `https://${m[1].toLowerCase()}:${m[2] ?? port}`;
+}
+
 export const onAndroid = () => /Android/i.test(navigator.userAgent);
 
 /** "granted", "prompt", "denied", or "unknown" when the browser has no such permission. */
-export async function loopbackPermission() {
+export async function loopbackPermission(names = ["loopback-network", "local-network"]) {
   // Only the current names: older Chromium answers "prompt" for the legacy
   // "local-network-access" name although it never asks, so it is not used.
-  for (const name of ["loopback-network", "local-network"]) {
+  for (const name of names) {
     try {
       const st = await navigator.permissions.query({ name });
       return st.state;
@@ -36,6 +66,9 @@ export async function loopbackPermission() {
   }
   return "unknown";
 }
+
+/** The permission for addresses on the home network (Local Network Access). */
+export const localPermission = () => loopbackPermission(["local-network"]);
 
 function download(name, mime, text) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -114,25 +147,40 @@ export class AgentHost {
   kind = "agent";
   label = "Web browser with the local server";
   canScan = true;
-  constructor(base = AGENT_URL) { this.base = base; }
-  /** Resolves to this host if the agent answers, otherwise throws. */
+  constructor(base = AGENT_URL, token = null) {
+    this.base = base;
+    this.token = token;
+    this.lan = base !== AGENT_URL;
+    if (this.lan) this.label = "Web browser with a phone server on your network";
+    this.opts = space(base);
+  }
+  headers(extra = {}) { return this.token ? { ...extra, authorization: `Bearer ${this.token}` } : extra; }
+  /** Resolves to this host if the agent answers, otherwise throws. A phone server that wants pairing throws with code "not_paired". */
   async connect(timeoutMs = 2500) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const r = await fetch(this.base + "/api/health", { ...LOOPBACK, cache: "no-store", signal: ctl.signal });
+      const r = await fetch(this.base + "/api/health", { ...this.opts, cache: "no-store", signal: ctl.signal, headers: this.headers() });
       const h = await r.json();
       if (h.agent !== "netadmin-agent") throw new Error("not a Network Administrator agent");
       this.server = h.server ?? "node"; // "android" for the app's own server
       if (h.bridgeVersion !== 2) throw new Error(`agent ${h.version} is not compatible with this version; use the v0.4.0 agent`);
       this.version = h.version;
+      if (h.lan && !h.paired) throw Object.assign(new Error("this browser is not paired with the phone server"), { code: "not_paired" });
       return this;
     } finally {
       clearTimeout(t);
     }
   }
+  /** Pair with the code the phone shows; keeps and returns the token. Throws with code "wrong_code" or "try_later". */
+  async pair(code) {
+    const r = await fetch(this.base + "/api/pair", { ...this.opts, method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: String(code ?? "").replace(/\D/g, "") }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.token) { this.token = j.token; return j.token; }
+    throw Object.assign(new Error(j.error ?? `HTTP ${r.status}`), { code: j.error ?? "error" });
+  }
   async hostInfo() {
-    const r = await fetch(this.base + "/api/host", { ...LOOPBACK, cache: "no-store" });
+    const r = await fetch(this.base + "/api/host", { ...this.opts, cache: "no-store", headers: this.headers() });
     if (!r.ok) throw new Error(`agent answered HTTP ${r.status}`);
     return r.json();
   }
@@ -140,7 +188,7 @@ export class AgentHost {
   run(actions, onResult) {
     const fail = (e) => { for (const a of actions) if (!seen.has(a.id)) onResult({ id: a.id, ok: false, error: String(e?.message ?? e) }); };
     const seen = new Set();
-    fetch(this.base + "/api/run", { ...LOOPBACK, method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ actions }) })
+    fetch(this.base + "/api/run", { ...this.opts, method: "POST", cache: "no-store", headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify({ actions }) })
       .then(async (r) => {
         if (!r.ok) throw new Error(`agent answered HTTP ${r.status}`);
         const reader = r.body.getReader();
@@ -166,7 +214,7 @@ export class AgentHost {
   }
   cancel(ids) {
     if (!ids?.length) return;
-    fetch(this.base + "/api/cancel", { ...LOOPBACK, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {});
+    fetch(this.base + "/api/cancel", { ...this.opts, method: "POST", headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify({ ids }) }).catch(() => {});
   }
   async saveFile(name, mime, text) { return download(name, mime, text); }
   async legacy() { return null; }

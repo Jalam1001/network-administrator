@@ -2,11 +2,11 @@
 // theme, About and the local agent. The same file runs on GitHub Pages and
 // inside the Android app. All decisions about networks are made by the WASM
 // core (js/lib/core.js); see js/discovery.js for module 1.
-import { APP_NAME, APP_VERSION, APP_BUILD } from "./version.js";
+import { APP_NAME, APP_VERSION, APP_BUILD, LAN_PORT } from "./version.js";
 import { MODULES, moduleById } from "./modules.js";
 import { svgIcon } from "./icons.js";
 import { loadCore } from "./lib/core.js";
-import { detectHost, AgentHost, BrowserHost, loopbackPermission, onAndroid } from "./host.js";
+import { detectHost, AgentHost, BrowserHost, loopbackPermission, localPermission, onAndroid, savedLan, saveLan, normalizeAddress } from "./host.js";
 import { store, importV030 } from "./store.js";
 import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 
@@ -23,6 +23,8 @@ export const app = {
   agentError: null,
   /** Local server state for a browser: "looking", "needs-tap" (the browser will ask permission), "blocked", "connected", "lost". */
   agentState: "looking",
+  /** A phone server on the network: the last problem, as {text, link?}. */
+  lanError: null,
   listeners: new Set(),
   /** Re-read the host's networks; the core describes them. */
   async refreshNetworks() {
@@ -65,24 +67,123 @@ function overflowMenu() {
   const t = store.settings().theme;
   const radio = (v, label) => `<button type="button" role="menuitemradio" aria-checked="${t === v}" data-theme-pick="${v}">${label}</button>`;
   let agent = "";
+  if (app.host.kind === "android") agent = `<hr><h3>Phone server</h3><div id="phone-server"><p class="small menu-note">Reading…</p></div>`;
   if (app.host.kind !== "android") {
     const where = onAndroid() ? "the Network Administrator Server icon" : "node netadmin-agent.mjs serve";
     agent = `<hr><h3>Local server</h3>` + (app.host.kind === "agent"
-      ? `<p class="small menu-note">Connected${app.host.server === "android" ? " to the Android app" : ""}, version ${esc(app.host.version)}</p>`
+      ? `<p class="small menu-note">Connected${app.host.lan ? ` to the phone server at <span class="mono">${esc(app.host.base)}</span>` : app.host.server === "android" ? " to the Android app" : ""}, version ${esc(app.host.version)}</p>`
+        + (app.host.lan ? `<button type="button" role="menuitem" data-action="lan-forget">Forget this phone server</button>` : "")
       : `<p class="small menu-note">${app.agentState === "blocked" ? "This browser blocks the page from reaching the server. Allow it in this site's settings." : `Not found. Start it with ${esc(where)}; this page connects by itself.`}</p>`
         + `<button type="button" role="menuitem" data-action="agent-on">Connect now</button>`);
   }
   return `<h3>Theme</h3>${radio("system", "System")}${radio("light", "Light")}${radio("dark", "Dark")}${agent}<hr><button type="button" role="menuitem" data-action="about">About</button>`;
 }
 
+/** The app's own server, in the Android app's menu: start and stop it, allow other devices, see the address and pairing code. */
+function phoneServerHtml(st) {
+  const on = st.running;
+  let h = `<p class="small menu-note" id="ps-state">${on ? "Running on this phone. A browser on this phone connects by itself." : esc(st.error ?? "Off.")}</p>
+    <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle">${on ? "Stop the server" : "Start the server"}</button>
+    <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>`;
+  if (st.lanAddress) {
+    h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
+      <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
+      <p class="small menu-note">Pairing code</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p>
+      <p class="small menu-note">The first time, the browser warns that it does not know this phone's certificate. Check that the fingerprint it shows is this one (SHA-256), then choose to proceed:</p>
+      <p class="small menu-note mono menu-fp" id="ps-fingerprint">${esc(st.lanFingerprint ?? "")}</p>
+      <button type="button" role="menuitem" data-action="ps-forget">Forget paired devices (${st.paired ?? 0})</button>`;
+  } else if (st.lanAllowed && on && st.lanError) h += `<p class="small menu-note bad">${esc(st.lanError)}</p>`;
+  else if (st.lanAllowed && !on) h += `<p class="small menu-note">Other devices can connect while the server runs.</p>`;
+  return h;
+}
+
+let serverTimer = null;
+async function refreshPhoneServer(cmd = "status", extra = {}) {
+  const el = $("#phone-server");
+  if (!el || app.host.kind !== "android") return;
+  const m = await app.host.ask("server", { cmd, ...extra });
+  const now = $("#phone-server");
+  if (now && m?.server) now.innerHTML = phoneServerHtml(m.server);
+}
+
 function showOverflow(open) {
   const m = $("#overflow");
+  clearInterval(serverTimer);
   if (open) {
     m.innerHTML = overflowMenu();
     m.hidden = false;
     m.querySelector("button")?.focus();
+    if (app.host.kind === "android") {
+      refreshPhoneServer();
+      serverTimer = setInterval(() => { if (!m.hidden) refreshPhoneServer(); }, 2000); // the pairing code changes after each pairing
+    }
   } else m.hidden = true;
   $("#more-button").setAttribute("aria-expanded", String(open));
+}
+
+/** The phone server this page should use: the paired one, or the phone that served this page. */
+export function lanBase() {
+  const s = savedLan();
+  if (s) return s.base;
+  if (location.protocol === "https:" && location.port === String(LAN_PORT)) return location.origin;
+  return null;
+}
+
+/** Try the paired phone server on the network once. */
+async function connectLan({ quiet = true } = {}) {
+  const s = savedLan();
+  if (!s?.token) return false;
+  try {
+    app.host = await new AgentHost(s.base, s.token).connect(quiet ? 2500 : 4000);
+    app.agentError = null;
+    app.lanError = null;
+    app.agentState = "connected";
+    await app.refreshNetworks();
+    return true;
+  } catch (e) {
+    if (e.code === "not_paired") {
+      saveLan({ base: s.base });
+      app.lanError = { text: "The phone server no longer knows this browser (its paired devices were forgotten). Enter the pairing code again." };
+      app.emit();
+    }
+    return false;
+  }
+}
+
+/** Pair with a phone server: the address and code the app shows. Called from the Connect to the phone button. */
+export async function pairLan(address, code) {
+  const base = normalizeAddress(address, LAN_PORT);
+  if (!base) { app.lanError = { text: "That is not an address. Enter it as the app shows it, for example 192.168.1.37:47124." }; app.emit(); return false; }
+  if (!/^\d{6}$/.test(String(code ?? "").replace(/\s/g, ""))) { app.lanError = { text: "Enter the 6-digit pairing code the app shows." }; app.emit(); return false; }
+  const h = new AgentHost(base);
+  try {
+    await h.connect(5000);
+  } catch (e) {
+    if (e.code !== "not_paired") {
+      app.lanError = {
+        text: `No answer from ${base}. Check that the server runs and Allow other devices is on. The first time, this browser must also trust the phone's certificate: open the address, check the fingerprint against the app, choose Advanced, then Proceed, and come back here.`,
+        link: base + "/",
+      };
+      app.emit();
+      return false;
+    }
+  }
+  try {
+    const token = await h.pair(code);
+    saveLan({ base, token });
+    await h.connect(5000);
+  } catch (e) {
+    app.lanError = { text: e.code === "wrong_code" ? "That pairing code is not right. Check the code the app shows now (it changes after each pairing)."
+      : e.code === "try_later" ? "Too many wrong codes. The phone waits half a minute, then shows a new code." : `Pairing did not work: ${e.message ?? e}` };
+    app.emit();
+    return false;
+  }
+  app.host = h;
+  app.lanError = null;
+  app.agentError = null;
+  app.agentState = "connected";
+  await app.refreshNetworks();
+  return true;
 }
 
 /** Try the local server once. Called on a tap, and by the watcher every few seconds. */
@@ -95,6 +196,7 @@ export async function connectAgent({ quiet = false } = {}) {
     await app.refreshNetworks();
     return true;
   } catch (e) {
+    if (await connectLan({ quiet })) return true;
     if (!quiet) {
       app.agentError = onAndroid()
         ? "The server did not answer. Open the Network Administrator Server icon on this phone, then try again."
@@ -121,6 +223,7 @@ async function watchAgent() {
       }
       return;
     }
+    if (savedLan()?.token && !["prompt", "denied"].includes(await localPermission()) && await connectLan()) return;
     const perm = await loopbackPermission();
     if (perm === "prompt") {
       // Chrome asks the user first; the first request should come from a tap.
@@ -272,12 +375,25 @@ async function start() {
   $("#more-button").onclick = (e) => { e.stopPropagation(); showOverflow($("#overflow").hidden); };
   document.addEventListener("click", (e) => { if (!$("#overflow").contains(e.target)) showOverflow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { showOverflow(false); openDrawer(false); } });
+  $("#overflow").onchange = async (e) => {
+    if (e.target.id === "ps-lan") { e.target.disabled = true; await refreshPhoneServer("lan", { on: e.target.checked }); }
+  };
   $("#overflow").onclick = async (e) => {
+    if (e.target.closest("label")) { e.stopPropagation(); return; }
     const b = e.target.closest("button");
     if (!b) return;
     e.stopPropagation();
     if (b.dataset.themePick) { store.setSettings({ theme: b.dataset.themePick }); applyTheme(); showOverflow(false); }
     else if (b.dataset.action === "about") { showOverflow(false); aboutDialog(); }
+    else if (b.dataset.action === "lan-forget") {
+      saveLan(null);
+      app.host = new BrowserHost();
+      app.agentState = "looking";
+      await app.refreshNetworks();
+      showOverflow(false);
+    }
+    else if (b.dataset.action === "ps-toggle") { b.disabled = true; await refreshPhoneServer(b.textContent.startsWith("Stop") ? "stop" : "start"); }
+    else if (b.dataset.action === "ps-forget") { b.disabled = true; await refreshPhoneServer("forget"); }
     else if (b.dataset.action === "agent-on") { b.disabled = true; b.textContent = "Connecting…"; await connectAgent(); showOverflow(true); }
   };
   window.addEventListener("hashchange", route);

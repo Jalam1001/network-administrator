@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
 
 /** What the server needs from the device. [ActionRunner] on Android; a fake in the JVM tests. */
 interface AgentHandler {
@@ -40,15 +41,28 @@ interface AgentHandler {
  * as the host (DNS rebinding guard); POST bodies must be JSON, which forces
  * a CORS preflight. Every action is checked by [Rules] in the handler.
  * Plain sockets, no libraries, so it runs on a normal JVM for the tests.
+ *
+ * With [lan] it is instead the server for other devices on the network
+ * (off unless the user allows it): https on every address on port 47124,
+ * with the phone's own certificate ([CertMaker]). There a device must pair
+ * first: POST /api/pair {code} with the code the app shows returns a token,
+ * and every request but health, pair and the web app's own files must carry
+ * it (Authorization: Bearer). It also serves the web app itself, so a
+ * browser can open https://<phone address>:47124/ directly.
  */
 class AgentServer(
     private val handler: AgentHandler,
     private val version: String,
     private val port: Int = DEFAULT_PORT,
     private val extraOrigins: Set<String> = emptySet(),
+    private val lan: Lan? = null,
 ) {
+    /** Settings for the network (other devices) server. [files] reads one of the web app's files, or null. */
+    class Lan(val ssl: SSLContext, val pairing: Pairing, val files: ((String) -> ByteArray?)? = null)
+
     companion object {
         const val DEFAULT_PORT = 47123
+        const val LAN_PORT = 47124
         const val BRIDGE_VERSION = 2
         const val MAX_CONNECTIONS = 32
         const val MAX_BODY = 1_000_000
@@ -62,6 +76,15 @@ class AgentServer(
             origin == null || origin in DEFAULT_ORIGINS || origin in extra || LOCAL_ORIGIN.matches(origin)
 
         fun hostAllowed(host: String?): Boolean = host != null && LOOPBACK_HOST.matches(host.trim())
+
+        private val IP_HOST = Regex("^(\\d{1,3}(\\.\\d{1,3}){3}|\\[[0-9a-fA-F:.]+\\])(:\\d+)?$")
+
+        /** On the network server the host must be an address (with the right certificate), never a name: DNS rebinding guard. */
+        fun lanHostAllowed(host: String?): Boolean = host != null && (IP_HOST.matches(host.trim()) || LOOPBACK_HOST.matches(host.trim()))
+
+        val TYPES = mapOf("html" to "text/html; charset=utf-8", "js" to "text/javascript; charset=utf-8", "mjs" to "text/javascript; charset=utf-8",
+            "css" to "text/css; charset=utf-8", "wasm" to "application/wasm", "json" to "application/json", "webmanifest" to "application/manifest+json",
+            "svg" to "image/svg+xml", "png" to "image/png", "ico" to "image/x-icon", "txt" to "text/plain; charset=utf-8")
     }
 
     private var socket: ServerSocket? = null
@@ -76,7 +99,8 @@ class AgentServer(
     @Synchronized
     fun start() {
         if (running) return
-        val s = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
+        val s = if (lan != null) lan.ssl.serverSocketFactory.createServerSocket(port, 50, InetAddress.getByName("0.0.0.0"))
+        else ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         socket = s
         boundPort = s.localPort
         pool.execute {
@@ -118,6 +142,11 @@ class AgentServer(
     }
 
     private fun serve(c: Socket) {
+        // A browser that does not (yet) trust the certificate ends the handshake here.
+        try { serveOne(c) } catch (_: IOException) {} catch (_: RuntimeException) {}
+    }
+
+    private fun serveOne(c: Socket) {
         c.use { sock ->
             sock.soTimeout = 15_000
             val input = BufferedInputStream(sock.getInputStream())
@@ -138,19 +167,41 @@ class AgentServer(
         }
     }
 
+    /** The page the phone serves itself is allowed too: https://<the address it was opened at>. */
+    private fun allowed(h: Map<String, String>): Boolean {
+        val origin = h["origin"]
+        if (originAllowed(origin, extraOrigins)) return true
+        return lan != null && h["host"] != null && origin == "https://${h["host"]!!.trim()}"
+    }
+
     private fun cors(h: Map<String, String>): Map<String, String> {
         val origin = h["origin"] ?: return emptyMap()
-        return if (originAllowed(origin, extraOrigins)) mapOf("Access-Control-Allow-Origin" to origin, "Vary" to "Origin") else emptyMap()
+        return if (allowed(h)) mapOf("Access-Control-Allow-Origin" to origin, "Vary" to "Origin") else emptyMap()
+    }
+
+    private fun bearer(h: Map<String, String>): String? = h["authorization"]?.trim()?.takeIf { it.startsWith("Bearer ", true) }?.substring(7)?.trim()
+
+    /** One of the web app's own files, for a browser that opens the phone's address. */
+    private fun file(r: Request, out: OutputStream): Boolean {
+        val files = lan?.files ?: return false
+        if (r.method != "GET" || r.path.startsWith("/api/")) return false
+        val rel = if (r.path == "/" || r.path.isEmpty()) "index.html" else r.path.removePrefix("/")
+        val bytes = if (rel.split('/').any { it == ".." || it.isEmpty() }) null else files(rel)
+        if (bytes == null) { respond(out, 404, emptyMap(), err("not_found")); return true }
+        val type = TYPES[rel.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"
+        write(out, 200, mapOf("X-Content-Type-Options" to "nosniff"), type, bytes, cache = "no-cache")
+        return true
     }
 
     private fun handle(r: Request, out: OutputStream) {
         val cors = cors(r.headers)
-        if (!originAllowed(r.headers["origin"], extraOrigins)) return respond(out, 403, cors, err("origin_not_allowed"))
-        if (!hostAllowed(r.headers["host"])) return respond(out, 421, cors, err("host_not_allowed"))
+        if (!(if (lan != null) lanHostAllowed(r.headers["host"]) else hostAllowed(r.headers["host"]))) return respond(out, 421, cors, err("host_not_allowed"))
+        if (file(r, out)) return
+        if (!allowed(r.headers)) return respond(out, 403, cors, err("origin_not_allowed"))
         if (r.method == "OPTIONS") {
             val h = LinkedHashMap(cors)
             h["Access-Control-Allow-Methods"] = "GET, POST"
-            h["Access-Control-Allow-Headers"] = "content-type"
+            h["Access-Control-Allow-Headers"] = "content-type, authorization"
             h["Access-Control-Max-Age"] = "600"
             // Chrome's Private Network Access preflight (older versions).
             if (r.headers.containsKey("access-control-request-private-network")) h["Access-Control-Allow-Private-Network"] = "true"
@@ -161,9 +212,21 @@ class AgentServer(
             if (r.headers["content-type"]?.startsWith("application/json") != true) return respond(out, 415, cors, err("json_required"))
             json = try { if (r.body.isEmpty()) JSONObject() else JSONObject(String(r.body, Charsets.UTF_8)) } catch (_: Exception) { return respond(out, 400, cors, err("bad_json")) }
         }
-        when ("${r.method} ${r.path}") {
+        val key = "${r.method} ${r.path}"
+        if (lan != null) {
+            if (key == "POST /api/pair") {
+                if (lan.pairing.locked) return respond(out, 429, cors, err("try_later"))
+                val t = lan.pairing.pair(json.optString("code", ""))
+                return if (t != null) respond(out, 200, cors, JSONObject().put("ok", true).put("token", t))
+                else respond(out, 403, cors, err("wrong_code"))
+            }
+            if (key != "GET /api/health" && !lan.pairing.valid(bearer(r.headers))) return respond(out, 401, cors, err("not_paired"))
+        }
+        when (key) {
             "GET /api/health" -> respond(out, 200, cors, JSONObject().put("ok", true).put("agent", "netadmin-agent").put("server", "android")
-                .put("version", version).put("bridgeVersion", BRIDGE_VERSION))
+                .put("version", version).put("bridgeVersion", BRIDGE_VERSION).apply {
+                    if (lan != null) put("lan", true).put("paired", lan.pairing.valid(bearer(r.headers)))
+                })
             "GET /api/host" -> respond(out, 200, cors, handler.hostInfo())
             "POST /api/run" -> run(out, cors, json.optJSONArray("actions") ?: JSONArray())
             "POST /api/cancel" -> {
@@ -198,12 +261,12 @@ class AgentServer(
     private fun respond(out: OutputStream, code: Int, cors: Map<String, String>, body: JSONObject) =
         write(out, code, cors, "application/json", body.toString().toByteArray(Charsets.UTF_8))
 
-    private fun write(out: OutputStream, code: Int, extra: Map<String, String>, type: String?, body: ByteArray?) {
-        val reason = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found",
-            413 to "Payload Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request")[code] ?: "Error"
+    private fun write(out: OutputStream, code: Int, extra: Map<String, String>, type: String?, body: ByteArray?, cache: String = "no-store") {
+        val reason = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found",
+            413 to "Payload Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request", 429 to "Too Many Requests")[code] ?: "Error"
         val sb = StringBuilder("HTTP/1.1 $code $reason\r\n")
         if (type != null) sb.append("Content-Type: $type\r\n")
-        sb.append("Cache-Control: no-store\r\nConnection: close\r\n")
+        sb.append("Cache-Control: $cache\r\nConnection: close\r\n")
         if (body != null) sb.append("Content-Length: ${body.size}\r\n")
         for ((k, v) in extra) sb.append("$k: $v\r\n")
         sb.append("\r\n")

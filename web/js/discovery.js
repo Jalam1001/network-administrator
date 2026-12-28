@@ -2,7 +2,7 @@
 // interpreted by the WASM core (scan.* operations) and executed by the host;
 // this file only shows state and passes on taps. Same behaviour as v0.3.0,
 // plus a Network drop-down for devices with more than one network.
-import { app, esc, connectAgent } from "./app.js";
+import { app, esc, connectAgent, pairLan, lanBase } from "./app.js";
 import { svgIcon } from "./icons.js";
 import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
@@ -24,6 +24,9 @@ const REACH = { reachable: ["good", "Reachable"], mdns_only: ["warn", "Seen via 
 // Kept for the life of the page, so a scan keeps running while you look at other modules.
 const d = {
   askDownload: false,
+  lanAddress: null,
+  lanCode: "",
+  lanBusy: false,
   startTapped: false,
   networkId: null,
   rangeText: "",
@@ -68,6 +71,20 @@ function shown() {
 const icon = (t) => ({ "Wi-Fi": "wifi", VPN: "lock", Ethernet: "ethernet", Cellular: "cellular" }[t] ?? "network");
 const val = (v, mono = false) => (v === null || v === undefined || v === "" ? "Unknown" : mono ? `<span class="mono">${esc(v)}</span>` : esc(v));
 
+/** Pair with the Android app's server on another phone (or the phone that served this page). */
+function lanPanel() {
+  if (d.lanAddress === null) d.lanAddress = (lanBase() ?? "").replace(/^https:\/\//, "");
+  const e = app.lanError;
+  return `<div class="panel mt-12" id="lan-panel"><p><strong>Use a phone on your network</strong></p>
+    <p class="small">On the phone with the Network Administrator app: open the menu (three dots), start the server and turn on <strong>Allow other devices on this network</strong>. It shows an address and a pairing code.</p>
+    <div class="field mt-8"><label for="lan-address">Phone server address</label>
+      <input id="lan-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.37:47124" value="${esc(d.lanAddress)}"></div>
+    <div class="field mt-8"><label for="lan-code">Pairing code</label>
+      <input id="lan-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 digits" value="${esc(d.lanCode)}"></div>
+    <div class="buttons"><button class="btn primary" type="button" id="lan-connect"${d.lanBusy ? " disabled" : ""}>${d.lanBusy ? "Connecting…" : "Connect to the phone"}</button></div>
+    ${e ? `<p class="note bad" id="lan-error">${esc(e.text)}${e.link ? ` <a href="${esc(e.link)}" target="_blank" rel="noopener" id="lan-open">Open ${esc(e.link)}</a>` : ""}</p>` : ""}</div>`;
+}
+
 function networksCard() {
   const nets = app.info.networks ?? [];
   if (!app.host.canScan) {
@@ -96,7 +113,7 @@ function networksCard() {
         : `<p class="note" id="agent-looking">${st === "lost" ? "The server stopped." : "Looking for the server"} · checking every few seconds.</p>`;
     return `<section class="card" id="network-card"><h2>Networks on this device</h2>
       <p class="notice">This page cannot scan by itself: browsers do not let web pages open network sockets.</p>
-      ${steps}${state}
+      ${steps}${state}${lanPanel()}
       <div class="buttons"><button class="btn primary" type="button" id="agent-connect">${st === "needs-tap" ? "Connect to the server" : "Connect now"}</button></div>
       ${app.agentError ? `<p class="note bad" id="agent-error">${esc(app.agentError)}</p>` : ""}</section>`;
   }
@@ -273,6 +290,8 @@ export function mountDiscovery(main) {
   main.innerHTML = networksCard() + scanCard() + resultsCard();
   main.oninput = (e) => {
     if (e.target.id === "range-input") { d.rangeText = e.target.value; d.rangeTouched = true; updateControls(); }
+    else if (e.target.id === "lan-address") d.lanAddress = e.target.value;
+    else if (e.target.id === "lan-code") d.lanCode = e.target.value;
   };
   main.onchange = (e) => {
     if (e.target.id === "auth-checkbox") { d.authorized = e.target.checked; updateControls(); }
@@ -311,6 +330,14 @@ export function mountDiscovery(main) {
     } else if (b.id === "methods-toggle") { d.methodsOpen = !d.methodsOpen; updateResults(); }
     else if (b.id === "download-server") { d.askDownload = true; onAppChange(); }
     else if (b.id === "download-no") { d.askDownload = false; onAppChange(); }
+    else if (b.id === "lan-connect") {
+      d.lanBusy = true;
+      onAppChange();
+      const ok = await pairLan(d.lanAddress, d.lanCode);
+      d.lanBusy = false;
+      if (ok) d.lanCode = "";
+      if (d.root) mountDiscovery(d.root);
+    }
     else if (b.id === "agent-connect") {
       b.disabled = true;
       b.textContent = "Connecting…";

@@ -45,6 +45,89 @@ const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
 
 const browser = await chromium.launch();
+
+// Another device using a phone server on the network: the address box, the
+// certificate the browser does not know yet, the pairing code, a scan, the
+// saved pairing, Forget, and the page the phone serves itself. A stand-in
+// (lan-mock.mjs) plays the phone; LanServerTest and the emulator runs test the real one.
+async function lanChecks() {
+  stopAgent();
+  const { execFileSync } = await import("node:child_process");
+  const dir = `${OUT}/lan-cert`;
+  mkdirSync(dir, { recursive: true });
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", `${dir}/key.pem`, "-out", `${dir}/cert.pem`,
+    "-days", "2", "-subj", "/CN=Network Administrator phone server", "-addext", "subjectAltName=IP:127.0.0.1"], { stdio: "ignore" });
+  const backing = spawn(process.execPath, ["backend/netadmin-agent.mjs", "serve", "--port", "47199"], { stdio: "ignore" });
+  const mock = spawn(process.execPath, ["tests/ui/lan-mock.mjs", `${dir}/cert.pem`, `${dir}/key.pem`, DIST, "47124", "http://127.0.0.1:47199", "314159"], { stdio: "ignore" });
+  try {
+    await new Promise((r) => setTimeout(r, 1200));
+    // 1. The browser does not trust the phone's certificate yet.
+    let ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });
+    let p = await ctx.newPage();
+    p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+    p.on("console", (m) => { if (/Content Security Policy/.test(m.text())) cspErrors.push(m.text().slice(0, 160)); });
+    await p.goto(`${BASE}#/m/discovery`);
+    await ready(p);
+    check("network: the page has the phone server address box and code box", (await p.locator("#lan-address").count()) === 1 && (await p.locator("#lan-code").count()) === 1);
+    await p.fill("#lan-address", "127.0.0.1");
+    await p.fill("#lan-code", "314159");
+    await p.click("#lan-connect");
+    await until(p, () => !!document.getElementById("lan-error"), 15000);
+    const untrusted = await p.textContent("#lan-error");
+    check("network: before the browser trusts the phone's certificate, the page says how (open the address, check the fingerprint, Proceed)",
+      /trust the phone's certificate/.test(untrusted) && (await p.getAttribute("#lan-open", "href")) === "https://127.0.0.1:47124/", untrusted.slice(0, 120));
+    await p.screenshot({ path: `${OUT}/web-09-lan-untrusted.png`, fullPage: true });
+    await ctx.close();
+    // 2. After the user chose to trust it (here: the browser context accepts the test certificate).
+    ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, ignoreHTTPSErrors: true });
+    p = await ctx.newPage();
+    p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+    p.on("console", (m) => { if (/Content Security Policy/.test(m.text())) cspErrors.push(m.text().slice(0, 160)); });
+    await p.goto(`${BASE}#/m/discovery`);
+    await ready(p);
+    await p.fill("#lan-address", "127.0.0.1:47124");
+    await p.fill("#lan-code", "000000");
+    await p.click("#lan-connect");
+    await until(p, () => /not right/.test(document.getElementById("lan-error")?.textContent ?? ""), 15000);
+    check("network: a wrong pairing code is refused and the page says so", true);
+    await p.fill("#lan-code", "314159");
+    await p.click("#lan-connect");
+    await until(p, () => window.__netadmin.host.lan === true, 15000);
+    check("network: the right code pairs and the page connects to the phone server", (await p.locator(".net-row").count()) >= 1);
+    await p.fill("#range-input", "127.0.0.1-127.0.0.4");
+    await p.check("#auth-checkbox");
+    await p.click("#start-scan");
+    await message(p, "Scan complete", 60000);
+    check("network: a scan runs through the phone server", (await p.textContent("#scan-message")).includes("Scan complete"));
+    await p.screenshot({ path: `${OUT}/web-10-lan-connected.png`, fullPage: true });
+    await p.reload();
+    await ready(p);
+    await until(p, () => window.__netadmin.host.lan === true, 15000);
+    check("network: the next visit connects to the paired phone by itself", true);
+    await p.click("#more-button");
+    check("network: the menu names the phone server", (await p.textContent("#overflow")).includes("https://127.0.0.1:47124"));
+    await p.click('[data-action="lan-forget"]');
+    await until(p, () => window.__netadmin.host.kind === "browser" && !localStorage.getItem("netadmin.v1.lanServer"), 5000);
+    check("network: Forget this phone server goes back to view-only and drops the pairing", true);
+    await ctx.close();
+    // 3. The page the phone serves itself: the address is already filled in.
+    ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, ignoreHTTPSErrors: true });
+    p = await ctx.newPage();
+    p.on("pageerror", (e) => check(`no page error: ${e.message}`, false));
+    p.on("console", (m) => { if (/Content Security Policy/.test(m.text())) cspErrors.push(m.text().slice(0, 160)); });
+    await p.goto("https://127.0.0.1:47124/#/m/discovery");
+    await ready(p);
+    check("network: the page served by the phone fills in its own address", (await p.inputValue("#lan-address")) === "127.0.0.1:47124");
+    await p.fill("#lan-code", "314160");
+    await p.click("#lan-connect");
+    await until(p, () => window.__netadmin.host.lan === true, 15000);
+    check("network: the page served by the phone pairs with the next code (the code changes after each pairing)", true);
+    await ctx.close();
+  } finally {
+    mock.kill();
+    backing.kill();
+  }
+}
 const cspErrors = [];
 async function page(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -235,6 +318,7 @@ try {
   check("Not now goes back without downloading", (await p.locator("#download-ask").count()) === 0);
   await p.screenshot({ path: `${OUT}/web-08-phone-start.png`, fullPage: true });
   await phone.close();
+  await lanChecks();
   check("nothing on the pages breaks the Content Security Policy", cspErrors.length === 0, cspErrors[0] ?? "");
 } catch (e) {
   check(`test run: ${e.message}`, false);

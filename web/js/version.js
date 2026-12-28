@@ -9,3 +9,5 @@ export const APP_BUILD = "dev";
 // built and tested from main (apk-drop branch), so a phone browser can get it.
 export const APK_URL = `https://github.com/Jalam1001/network-administrator/raw/apk-drop/network-administrator-v${APP_VERSION}-test.apk`;
 export const APK_PACKAGE = "io.github.jalam1001.netadmin";
+// The Android app's server for other devices on the network (https, off until the user allows it).
+export const LAN_PORT = 47124;
