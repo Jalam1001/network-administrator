@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 28 December 2026, 13:30 UTC, initial audit.
+Last updated: 28 December 2026, 13:45 UTC, Android APK plan added.
 
 ## Current status
 
@@ -23,6 +23,26 @@ Live website: https://jalam1001.github.io/network-administrator/ serves the v0.3
 Application id io.github.jalam1001.netadmin, public development signing key android/keystore/public-dev.jks, versionCode 300. Both are kept, so v0.4.0 can install over v0.3.0.
 
 Known limits carried from v0.3.0 (docs/DISCOVERY.md): Android apps cannot read the neighbor table or their own MAC address, so most MAC addresses are Unknown; Manufacturer is always Unknown because no openly licensed vendor (OUI) list is bundled.
+
+## Android APK plan (Phase 1, v0.4.0)
+
+v0.4.0 ships an Android APK and the web app from the same files. The APK is not dropped for the web: it is built, tested on emulators, checked for upgrade over v0.3.0 and attached to the v0.4.0 release, like v0.3.0.
+
+How the WASM core runs in the APK: scripts/build-web.sh assembles dist/ (the web app plus netadmin_core.wasm). The Android build bundles dist/ as APK assets (android/app/build.gradle, assets.srcDirs). MainActivity shows it in the system WebView, served by androidx.webkit's WebViewAssetLoader from https://appassets.androidplatform.net/, so ES modules and WebAssembly run exactly as on GitHub Pages. The .wasm file is stored uncompressed. CI checks that the .wasm inside the APK has the same SHA-256 as the one deployed to the web app, which proves both targets run the same core. Nothing is loaded from the internet; any other request is refused.
+
+What the Android host does natively, and why (android/app/src/main/java/io/github/jalam1001/netadmin/):
+- Lists the device's networks (NetworkReader.kt, ConnectivityManager): only the operating system knows interfaces, addresses, gateways and DNS servers. Raw values only; the core derives subnets, ranges and notes.
+- Runs the core's network actions (host/Probes.kt): TCP connect, ICMP through InetAddress.isReachable, UDP datagrams for mDNS, NetBIOS and DNS, and the neighbor table text. WebAssembly and WebView JavaScript cannot open sockets. The host decides nothing about what to probe or what an answer means.
+- Checks every action before sending (host/Rules.kt): private, link-local and loopback targets only; UDP only to DNS (the network's own DNS servers), NetBIOS and mDNS. This holds whatever the page asks.
+- Holds the Wi-Fi multicast lock during mDNS (CHANGE_WIFI_MULTICAST_STATE): some Wi-Fi drivers drop multicast replies without it.
+- Saves export files through the system save dialog, and opens files for import (WebView has no download or file picker of its own).
+- Reads the last result v0.3.0 saved in SQLite once (host/LegacyStore.kt), so it is still shown after the update; the core converts it.
+- Tells the page when networks change (ConnectivityManager callback).
+- Message channel (host/HostBridge.kt): androidx.webkit addWebMessageListener, limited to the app's own origin, so no other page could use it.
+
+Kept from v0.3.0: application id io.github.jalam1001.netadmin, the public development signing key, permissions (INTERNET, ACCESS_NETWORK_STATE, CHANGE_WIFI_MULTICAST_STATE; no runtime prompts, no root), minSdk 26, targetSdk 35. versionCode becomes 400.
+
+Tests for the APK in Phase 1: JVM unit tests of the host's probes and limits on loopback; instrumented tests on Android 13 and 15 emulators; the release APK installed over the published v0.3.0 APK with its saved result carried over; a real scan driven through the screen; startup time, APK size and memory recorded. Physical-device steps for the Galaxy S26, OnePlus 8 Pro and Tab A9 go in docs/ACCEPTANCE-TEST.md for his final check.
 
 ## Gap analysis against MASTER_PRD.md
 
