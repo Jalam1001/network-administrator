@@ -46,7 +46,7 @@ try {
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
   check("only Discovery works, the other eight are Planned", (await p.locator(".module-card.planned").count()) === 8);
-  check("Topology card is Planned", await p.locator("#module-topology.planned").count() === 1);
+  check("Topology card is Planned for v0.5.0", (await p.locator("#module-topology.planned").count()) === 1 && (await p.textContent("#module-topology")).includes("Planned for v0.5.0"));
   await p.screenshot({ path: `${OUT}/web-01-dashboard-phone.png`, fullPage: false });
 
   // ---- drawer and every module page
@@ -54,7 +54,7 @@ try {
   check("menu drawer opens", await p.isVisible("#drawer"));
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
   await p.click("#drawer a[href='#/m/inventory']");
-  check("placeholder page from the drawer", (await p.textContent("#main")).includes("Planned for v0.6.0"));
+  check("placeholder page from the drawer", (await p.locator("#placeholder-inventory").count()) === 1 && (await p.textContent("#placeholder-inventory")).includes("Planned for v0.6.0"));
   for (const id of ["topology", "inventory", "diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();

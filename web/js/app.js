@@ -135,7 +135,7 @@ function statusCard() {
 function dashboard() {
   const cards = MODULES.map((m) => `<a class="module-card${m.implemented ? "" : " planned"}" href="#/m/${m.id}" id="module-${m.id}">
       <span class="tile">${svgIcon(m.id)}</span><strong>${m.n}&nbsp; ${esc(m.title)}</strong><p>${esc(m.summary)}</p>
-      <span>${m.implemented ? '<span class="badge good">Works</span>' : '<span class="badge plan">Planned</span>'}</span></a>`).join("");
+      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}</span></a>`).join("");
   return `${statusCard()}<h2>Modules</h2><div class="module-grid">${cards}</div>`;
 }
 

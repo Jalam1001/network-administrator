@@ -188,7 +188,7 @@ def main():
             time.sleep(2)
     root = dump()
     log("dashboard shown: " + ("v0.4.0" if find(root, text="v0.4.0") is not None else "version text missing")
-        + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {count_text(root, 'Planned')}")
+        + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {sum(1 for n in root.iter('node') if n.get('text', '').startswith('Planned for v'))}")
     shot("01-dashboard.png")
 
     if "--carried-over" in sys.argv:
@@ -199,7 +199,7 @@ def main():
         return
 
     tap(text="Device Inventory")
-    wait_for(text="Planned for v0.6.0")
+    wait_for(text="Planned scope")
     log("placeholder module page shown")
     shot("04-placeholder.png")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

@@ -22,7 +22,7 @@ Expected: the v0.3.0 devices are listed under "Saved results from <date and time
 
 ### A3. Dashboard and menu
 
-Go back to the dashboard. Expected: Status shows Ready, "Running in: Android app (WASM core 0.4.0)" and the Wi-Fi network with its address. Nine module cards follow: Network Discovery works, the other eight say Planned with their release (Network Topology v0.5.0).
+Go back to the dashboard. Expected: Status shows Ready, "Running in: Android app (WASM core 0.4.0)" and the Wi-Fi network with its address. Nine module cards follow: Network Discovery says Works, the other eight say "Planned for" their release (Network Topology v0.5.0).
 
 Open the menu (top left). Open two Planned modules from it: each page says "Planned for vX" and lists its planned scope. Return with the back arrow and with the system Back gesture. Rotate the device; on the Tab A9 the module list also shows at the side in landscape. Switch the theme in the top-right menu between Light, Dark and System. Text should stay easy to read in each.
 

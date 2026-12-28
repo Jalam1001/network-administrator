@@ -182,6 +182,8 @@ a { color: var(--primary); }
 
 progress { width: 100%; height: 14px; accent-color: var(--primary); }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stats .kv { grid-template-columns: auto 1fr; }
+.stats dd, #elapsed, #found { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Devices */
 .devices { display: grid; gap: 10px; }
