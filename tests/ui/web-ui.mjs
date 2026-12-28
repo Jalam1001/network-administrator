@@ -114,6 +114,11 @@ try {
   await message(p, "stopped", 5000);
   check("Stop ends the scan quickly", Date.now() - st < 2000, `${Date.now() - st} ms`);
 
+  // a full scan again so the saved result is a complete one (the stopped scan replaced it)
+  await p.fill("#range-input", "127.0.0.1-127.0.0.8");
+  await p.click("#start-scan");
+  await message(p, "Scan complete", 60000);
+
   // saved result after a reload, Refresh, Clear
   await p.reload();
   await ready(p);
