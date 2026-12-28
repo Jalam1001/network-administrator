@@ -22,7 +22,8 @@ const call = (method, params) => new Promise((ok) => {
   });
   ws.send(JSON.stringify({ id: n, method, params }));
 });
-const evaluate = async (expression) => (await call("Runtime.evaluate", { expression, returnByValue: true })).result?.result?.value;
+// userGesture: a click counts as a tap, so a link to the app (intent://) may open it.
+const evaluate = async (expression) => (await call("Runtime.evaluate", { expression, returnByValue: true, userGesture: true })).result?.result?.value;
 if (cmd === "text") {
   console.log(await evaluate("document.body.innerText"));
 } else if (cmd === "click") {

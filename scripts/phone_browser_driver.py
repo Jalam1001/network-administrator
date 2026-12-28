@@ -107,9 +107,14 @@ def main():
                 continue
             if u.find(root, text="Welcome to Chrome") is not None:
                 return "first-run"
+            if u.dismiss_system_dialog(root):
+                continue
             n = u.find(root, text="Start the server")
             if n is not None and n.get("bounds") != "[0,0][0,0]":
                 u.tap(text="Start the server")
+                return "tapped"
+            if time.time() > end - 20 and cdp("text") and "Start the server" in (cdp("text") or ""):
+                log((cdp("click", "Start the server") or "").strip() + " (through DevTools, as a tap)")
                 return "tapped"
             time.sleep(1)
         return "not found"
