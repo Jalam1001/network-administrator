@@ -6,3 +6,6 @@
 *.apk
 *.aab
 .DS_Store
+/core/target/
+/dist/
+node_modules/
