@@ -148,7 +148,13 @@ def main():
     log("server notification shown: " + str("Network Administrator Server" in notes))
     if not up:
         raise RuntimeError("the page's Start button did not start the server")
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, CHROME)  # back to the page if the app stayed in front
+    time.sleep(1)
+    front = {n.get("package") for n in u.dump().iter("node")}
+    if CHROME not in front:
+        # The app stayed in front: go back to the page (opening the address
+        # again would start a fresh tab, which Chrome 124 leaves unreadable here).
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        log(f"app in front after Start ({sorted(front)}); pressed Back to return to the page")
 
     t1 = time.time()
     prompt_seen = None
