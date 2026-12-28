@@ -119,7 +119,7 @@ def main():
         tap_menu("ps-toggle", "Start the server")
     u.wait_for(text="Stop the server", timeout=15)
     root = u.dump()
-    box = next((n for n in root.iter("node") if n.get("checkable") == "true"), None)
+    box = next((n for n in root.iter("node") if n.get("class") == "android.widget.CheckBox"), None)
     log("Allow other devices is off by default: " + (str(box.get("checked") == "false") if box is not None else "switch not found in the UI tree"))
     tap_menu("ps-lan", "Allow other devices")
     addr = code = fp = None
@@ -188,24 +188,35 @@ def main():
         raise RuntimeError("the pairing code did not change after a pairing")
     okey = urlparse(OTHER).netloc
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
-    wait_page(okey, lambda x: "Use a phone on your network" in x, 40, f"the page at {OTHER}")
-    cdp(okey, "fill", "lan-address", host)
-    cdp(okey, "fill", "lan-code", new_code)
-    cdp(okey, "clickid", "lan-connect")
-    t0 = time.time()
-    wait_page(okey, lambda x: "Use a phone on your network" not in x and ("wlan0" in x or "eth0" in x), 40, f"{OTHER} connected to the phone server")
-    log(f"{OTHER} paired with the next code and connected in {time.time() - t0:.1f} s")
+    wait_page(okey, lambda x: "Network Discovery" in x, 40, f"the page at {OTHER}")
+    # On this emulator the page at OTHER also sees the app's server on 127.0.0.1 (the same phone), so it
+    # shows no address box; pair it the way the box's button does, from this other origin, to test that path.
+    time.sleep(3)
+    r = cdp(okey, "eval", f"window.__netadmin.pairLan({host!r}, {new_code!r}).then(ok => ({{ ok, lan: window.__netadmin.host.lan === true, base: window.__netadmin.host.base }}))")
+    log(f"{OTHER} paired with the phone's https server using the next code (from the other origin): {r.strip() if r else r}")
+    if not r or '"lan":true' not in r:
+        raise RuntimeError(f"{OTHER} did not pair with the phone server")
     u.shot("lan-07-other-page-connected.png")
 
-    # 5. Allow other devices off: the page goes back to view-only.
+    # 5. Allow other devices off: that page leaves the network server.
     app_menu()
     tap_menu("ps-lan", "Allow other devices")
     time.sleep(2)
     log("Allow other devices turned off; the app shows no address: " + str(server_state()[0] is None))
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
     t0 = time.time()
-    wait_page(okey, lambda x: "server stopped" in x or "Use a phone on your network" in x, 30, "view-only after the switch was turned off")
-    log(f"the page went back to view-only after {time.time() - t0:.1f} s")
+    gone = False
+    while time.time() - t0 < 30:
+        v = cdp(okey, "eval", "window.__netadmin.host.lan === true", quiet=True)
+        if v and v.strip() == "false":
+            gone = True
+            break
+        time.sleep(1)
+    log(f"the page stopped using the network server after the switch was turned off: {gone} after {time.time() - t0:.1f} s")
+    if not gone:
+        raise RuntimeError("the page kept using the network server after Allow other devices was turned off")
+    r = cdp(okey, "eval", "fetch('https://' + " + repr(host) + " + '/api/health').then(r => r.status).catch(e => 'no answer: ' + e.message)")
+    log(f"the phone's https address after the switch was turned off: {r.strip() if r else r}")
     adb("shell", "am", "force-stop", PKG)
     log("RESULT: PASS")
     return 0

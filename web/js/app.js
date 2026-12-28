@@ -416,6 +416,7 @@ async function start() {
     try { if (await importV030(app.core, app.host, app.info.networks)) app.emit(); } catch { /* nothing to carry over */ }
   }
   startWatching();
+  app.pairLan = pairLan; // for the emulator check of a second page pairing from another origin
   window.__netadmin = app; // read by the Android instrumented tests and the browser tests
   document.documentElement.dataset.ready = "1";
 

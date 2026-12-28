@@ -6,6 +6,7 @@
 //   node cdp-page.mjs PORT URL_PART click LABEL    clicks the button, link or label with that text
 //   node cdp-page.mjs PORT URL_PART fill ID VALUE  types VALUE into the field with that id
 //   node cdp-page.mjs PORT URL_PART clickid ID     clicks the element with that id
+//   node cdp-page.mjs PORT URL_PART eval EXPR      prints the JSON value of EXPR (awaited)
 const [port, urlPart, cmd, label] = process.argv.slice(2);
 const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
 const page = pages.find((p) => p.type === "page" && p.url.includes(urlPart));
@@ -51,6 +52,10 @@ if (cmd === "text") {
   const ok = await evaluate(`(() => { const el = document.getElementById(${JSON.stringify(label)}); if (!el) return false; el.scrollIntoView({ block: "center" }); el.click(); return true; })()`);
   if (!ok) { console.error(`no element ${label}`); process.exit(4); }
   console.log(`clicked #${label}`);
+} else if (cmd === "eval") {
+  const r = await call("Runtime.evaluate", { expression: label, returnByValue: true, awaitPromise: true });
+  if (r.result?.exceptionDetails) { console.error(r.result.exceptionDetails.exception?.description ?? "exception"); process.exit(4); }
+  console.log(JSON.stringify(r.result?.result?.value ?? null));
 } else {
   console.error("usage: node cdp-page.mjs PORT URL_PART text|click LABEL"); process.exit(2);
 }
