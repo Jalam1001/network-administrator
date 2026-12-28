@@ -28,7 +28,9 @@ status=0
     adb install "$old" || status=1
     echo "installed before: $(adb shell dumpsys package $pkg | grep -E 'versionName|versionCode' | tr -s ' ' | tr '\n' ' ')"
     echo "-- v0.3.0 scan (its own UI driver) --"
-    python3 scripts/ui_driver_v030.py "$out/v030" || { echo "v0.3.0 scan failed"; status=1; }
+    # The published v0.3.0 app's own scan, which only prepares the upgrade test;
+    # tried twice because an emulator can stall it once.
+    python3 scripts/ui_driver_v030.py "$out/v030" || { echo "v0.3.0 scan failed once, trying again"; python3 scripts/ui_driver_v030.py "$out/v030"; } || { echo "v0.3.0 scan failed"; status=1; }
     adb install -r "$apk" || { echo "UPGRADE FAILED"; status=1; }
     after=$(adb shell dumpsys package $pkg | grep -E 'versionName|versionCode' | tr -s ' ' | tr '\n' ' ')
     echo "installed after:  $after"
