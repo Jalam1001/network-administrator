@@ -123,7 +123,12 @@ def scroll_to(rid=None, text=None, tries=8):
                 continue
         adb("shell", "input", "swipe", "540", str(int(H * 0.7)), "540", str(int(H * 0.4)), "300")
         time.sleep(0.8)
-    raise RuntimeError(f"could not scroll to id={rid!r} text={text!r}")
+    root = dump()
+    n = find(root, rid, text)
+    where = f"found at {n.get('bounds')} (screen height {H})" if n is not None else "not in the UI tree"
+    nodes = [(x.get("text", "") or x.get("content-desc", ""))[:40] + " " + x.get("bounds", "") for x in root.iter("node")
+             if x.get("text", "") or x.get("content-desc", "")][:40]
+    raise RuntimeError(f"could not scroll to id={rid!r} text={text!r}: {where}; nodes {nodes}")
 
 
 def tap(rid=None, text=None):
