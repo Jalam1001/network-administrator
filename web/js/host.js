@@ -16,7 +16,11 @@ export const AGENT_URL = "http://127.0.0.1:47123";
 /** Chrome's Local Network Access: requests from a public page to 127.0.0.1
  * say so, which also exempts them from mixed-content blocking once allowed.
  * Browsers that do not know the option ignore it. */
-const LOOPBACK = { targetAddressSpace: "loopback" };
+const LOOPBACK = (() => {
+  // Some Chromium versions know targetAddressSpace but not the value
+  // "loopback" and would reject every request; leave it out there.
+  try { new Request("http://127.0.0.1/", { targetAddressSpace: "loopback" }); return { targetAddressSpace: "loopback" }; } catch { return {}; }
+})();
 
 export const onAndroid = () => /Android/i.test(navigator.userAgent);
 
