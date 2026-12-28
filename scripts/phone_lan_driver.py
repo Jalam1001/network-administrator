@@ -70,8 +70,16 @@ def app_menu():
     """Open the app's menu and return once the phone server section has been read."""
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
     u.wait_for(text="Ready", timeout=40)
-    tap_here(text="More options")
-    return u.wait_for(text="the server", timeout=15)
+    for _ in range(3):
+        if u.find(u.dump(), text="Allow other devices") is not None:
+            return  # the menu is still open from before
+        tap_here(text="More options")
+        try:
+            u.wait_for(text="Allow other devices", timeout=8)
+            return
+        except RuntimeError:
+            log("the menu did not open; tapping More options again")
+    raise RuntimeError("the app's menu did not open")
 
 
 def server_state():
