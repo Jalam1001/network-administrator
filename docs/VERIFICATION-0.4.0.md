@@ -1,6 +1,6 @@
 # Verification report, v0.4.0 (Phase 1 of MASTER_PRD.md)
 
-Build: branch v0.4.0, GitHub Actions run on the branch, 28 December 2026, then merged to main; the final main build (commit 0556dca, run 52326769290) passed the same checks again, including both emulators, the upgrade and the live-site check. All results below come from that run unless marked otherwise. Emulator results are from Android emulators, not physical devices. Physical-device testing is the acceptance step (docs/ACCEPTANCE-TEST.md) and has not been done yet.
+Build: branch v0.4.0, 28 December 2026, merged to main; the final main build (commit dc8c558) passed every check, including both emulators, the upgrade, the phone server in Chrome and the live-site checks. All results below come from that run unless marked otherwise. Emulator results are from Android emulators, not physical devices. Physical-device testing is the acceptance step (docs/ACCEPTANCE-TEST.md) and has not been done yet.
 
 ## Environment
 
@@ -58,7 +58,7 @@ What Chrome does: current Chromium (161 on the CI runner) applies Local Network 
 
 ## Measurements
 
-APK size: 304,659 bytes with the phone server (294,847 before it; v0.3.0: 1,113,351 bytes), 73 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
+APK size: 304,703 bytes with the phone server (final main build dc8c558, SHA-256 6496a5cf...e23ac2c47) (294,847 before it; v0.3.0: 1,113,351 bytes), 73 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
 WASM core: 175,197 bytes, 75,234 bytes gzipped. With the Topology code (not shipped): 230,470 bytes.
 Web app (dist): 261,606 bytes in 19 files.
 Platform code in the APK: 107,492 bytes of dex (95,028 before the phone server).
