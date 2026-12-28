@@ -66,6 +66,29 @@ def main():
         except OSError:
             return False
 
+    from urllib.parse import urlparse
+    page_key = urlparse(URL).netloc
+    cdp_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "js", "cdp-page.mjs")
+    cdp_note = []
+
+    def cdp(*args):
+        """The page through Chrome's DevTools socket, for when Chrome hides it from the accessibility tree."""
+        adb("forward", "tcp:9333", "localabstract:chrome_devtools_remote", check=False)
+        r = subprocess.run(["node", cdp_script, "9333", page_key, *args], capture_output=True, text=True, timeout=30)
+        if r.returncode != 0:
+            return None
+        if not cdp_note:
+            cdp_note.append(1)
+            log("Chrome left the page out of the accessibility tree; reading it through Chrome's DevTools socket from here on")
+        return r.stdout
+
+    def page_has(text, absent=None):
+        root = u.dump()
+        if u.find(root, text=text) is not None:
+            return absent is None or u.find(root, text=absent) is None
+        t = cdp("text")
+        return t is not None and text in t and (absent is None or absent not in t)
+
     def decline_promos(root):
         promo = next((x for x in root.iter("node") if x.get("package") == CHROME and x.get("text", "") in ("No thanks", "No, thanks", "Not now")), None)
         if promo is None:
@@ -190,6 +213,9 @@ def main():
         if u.find(root, text="wlan0") is not None and u.find(root, text="Looking for the server") is None:
             connected = True
             break
+        if time.time() - t1 > 8 and page_has("wlan0", absent="Looking for the server"):
+            connected = True
+            break
         u.dismiss_system_dialog(root)
         time.sleep(1)
     log(f"page connected to the app's server by itself: {connected} after {time.time() - t1:.1f} s; permission prompt: {prompt_seen or 'none shown'}")
@@ -199,17 +225,18 @@ def main():
 
     def tap_retry(text):
         # Chrome redraws the page as the server's networks arrive; one more pass from the top if an element moved.
+        if cdp_note:
+            log(cdp("click", text).strip() + " (through DevTools)")
+            time.sleep(0.8)
+            return
         try:
             u.tap(text=text)
         except RuntimeError:
-            log(f"{text}: not reached on the first pass; trying again from the top of the page")
-            u.scroll_top()
-            time.sleep(2)
-            n = u.scroll_to(text=text, tries=14)
-            x, y, _, _ = u.center(n)
-            adb("shell", "input", "tap", str(x), str(y))
-            log(f"tapped {text}")
-            time.sleep(0.8)
+            if cdp("text") is not None:
+                log(cdp("click", text).strip() + " (through DevTools)")
+                time.sleep(0.8)
+                return
+            raise
 
     tap_retry("I administer this network")
     tap_retry("Start Scan")
@@ -220,13 +247,20 @@ def main():
         if n is not None:
             msg = u.text_of(n)
             break
+        if cdp_note:
+            t = cdp("text") or ""
+            m = re.search(r"Scan complete[^\n]*", t)
+            if m:
+                msg = m.group(0)
+                break
         time.sleep(2)
     else:
         raise RuntimeError("scan in Chrome did not finish within 180 s")
     log(f"scan in Chrome finished after {time.time() - t2:.1f} s: {msg}")
-    u.scroll_to(text="Devices (", tries=12)
-    adb("shell", "input", "swipe", "540", str(int(u.H * 0.6)), "540", str(int(u.H * 0.35)), "400")
-    time.sleep(1)
+    if not cdp_note:
+        u.scroll_to(text="Devices (", tries=12)
+        adb("shell", "input", "swipe", "540", str(int(u.H * 0.6)), "540", str(int(u.H * 0.35)), "400")
+        time.sleep(1)
     u.shot("07-phone-browser-results.png")
 
     adb("shell", "am", "force-stop", PKG)
@@ -234,7 +268,7 @@ def main():
     t3 = time.time()
     back = False
     while time.time() - t3 < 20:
-        if u.find(u.dump(), text="The local server stopped") is not None:
+        if page_has("The local server stopped"):
             back = True
             break
         time.sleep(1)
