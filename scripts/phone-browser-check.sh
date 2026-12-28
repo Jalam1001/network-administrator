@@ -17,7 +17,7 @@ status=0
   echo
   echo "== Web app in Chrome through the app's server =="
   python3 scripts/phone_browser_driver.py "$out" "$url"; r=$?
-  [ $r -eq 2 ] && echo "PHONE BROWSER: NOT TESTED (no Chrome on this image)"
+  [ $r -eq 2 ] && echo "PHONE BROWSER: NOT TESTED (Chrome missing or stopped at its first-run screen; see above)"
   [ $r -eq 1 ] && status=1
   echo
   echo "== Server contract, the same checks as the Node agent =="

@@ -51,7 +51,8 @@ def main():
     # Skip Chrome's first-run screens on this test emulator (no account, no terms page).
     # Chrome reads its command line from /data/local/ on a rooted (test) image and
     # from /data/local/tmp/ for the debug app; write both, as root where possible.
-    adb("root", check=False)
+    r = subprocess.run(["adb", "root"], capture_output=True, text=True)
+    log(f"adb root: {(r.stdout + r.stderr).strip()}; ro.debuggable={adb('shell', 'getprop', 'ro.debuggable', check=False).strip()}")
     time.sleep(2)
     adb("wait-for-device", check=False)
     if URL.startswith("http://localhost:8080"):
@@ -62,6 +63,7 @@ def main():
     adb("shell", "am", "set-debug-app", "--persistent", CHROME, check=False)
     adb("shell", "am", "force-stop", CHROME, check=False)
     adb("shell", "pm", "clear", CHROME, check=False)
+    log("Chrome command line files: " + adb("shell", "sh", "-c", "ls -l /data/local/chrome-command-line /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line", check=False).replace("\n", " | "))
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
 
     t0 = time.time()
@@ -104,7 +106,10 @@ def main():
             u.tap(text="Connect to the server")
             continue
         if u.find(root, text="Welcome to Chrome") is not None:
-            raise RuntimeError("Chrome's first-run screen is showing (it asks to accept Google's terms); not accepted by this test")
+            u.shot("phone-browser-chrome-first-run.png")
+            log("Chrome's first-run screen is showing (it asks to accept Google's terms). This test does not accept terms, so the page could not be opened in Chrome here.")
+            log("RESULT: NOT TESTED")
+            return 2
         if u.find(root, text="wlan0") is not None and u.find(root, text="Looking for the server") is None:
             connected = True
             break
