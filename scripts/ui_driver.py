@@ -113,6 +113,8 @@ def scroll_to(rid=None, text=None, tries=8):
     """Swipe up until the element is fully on screen, then return it."""
     for _ in range(tries):
         n = find(dump(), rid, text)
+        if n is not None and n.get("bounds") == "[0,0][0,0]":
+            n = None  # the WebView lists off-screen elements with empty bounds; they are below, keep scrolling down
         if n is not None:
             _, _, y1, y2 = center(n)
             if y1 > H * 0.12 and y2 < H * 0.9:
