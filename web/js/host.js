@@ -22,7 +22,9 @@ export const onAndroid = () => /Android/i.test(navigator.userAgent);
 
 /** "granted", "prompt", "denied", or "unknown" when the browser has no such permission. */
 export async function loopbackPermission() {
-  for (const name of ["loopback-network", "local-network-access", "local-network"]) {
+  // Only the current names: older Chromium answers "prompt" for the legacy
+  // "local-network-access" name although it never asks, so it is not used.
+  for (const name of ["loopback-network", "local-network"]) {
     try {
       const st = await navigator.permissions.query({ name });
       return st.state;
