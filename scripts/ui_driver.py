@@ -129,7 +129,7 @@ def scroll_to(rid=None, text=None, tries=8):
     n = find(root, rid, text)
     where = f"found at {n.get('bounds')} (screen height {H})" if n is not None else "not in the UI tree"
     nodes = [(x.get("text", "") or x.get("content-desc", ""))[:40] + " " + x.get("bounds", "") for x in root.iter("node")
-             if x.get("text", "") or x.get("content-desc", "")][:40]
+             if x.get("text", "") or x.get("content-desc", "")][-60:]
     raise RuntimeError(f"could not scroll to id={rid!r} text={text!r}: {where}; nodes {nodes}")
 
 
@@ -227,7 +227,10 @@ def main():
     else:
         raise RuntimeError("scan did not finish within 180 s")
     log(f"scan finished after {time.time() - t0:.1f} s: {msg}")
-    scroll_to(text="Clear saved results", tries=12)
+    scroll_to(text="Devices (", tries=12)
+    # Bring the first device card up under the list title.
+    adb("shell", "input", "swipe", "540", str(int(H * 0.6)), "540", str(int(H * 0.35)), "400")
+    time.sleep(1)
     root = dump()
     reach = count_text(root, "Reachable") + count_text(root, "Seen via mDNS only")
     log(f"device cards on screen: {reach}")
