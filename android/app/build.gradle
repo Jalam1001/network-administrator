@@ -1,19 +1,21 @@
 plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
-    id "org.jetbrains.kotlin.plugin.compose"
 }
 
 // One version for the whole project, read from the repository's VERSION file.
 def appVersion = rootProject.file("../VERSION").text.trim()
 def (vMajor, vMinor, vPatch) = appVersion.tokenize(".").collect { it as int }
+// The shared web app and WASM core, assembled by scripts/build-web.sh. The
+// APK bundles exactly the files GitHub Pages serves.
+def webDist = rootProject.file("../dist")
 
 android {
     namespace "io.github.jalam1001.netadmin"
     compileSdk 35
 
     defaultConfig {
-        // Same application id and signing key as v0.1 and v0.2, so v0.3 installs over them.
+        // Same application id and signing key as v0.1 to v0.3, so v0.4 installs over them.
         applicationId "io.github.jalam1001.netadmin"
         minSdk 26
         targetSdk 35
@@ -24,7 +26,12 @@ android {
 
     buildFeatures {
         buildConfig true
-        compose true
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [webDist]
+        }
     }
 
     signingConfigs {
@@ -75,26 +82,33 @@ android {
             excludes += ["/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json"]
         }
     }
+
+    androidResources {
+        // The core is loaded with WebAssembly.instantiate from the asset bytes; keep it uncompressed.
+        noCompress += ["wasm"]
+    }
 }
 
-dependencies {
-    def composeBom = platform("androidx.compose:compose-bom:2024.12.01")
-    implementation composeBom
-    implementation "androidx.compose.ui:ui"
-    implementation "androidx.compose.foundation:foundation"
-    implementation "androidx.compose.material3:material3"
-    implementation "androidx.activity:activity-compose:1.9.3"
-    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7"
-    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.7"
-    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+tasks.register("checkWebDist") {
+    doLast {
+        if (!new File(webDist, "index.html").exists() || !new File(webDist, "wasm/netadmin_core.wasm").exists()) {
+            throw new GradleException("dist/ is missing. Run sh scripts/build-web.sh from the repository root first.")
+        }
+    }
+}
 
-    // JVM unit tests: the discovery engine and its packet code, no Android needed.
+preBuild.dependsOn("checkWebDist")
+
+dependencies {
+    // WebViewAssetLoader (serve the bundled app from an https origin) and
+    // addWebMessageListener (a message channel limited to that origin).
+    implementation "androidx.webkit:webkit:1.12.1"
+
+    // JVM unit tests: the host's probes and limits against loopback.
     testImplementation "junit:junit:4.13.2"
 
-    // On-device tests (emulator in CI): engine on a real network stack, SQLite store, Compose UI.
-    androidTestImplementation composeBom
-    androidTestImplementation "androidx.compose.ui:ui-test-junit4"
+    // On-device tests (emulator in CI): probes on a real network stack, the bridge and the shared UI.
     androidTestImplementation "androidx.test:runner:1.6.2"
     androidTestImplementation "androidx.test.ext:junit:1.2.1"
-    debugImplementation "androidx.compose.ui:ui-test-manifest"
+    androidTestImplementation "androidx.test:core:1.6.1"
 }
