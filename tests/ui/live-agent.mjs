@@ -25,11 +25,6 @@ const browser = await chromium.launch();
 note(`Chromium ${browser.version()}`);
 try {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });
-  // Without a person to answer Chromium's prompt, grant the permission the
-  // way a person tapping Allow would. Older versions do not know the names.
-  for (const names of [["loopback-network", "local-network"], ["local-network-access"]]) {
-    try { await ctx.grantPermissions(names, { origin: new URL(URL_).origin }); note(`granted ${names.join(", ")} for the test`); break; } catch (e) { note(`grantPermissions ${names.join(", ")}: ${String(e.message).split("\n")[0]}`); }
-  }
   const p = await ctx.newPage();
   const consoleLines = [];
   p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") consoleLines.push(`${m.type()}: ${m.text()}`); });
@@ -43,13 +38,33 @@ try {
     return out;
   });
   note(`permission states: ${JSON.stringify(perm)}`);
-  let connected = await until(p, () => window.__netadmin?.host?.kind === "agent", 15000);
-  if (!connected && (await p.locator("#agent-connect").count())) {
-    note("not connected by itself; tapping the page's button");
-    await p.click("#agent-connect");
+  let connected = await until(p, () => window.__netadmin?.host?.kind === "agent", 8000);
+  if (!connected && perm["loopback-network"] === "prompt") {
+    // Chromium with Local Network Access: the page must not poll behind the
+    // person's back; it asks for one tap, and Chromium then shows its prompt.
+    const st = await p.evaluate(() => window.__netadmin?.agentState);
+    check("with Chromium's permission not yet given, the page asks for one tap", st === "needs-tap" && (await p.textContent("#network-card")).includes("Connect to the server"), `state ${st}`);
+    await p.screenshot({ path: `${OUT}/live-needs-tap.png`, fullPage: true });
+    // No person is here to answer Chromium's prompt, so give the permission
+    // through the DevTools protocol, which is what tapping Allow records.
+    const cdp = await ctx.newCDPSession(p);
+    for (const name of ["loopback-network", "local-network"]) {
+      try {
+        await cdp.send("Browser.setPermission", { permission: { name }, setting: "granted", origin: new URL(URL_).origin });
+        note(`granted ${name} for ${new URL(URL_).origin} (stand-in for tapping Allow)`);
+      } catch (e) { note(`Browser.setPermission ${name}: ${String(e.message).split("\n")[0]}`); }
+    }
+    note(`permission after Allow: ${await p.evaluate(async () => { try { return (await navigator.permissions.query({ name: "loopback-network" })).state; } catch { return "unknown"; } })}`);
     connected = await until(p, () => window.__netadmin?.host?.kind === "agent", 10000);
+    check("after Allow, the page connects by itself", connected, `state ${await p.evaluate(() => window.__netadmin?.agentState)}`);
+    // A later visit: the permission is remembered and the page connects with no tap.
+    await p.reload();
+    await until(p, () => document.documentElement.dataset.ready === "1", 20000);
+    connected = await until(p, () => window.__netadmin?.host?.kind === "agent", 10000);
+    check("on the next visit the page connects with no tap", connected);
+  } else {
+    check("public page finds the local agent by itself", connected, `state ${await p.evaluate(() => window.__netadmin?.agentState)}`);
   }
-  check("public page finds the local agent by itself", connected, `state ${await p.evaluate(() => window.__netadmin?.agentState)}`);
   if (connected) {
     await p.waitForSelector("#range-input:not([disabled])", { timeout: 10000 });
     await p.fill("#range-input", "127.0.0.1-127.0.0.4");
