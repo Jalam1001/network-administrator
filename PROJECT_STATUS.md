@@ -63,6 +63,8 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 | Emulator tests and physical-device procedure | Completed (emulator); physical NOT TESTED | docs/ACCEPTANCE-TEST.md covers S26, OnePlus 8 Pro, Tab A9, Windows 10, WSL2, Kali. |
 | Metrics | Completed | APK 294,795 bytes, WASM 175,197 bytes, 67 percent of non-interface logic in WASM, startup, scan, memory: docs/VERIFICATION-0.4.0.md. |
 | Phone server: the web page and PWA in a phone browser scan through the APK (asked for 28 December 16:31 UTC) | Completed and verified (emulator) | Network Administrator Server icon, AgentServer.kt on 127.0.0.1:47123, 8 JVM tests, instrumented test, 14 contract checks shared with the Node agent, the page in Chrome 109 and 124 on emulators finds it by itself and scans. Physical phone NOT TESTED. |
+| Phone browser: Download the server and Start the server on the page (asked for 28 December 19:41 UTC) | Completed and verified (emulator) | Asks first, downloads the tested APK; Start opens the app's server through an intent link, falls back to the download when the app is missing; tested in Chrome and a Custom Tab. |
+| A new build always replaces a kept copy | Completed and verified | Build id per build (header, About, build.json), one cache per build, check at start; browser test. |
 | One codebase for web page, PWA and APK | Completed and verified | Every web app file identical in the APK, the build and the live site (SHA-256, CI). |
 | Page finds a local server by itself | Completed and verified | Polls every 3 s while visible; one tap first where Chrome's Local Network Access asks permission (seen in Chromium 161). |
 | Node agent in Termux | Implemented, not verified | $PREFIX/etc/resolv.conf, ip route get, ip addr fallback. Not run in Termux. |
@@ -83,6 +85,7 @@ v0.4.0 PRD (28 December 12:25 UTC): superseded by the master PRD (13:14 UTC).
 Menu map: approved 28 December 12:56 UTC ("Draw them").
 Architecture and the Phase 1 screens (dashboard, menu, Discovery): approved 28 December 13:46 UTC ("Go ahead ... do with this architecture we are following").
 Phone server for phone browsers: asked for 28 December 16:31 UTC ("It should go everywhere where it's needed. And whatever the version we are on right now"); 16:33 UTC: one unified codebase for web page, web app and APK.
+19:37 UTC: he wants to try it before publishing; test APK on the apk-drop branch. 19:41 UTC: his flow for the page: download the server after asking, then Start.
 Phase 1 release: waiting for Javed.
 
 ## Architectural decisions
