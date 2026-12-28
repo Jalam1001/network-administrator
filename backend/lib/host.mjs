@@ -20,7 +20,8 @@ const run = (cmd, args, timeout = 3000) =>
 // --------------------------------------------------------------- addresses
 
 export function parseIpv4(s) {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s ?? ""));
+  // No leading zeros: "010" could be read as octal by other tools.
+  const m = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(String(s ?? ""));
   if (!m) return null;
   const o = m.slice(1).map(Number);
   if (o.some((x) => x > 255)) return null;

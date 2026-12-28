@@ -19,6 +19,7 @@ object Rules {
         var v = 0L
         for (x in p) {
             if (x.isEmpty() || x.length > 3 || !x.all { it in '0'..'9' }) return null
+            if (x.length > 1 && x[0] == '0') return null // "010" could be read as octal elsewhere
             val o = x.toInt()
             if (o > 255) return null
             v = (v shl 8) or o.toLong()
