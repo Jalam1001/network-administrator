@@ -73,6 +73,16 @@ Tap Stop on the notification. Expected: within a few seconds the page says the l
 
 Optional: install the page as an app from Chrome's menu (Add to Home screen or Install app) and repeat from the installed app.
 
+### A10. Another device on the network (phone server over https)
+
+On the phone with the app: open the app, tap the three dots (More options). Under Phone server, tap Start the server, then turn on Allow other devices on this network (it is off by default). Expected: the menu shows an address such as https://192.168.1.37:47124 (the phone's Wi-Fi address), a 6-digit pairing code and a certificate fingerprint; the notification shows the same address and code.
+
+On another device on the same Wi-Fi (computer, tablet or second phone): open the address in its browser. Expected: a warning that the connection is not private (the certificate was made on the phone, so the browser does not know it). Choose Advanced, then Proceed. The web app opens from the phone, with the phone's address already filled in under Use a phone on your network. Enter the pairing code and tap Connect to the phone. Expected: the phone's networks appear; run a scan (steps A4 and A5).
+
+Then open https://jalam1001.github.io/network-administrator/app/ on that device, Network Discovery: enter the address and the new code the app shows now (it changes after each pairing), tap Connect to the phone. If the browser asks whether the page may reach devices on your local network, choose Allow and note the wording. Expected: connected. Close and reopen the page: it connects by itself.
+
+On the phone, turn off Allow other devices. Expected: the other device's page goes back to view-only within a few seconds.
+
 ### A9. Note for the report
 
 Device model, Android version, Android System WebView version (Settings, Apps, Android System WebView), how many devices the router lists and how many the scan found, and the time the full scan took.

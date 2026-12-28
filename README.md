@@ -69,6 +69,10 @@ node netadmin-agent.mjs scan 192.168.1.0/24
 
 The server answers only requests from the published web app or a page on this device's localhost, addressed to 127.0.0.1 or localhost, and it probes only private, link-local and loopback addresses.
 
+From another device on the network (a computer, a tablet, another phone): on the phone with the app, open the menu (three dots), start the server and turn on Allow other devices on this network. It is off by default. The app reads the phone's own address from Android and shows it, for example https://192.168.1.37:47124, with a 6-digit pairing code and its certificate's SHA-256 fingerprint. On the other device, open the web app (or that address itself: the phone serves the web app too), enter the address and the code under Use a phone on your network, and tap Connect to the phone. The browser keeps the pairing and connects by itself next time.
+
+The connection is https with a certificate the phone makes for itself (EC P-256, its addresses in Subject Alternative Name, valid 397 days, the key never leaves the phone). No certificate authority issues certificates for an address on a home network, so the first time the browser warns that it does not know the certificate (in Chrome: "Your connection is not private", NET::ERR_CERT_AUTHORITY_INVALID). That is expected; choose Advanced, then Proceed, once per browser; the fingerprint in the app lets you check in the browser's certificate details that it is your phone. Every request except the health check and pairing needs the token from pairing; the code changes after each pairing, and after five wrong codes the phone shows a new one and waits half a minute. Forget paired devices in the menu removes every pairing. Newer Chrome versions also ask once whether the page may reach devices on the local network; choose Allow.
+
 ## Building
 
 Rust (the version in core/rust-toolchain.toml, with the wasm32-unknown-unknown target), Node 18+, and for the APK JDK 17 and the Android SDK with platform 35:
