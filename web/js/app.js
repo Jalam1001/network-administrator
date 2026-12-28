@@ -156,9 +156,23 @@ export async function pairLan(address, code) {
   if (!base) { app.lanError = { text: "That is not an address. Enter it as the app shows it, for example 192.168.1.37:47124." }; app.emit(); return false; }
   if (!/^\d{6}$/.test(String(code ?? "").replace(/\s/g, ""))) { app.lanError = { text: "Enter the 6-digit pairing code the app shows." }; app.emit(); return false; }
   const h = new AgentHost(base);
+  if ((await localPermission()) === "denied") {
+    app.lanError = { text: "This browser blocks this page from reaching devices on your local network. In this site's settings, allow Local network access, then try again." };
+    app.emit();
+    return false;
+  }
   try {
-    await h.connect(5000);
+    // A tap: where the browser asks before a page may reach the local network, it asks now (choose Allow).
+    await h.connect(15000);
   } catch (e) {
+    const perm = await localPermission();
+    if (e.code !== "not_paired" && (perm === "prompt" || perm === "denied")) {
+      app.lanError = { text: perm === "denied"
+        ? "This browser blocks this page from reaching devices on your local network. In this site's settings, allow Local network access, then try again."
+        : "This browser asks before a web page may reach devices on your local network, and it was not allowed. Tap Connect to the phone again and choose Allow." };
+      app.emit();
+      return false;
+    }
     if (e.code !== "not_paired") {
       app.lanError = {
         text: `No answer from ${base}. Check that the server runs and Allow other devices is on. The first time, this browser must also trust the phone's certificate: open the address, check the fingerprint against the app, choose Advanced, then Proceed, and come back here.`,

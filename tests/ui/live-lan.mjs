@@ -27,6 +27,15 @@ const state = (p) => p.evaluate(async () => {
 });
 
 const browser = await chromium.launch();
+/** What tapping Allow on Chromium's local network prompt records (no person is here to tap it). */
+async function allowLocal(ctx, p) {
+  const { targetInfo } = await (await ctx.newCDPSession(p)).send("Target.getTargetInfo");
+  const cdp = await browser.newBrowserCDPSession();
+  try {
+    await cdp.send("Browser.setPermission", { permission: { name: "local-network" }, setting: "granted", origin: new URL(URL_).origin, browserContextId: targetInfo.browserContextId });
+    note(`granted local-network for ${new URL(URL_).origin} (stand-in for tapping Allow)`);
+  } catch (e) { note(`Browser.setPermission local-network: ${String(e.message).split("\n")[0]}`); }
+}
 note(`Chromium ${browser.version()}; phone server stand-in at https://${IP}:47124`);
 try {
   // 1. A browser that does not trust the phone's certificate yet.
@@ -34,10 +43,11 @@ try {
   let p = await ctx.newPage();
   await p.goto(`${URL_}#/m/discovery`);
   await until(p, () => document.documentElement.dataset.ready === "1", 20000);
+  await allowLocal(ctx, p);
   await p.fill("#lan-address", `${IP}:47124`);
   await p.fill("#lan-code", CODE);
   await p.click("#lan-connect");
-  await until(p, () => !!document.getElementById("lan-error"), 20000);
+  await until(p, () => !!document.getElementById("lan-error"), 25000);
   const s1 = await state(p);
   note(`untrusted certificate: ${JSON.stringify(s1)}`);
   check("live page, certificate not trusted yet: the page explains how to trust it", /trust the phone's certificate/.test(s1.error ?? ""));
@@ -57,13 +67,9 @@ try {
   let ok = await until(p, () => window.__netadmin?.host?.lan === true, 12000);
   const s2 = await state(p);
   note(`after the first tap (nobody answers Chromium's prompt in a test): connected ${ok}, ${JSON.stringify(s2)}`);
+  if (!ok && s2.perm === "prompt") check("with Chromium's local network permission not given, the page says to tap again and choose Allow", /choose Allow/.test(s2.error ?? ""), s2.error ?? "");
   if (!ok) {
-    const { targetInfo } = await (await ctx.newCDPSession(p)).send("Target.getTargetInfo");
-    const cdp = await browser.newBrowserCDPSession();
-    try {
-      await cdp.send("Browser.setPermission", { permission: { name: "local-network" }, setting: "granted", origin: new URL(URL_).origin, browserContextId: targetInfo.browserContextId });
-      note(`granted local-network for ${new URL(URL_).origin} (stand-in for tapping Allow)`);
-    } catch (e) { note(`Browser.setPermission local-network: ${String(e.message).split("\n")[0]}`); }
+    await allowLocal(ctx, p);
     await p.fill("#lan-code", CODE);
     await p.click("#lan-connect");
     ok = await until(p, () => window.__netadmin?.host?.lan === true, 15000);
