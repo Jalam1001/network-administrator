@@ -13,15 +13,17 @@ const ORIGIN = "https://jalam1001.github.io";
 function req(method, path, { token, body, timeoutMs = 30000, stream } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(base + path);
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    // With a Content-Length, as browsers send it (the phone server reads no chunked bodies).
     const r = https.request({ host: u.hostname, port: u.port, path: u.pathname, method, rejectUnauthorized: false, agent: false,
-      headers: { origin: ORIGIN, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { "content-type": "application/json" } : {}) } }, (res) => {
+      headers: { origin: ORIGIN, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { "content-type": "application/json", "content-length": data.length } : {}) } }, (res) => {
       let text = "";
       res.on("data", (c) => { text += c; stream?.(c); });
       res.on("end", () => resolve({ status: res.statusCode, text }));
     });
     r.setTimeout(timeoutMs, () => r.destroy(new Error(`no answer in ${timeoutMs} ms`)));
     r.on("error", reject);
-    if (body) r.write(JSON.stringify(body));
+    if (data) r.write(data);
     r.end();
   });
 }
