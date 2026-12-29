@@ -1,0 +1,13 @@
+wlan0|192.168.1.0/24/segment segment 192.168.1.0/24
+wlan0|192.168.1.0/24/192.168.1.37 self This device
+wlan0|192.168.1.0/24/192.168.1.1 gateway router.lan
+wlan0|192.168.1.0/24/192.168.1.20 device OFFICE-PC
+wlan0|192.168.1.0/24/192.168.1.23 device printer.local
+wlan0|192.168.1.0/24/192.168.1.31 device nas.lan
+wlan0|192.168.1.0/24/192.168.1.44 device living-room-tv.lan
+wlan0|192.168.1.0/24/192.168.1.52 device 192.168.1.52
+wlan0|192.168.1.0/24/192.168.1.60 device old-laptop.lan
+tun0|10.8.0.0/24/segment segment 10.8.0.0/24
+tun0|10.8.0.0/24/10.8.0.2 self This device
+tun0|10.8.0.0/24/10.8.0.1 device 10.8.0.1
+tun0|10.8.0.0/24/10.8.0.5 device homelab-pi

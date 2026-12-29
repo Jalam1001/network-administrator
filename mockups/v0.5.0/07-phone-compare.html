@@ -1,0 +1,17 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>07-phone-compare.html</title>
+<link rel="stylesheet" href="../../web/css/app.css"><link rel="stylesheet" href="mock.css"></head>
+<body class="static has-tag"><header class="topbar"><button class="icon-btn" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div class="title"><h1>2 Network Topology</h1><p>Compare two scans</p></div><button class="icon-btn" aria-label="More options"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
+<div class="layout"><main class="main"><section class="card"><h2>Compare</h2>
+  <div class="field"><label for="b">Before</label><select id="b"><option>Home, Monday · 28 Dec 20:05</option></select></div>
+  <div class="field"><label for="a">After</label><select id="a"><option>Latest scan · today 18:10</option></select></div>
+  <div class="sumgrid"><div class="sum new"><b>1</b><span>New</span></div><div class="sum gone"><b>1</b><span>Gone</span></div><div class="sum chg"><b>2</b><span>Changed</span></div><div class="sum"><b>6</b><span>Same</span></div></div>
+  <p class="note">Wi-Fi · wlan0 · 192.168.1.0/24 compared. VPN · tun0 is only in After, so it is not compared.</p></section>
+  <section class="card"><h3>New</h3><div class="chg-list"><div class="chg-item new"><div class="card-head"><strong>192.168.1.52</strong><span class="ip">192.168.1.52</span></div><p class="small">Not in Before. Found by ICMP echo reply.</p></div></div>
+  <h3>Gone</h3><div class="chg-list"><div class="chg-item gone"><div class="card-head"><strong>camera-porch.lan</strong><span class="ip">192.168.1.70</span></div><p class="small">In Before, not found in After.</p></div></div>
+  <h3>Changed</h3><div class="chg-list"><div class="chg-item chg"><div class="card-head"><strong>nas.lan</strong><span class="ip">192.168.1.31</span></div><p class="small">Hostname: nas-old.lan<span class="arrow">→</span>nas.lan</p></div>
+  <div class="chg-item chg"><div class="card-head"><strong>old-laptop.lan</strong><span class="ip">192.168.1.60</span></div><p class="small">Reachability: Reachable<span class="arrow">→</span>Not responding</p></div></div>
+  <button class="link-btn">Show the 6 unchanged devices</button>
+  <p class="note">Devices are matched by MAC address when both scans have one, otherwise by IP address. Response times change from scan to scan, so they are not compared.</p>
+  <div class="buttons"><button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>Show changes on the map</button><button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 12v9h14v-9"/></svg>Export comparison</button></div></section></main></div><div class="mock-tag">Mock-up · Compare (new in the master PRD)</div></body></html>

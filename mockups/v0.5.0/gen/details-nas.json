@@ -1,0 +1,70 @@
+{
+  "id": "wlan0|192.168.1.0/24/192.168.1.31",
+  "title": "nas.lan",
+  "rows": [
+    {
+      "label": "Role",
+      "value": "Device",
+      "source": null
+    },
+    {
+      "label": "IP address",
+      "value": "192.168.1.31",
+      "source": null
+    },
+    {
+      "label": "Hostname",
+      "value": "nas.lan",
+      "source": "Reverse DNS"
+    },
+    {
+      "label": "MAC address",
+      "value": "Unknown",
+      "source": null
+    },
+    {
+      "label": "Manufacturer",
+      "value": "Unknown",
+      "source": null
+    },
+    {
+      "label": "Reachability",
+      "value": "Reachable",
+      "source": null
+    },
+    {
+      "label": "Detected by",
+      "value": "TCP port 22 open",
+      "source": null
+    },
+    {
+      "label": "Response time",
+      "value": "9 ms",
+      "source": null
+    },
+    {
+      "label": "Services",
+      "value": "None seen",
+      "source": null
+    },
+    {
+      "label": "Network",
+      "value": "Wi-Fi · wlan0 · 192.168.1.0/24",
+      "source": null
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "verified",
+      "label": "On 192.168.1.0/24",
+      "with": "subnet 192.168.1.0/24",
+      "evidence": "TCP port 22 open at an address in 192.168.1.0/24"
+    },
+    {
+      "kind": "inferred",
+      "label": "Probably routes through the gateway",
+      "with": "router.lan (192.168.1.1)",
+      "evidence": "Same subnet as the gateway, so it probably uses it for traffic leaving 192.168.1.0/24. Not observed: no method here can see another device's routes"
+    }
+  ]
+}
