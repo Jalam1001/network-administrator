@@ -154,6 +154,7 @@ class AgentServer(
             val (line, headers) = readHead(input) ?: return
             val parts = line.split(" ")
             if (parts.size < 2) return
+            if (headers["transfer-encoding"]?.contains("chunked", true) == true) return respond(out, 411, cors(headers), err("length_required"))
             val len = headers["content-length"]?.toIntOrNull() ?: 0
             if (len < 0 || len > MAX_BODY) return respond(out, 413, cors(headers), JSONObject().put("ok", false).put("error", "too_large"))
             val body = ByteArray(len)
@@ -262,7 +263,7 @@ class AgentServer(
         write(out, code, cors, "application/json", body.toString().toByteArray(Charsets.UTF_8))
 
     private fun write(out: OutputStream, code: Int, extra: Map<String, String>, type: String?, body: ByteArray?, cache: String = "no-store") {
-        val reason = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found",
+        val reason = mapOf(200 to "OK", 204 to "No Content", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",
             413 to "Payload Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request", 429 to "Too Many Requests")[code] ?: "Error"
         val sb = StringBuilder("HTTP/1.1 $code $reason\r\n")
         if (type != null) sb.append("Content-Type: $type\r\n")
