@@ -89,6 +89,24 @@ On the phone, turn off Allow other devices. Expected: the other device's page go
 
 Device model, Android version, Android System WebView version (Settings, Apps, Android System WebView), how many devices the router lists and how many the scan found, and the time the full scan took.
 
+## Network Topology, v0.5.0 (one phone is enough)
+
+### T1. Upgrade from v0.4.0
+
+Install network-administrator-v0.5.0.apk over v0.4.0. Expected: it installs as an update, the header says v0.5.0, Network Discovery still shows your last scan, and the phone server pairing still works.
+
+### T2. The map
+
+Open 2 Network Topology. Expected: this device, the router and the devices from your last scan, in one box per network. Tap a device: its details slide up, with each connection marked Verified or Inferred. Try +, −, Fit, and pinch.
+
+### T3. Snapshot and compare
+
+Snapshot, Save snapshot. Later, scan again in Discovery, come back, tap Compare. Expected: New, Gone, Changed and Same counts that match what changed on your network; Show changes on the map marks them.
+
+### T4. Export
+
+Export, Export as HTML. Expected: Android asks where to save; the file opens in a browser and shows the map and a device table.
+
 ## Web app and PWA (any device)
 
 ### W1. Web app

@@ -142,6 +142,15 @@ def tap(rid=None, text=None):
     time.sleep(0.8)
 
 
+def tap_bar(text):
+    """Tap a control in the fixed top bar (it never scrolls, so no scrolling first)."""
+    n = wait_for(text=text, timeout=10)
+    x, y, _, _ = center(n)
+    adb("shell", "input", "tap", str(x), str(y))
+    log(f"tapped {text} in the top bar")
+    time.sleep(0.8)
+
+
 def shot(name):
     if not SHOTS:
         return
@@ -196,7 +205,7 @@ def main():
         tap(text="Network Discovery")
         n = wait_for(text="Saved results from", timeout=20)
         log("v0.4.0 saved result shown after the upgrade: " + text_of(n)[:200])
-        tap(text="Back to the dashboard")
+        tap_bar("Back to the dashboard")
         wait_for(text="Ready")
         tap(text="Network Topology")
         wait_for(text="not cables", timeout=20)
@@ -254,7 +263,7 @@ def main():
 
     # Network Topology from the scan just saved: the map, then a device's details.
     scroll_top()
-    tap(text="Back to the dashboard")
+    tap_bar("Back to the dashboard")
     wait_for(text="Ready")
     tap(text="Network Topology")
     wait_for(text="not cables", timeout=20)
