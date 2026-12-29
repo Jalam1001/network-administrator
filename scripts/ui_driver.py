@@ -196,7 +196,7 @@ def main():
         tap(text="Network Discovery")
         n = wait_for(text="Saved results from", timeout=20)
         log("v0.4.0 saved result shown after the upgrade: " + text_of(n)[:200])
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        tap(text="Back to the dashboard")
         wait_for(text="Ready")
         tap(text="Network Topology")
         wait_for(text="not cables", timeout=20)
@@ -253,7 +253,8 @@ def main():
         adb("shell", "cmd", "uimode", "night", "no", check=False)
 
     # Network Topology from the scan just saved: the map, then a device's details.
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    scroll_top()
+    tap(text="Back to the dashboard")
     wait_for(text="Ready")
     tap(text="Network Topology")
     wait_for(text="not cables", timeout=20)

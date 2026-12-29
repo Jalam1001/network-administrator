@@ -718,11 +718,13 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
     let mut s = String::with_capacity(8192 + m.nodes.len() * 900);
     let _ = write!(
         s,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 {:.0} {:.0}" width="{:.0}" height="{:.0}" role="img" aria-labelledby="topo-title" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 {:.0} {:.0}" width="{:.0}" height="{:.0}" role="{}" aria-labelledby="topo-title" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">"#,
         w + 24.0,
         h + 24.0,
         w + 24.0,
-        h + 24.0
+        h + 24.0,
+        // In the app the devices are buttons, so the map is a group that screen readers can enter; an export is a picture.
+        if o.interactive { "group" } else { "img" }
     );
     let _ = write!(s, r#"<title id="topo-title">{}</title>"#, esc(o.title));
     let _ = write!(s, r#"<rect x="-12" y="-12" width="{:.0}" height="{:.0}" fill="{}"/>"#, w + 24.0, h + 24.0, p.bg);
