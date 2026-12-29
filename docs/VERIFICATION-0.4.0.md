@@ -83,10 +83,10 @@ What Javed will see the first time on each other device: the certificate warning
 
 ## Measurements
 
-APK size: 304,703 bytes with the phone server (final main build dc8c558, SHA-256 6496a5cf...e23ac2c47) (294,847 before it; v0.3.0: 1,113,351 bytes), 73 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
+APK size: 332,238 bytes with the phone server and network access (main build c12e354, the test APK on the apk-drop branch, SHA-256 19ce494bb285cbb2ca51834244484e791cb181ef3ff4831ad0937aa6550b46f3); 304,703 with the phone server only, 294,847 before it; v0.3.0: 1,113,351 bytes, so 70 percent smaller than v0.3.0. The release build from the tag is rebuilt and its own checksum is published beside it.
 WASM core: 175,197 bytes, 75,234 bytes gzipped. With the Topology code (not shipped): 230,470 bytes.
 Web app (dist): 261,606 bytes in 19 files.
-Platform code in the APK: 107,492 bytes of dex (95,028 before the phone server).
+Platform code in the APK: 132,848 bytes of dex (107,492 before network access, 95,028 before the phone server).
 Share of logic in WASM: 2030 lines of Rust outside tests (Topology excluded) against 1013 lines of Kotlin (about 330 of them the phone server) and 366 lines of shared non-screen JavaScript: 60 percent of the Android app's non-interface code, 70 percent with the Node agent (500 lines) instead of Kotlin. Every scan decision is in the core. Method: non-blank, non-comment lines, counted on the source tree; docs/ARCHITECTURE.md.
 Startup: Android cold start to first frame (am start TotalTime) 1,035 to 1,638 ms on API 35 and 1,324 to 2,414 ms on API 33; app ready with the core loaded and self-tested, measured in the instrumented test, 1,800 ms (API 35) and 3,005 ms (API 33). Browser: page ready in 142 ms, WASM core loaded in 8.6 ms (headless Chromium on the runner).
 Scan time: 254 addresses on the emulator, 13.0 to 14.4 s; 8 loopback addresses through the browser and agent, 2.7 s.
