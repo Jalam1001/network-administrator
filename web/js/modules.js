@@ -1,11 +1,9 @@
-// The nine module categories, numbered as in every earlier release. v0.5.0
-// implements modules 1 and 2; the others are placeholders with their planned scope.
+// The nine module categories, numbered as in every earlier release. v0.6.0
+// implements modules 1 to 3; the others are placeholders with their planned scope.
 export const MODULES = [
   { id: "discovery", n: 1, title: "Network Discovery", summary: "Find devices on networks you administer.", implemented: true },
   { id: "topology", n: 2, title: "Network Topology", summary: "Map how discovered devices relate.", implemented: true },
-  { id: "inventory", n: 3, title: "Device Inventory", summary: "Keep a record of known devices.", release: "v0.6.0", planned: [
-    "Device records with names, MAC and IP history, first and last seen, labels and notes",
-    "Search, filters, new-device detection", "Export as CSV, JSON and HTML"] },
+  { id: "inventory", n: 3, title: "Device Inventory", summary: "Keep a record of known devices.", implemented: true },
   { id: "diagnostics", n: 4, title: "Network Diagnostics", summary: "Troubleshoot connectivity.", release: "v0.7.0", planned: [
     "Ping, latency, packet loss and traceroute where the platform allows",
     "DNS, gateway, TCP and internet checks", "Local throughput tests and saved reports"] },

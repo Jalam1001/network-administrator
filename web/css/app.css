@@ -1,4 +1,4 @@
-/* Network Administrator v0.5.0: one stylesheet for the Android app and the
+/* Network Administrator v0.6.0: one stylesheet for the Android app and the
    web app. High contrast by design: body text is 7:1 or more against its
    background in both themes (WCAG 2.2 AAA), controls and outlines 3:1 or
    more, targets at least 48 px, base text 18 px, visible focus rings. */
@@ -299,3 +299,27 @@ button.lrow { width: 100%; background: none; border: 0; border-top: 1px solid va
 button.lrow:hover { background: var(--surface); }
 .btn.danger { border-color: var(--bad); color: var(--bad); }
 .dlg input.text { font-family: inherit; }
+
+/* v0.6.0 Device Inventory */
+.search-box { position: relative; display: block; }
+.search-box .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.field .search-box input { width: 100%; padding-left: 48px; }
+.pop { max-height: 70vh; overflow-y: auto; }
+.pop .pop-check { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 4px 10px; font-size: 18px; border-radius: 8px; }
+.pop .pop-check input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--primary); }
+.pop .pop-check small { color: var(--muted); font-size: 15px; }
+.pop button[role="menuitemradio"][aria-checked="true"] { background: var(--sel); }
+.inv-banner { display: grid; gap: 8px; border: 2px solid var(--warn); }
+.inv-banner .buttons { margin: 0; }
+.inv-rows .lrow:first-child { border-top: 0; }
+button.lrow.sel { background: var(--sel); }
+.lrow .badge { justify-self: end; }
+.inv-kv dd { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.inv-kv dd small { flex-basis: 100%; }
+.badge.tag { font-size: 13px; padding: 1px 7px; }
+.inv-history { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.inv-notes { white-space: pre-wrap; }
+a.btn.disabled { opacity: 0.5; pointer-events: none; }
+.tgrid a.btn { flex-direction: column; gap: 2px; min-height: 64px; padding: 6px 4px; font-size: 16px; text-decoration: none; }
+.dlg textarea.text { width: 100%; min-height: 110px; font: inherit; color: inherit; background: var(--card); border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+#inv-message:empty { display: none; }

@@ -6,6 +6,7 @@ const KEY = "netadmin.v1.scans";
 const SETTINGS = "netadmin.v1.settings";
 const IMPORTED = "netadmin.v1.importedV030";
 const SNAPSHOTS = "netadmin.v1.snapshots";
+const INVENTORY = "netadmin.v1.inventory";
 
 function read(key, fallback) {
   try {
@@ -33,8 +34,12 @@ export const store = {
     const all = this.all();
     const saved = { ...snapshot, savedAt: now };
     all[networkId] = saved;
-    return write(KEY, all) ? saved : null;
+    if (!write(KEY, all)) return null;
+    for (const f of this.onSave) { try { f(saved); } catch { /* a listener never stops a save */ } }
+    return saved;
   },
+  /** Called with every saved scan (Device Inventory keeps a record of each). */
+  onSave: [],
   clear(networkId) {
     const all = this.all();
     delete all[networkId];
@@ -53,6 +58,10 @@ export const store = {
   },
   deleteSnapshot(id) { write(SNAPSHOTS, this.snapshots().filter((x) => x.id !== id)); },
   markImportedV030() { write(IMPORTED, true); },
+  /** Device Inventory (v0.6.0): the core's record, or null before it is first built. */
+  inventory() { return read(INVENTORY, null); },
+  setInventory(inv) { return write(INVENTORY, inv); },
+  clearInventory() { try { localStorage.removeItem(INVENTORY); } catch { /* storage disabled */ } },
 };
 
 /**

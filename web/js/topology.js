@@ -188,8 +188,11 @@ function detailsHtml(id, scans) {
   const rows = det.rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${r.value === "Unknown" ? '<span class="muted">Unknown</span>' : esc(r.value)}${r.source ? `<small>from ${esc(r.source)}</small>` : ""}</dd>`).join("");
   const rels = det.relationships.map((r) => `<div class="rel${r.kind === "inferred" ? " inf" : ""}"><div><span class="badge ${r.kind === "inferred" ? "warn" : "good"}">${r.kind === "inferred" ? "Inferred" : "Verified"}</span> <strong>${esc(r.label)}</strong></div>
     <p class="small">With ${esc(r.with)}</p><p class="note">${esc(r.evidence)}.</p></div>`).join("");
+  const ip = det.rows.find((r) => r.label === "IP address")?.value;
+  const net = /\|([^|]+)\/[^/]+$/.exec(id)?.[1];
+  const inv = ip && ip !== "Unknown" && net ? `<div class="buttons"><a class="btn" id="open-inventory" href="#/m/inventory?net=${encodeURIComponent(net)}&ip=${encodeURIComponent(ip)}">${svgIcon("inventory")}Open in Inventory</a></div>` : "";
   return `<div class="card-head"><h2 id="details-title">${esc(det.title)}</h2><button class="icon-btn" type="button" id="details-close" aria-label="Close the details">${svgIcon("close")}</button></div>
-    <dl class="kv small">${rows}</dl><h3>Connections</h3>${rels || '<p class="note">None recorded.</p>'}`;
+    ${inv}<dl class="kv small">${rows}</dl><h3>Connections</h3>${rels || '<p class="note">None recorded.</p>'}`;
 }
 
 function menuHtml() {
@@ -528,9 +531,25 @@ let resizeTimer = null;
 function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); }
 function onAppChange() { if (t.root && !t.busy && !document.querySelector("#topo-dialog")) render(); }
 
+/** Open with a device picked, from Device Inventory: #/m/topology?net=<subnet>&ip=<address> */
+function readLink() {
+  const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
+  const ip = q.get("ip");
+  if (!ip || !app.core) return;
+  const net = q.get("net");
+  const nodes = app.core.call("topo.build", { scans: latestScans(), cols: 2 }).nodes;
+  const n = nodes.find((x) => x.ip === ip && net && x.id.includes(`|${net}/`)) ?? nodes.find((x) => x.ip === ip);
+  t.source = "latest";
+  t.view = "map";
+  t.marks = false;
+  t.selected = n?.id ?? null;
+  t.message = n ? null : { text: `${ip} is not on the map: the latest scan did not find it.`, tone: "warn" };
+}
+
 export function mountTopology(main) {
   t.root = main;
   t.menu = null;
+  readLink();
   main.onclick = onClick;
   main.onchange = onChange;
   main.oninput = null;

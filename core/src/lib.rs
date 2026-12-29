@@ -11,6 +11,8 @@
 //! `na_call`, and reads the JSON answer from `na_result_ptr`/`na_result_len`.
 
 pub mod engine;
+/// Device Inventory (Phase 3, v0.6.0).
+pub mod inventory;
 pub mod ipv4;
 pub mod json;
 pub mod net;
@@ -125,6 +127,7 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             ("abi", ABI_VERSION.into()),
             ("maxScanAddresses", ipv4::MAX_SCAN_ADDRESSES.into()),
             ("topology", cfg!(feature = "topology").into()),
+            ("inventory", true.into()),
         ]),
         "core.selftest" => selftest(),
         "range.check" => {
@@ -213,6 +216,10 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             Ok(s) => obj(vec![("ok", true.into()), ("snapshot", s)]),
             Err(msg) => obj(vec![("ok", false.into()), ("message", msg.into())]),
         },
+        _ if op.starts_with("inv.") => match inventory::call(op, &v, now_of(&v), VERSION) {
+            Some(x) => x,
+            None => return Err(format!("unknown operation {op}")),
+        },
         _ => return Err(format!("unknown operation {op}")),
     };
     Ok(out)
@@ -289,9 +296,9 @@ mod tests {
 
     #[test]
     fn version_matches_cargo() {
-        assert_eq!(VERSION_PACKED, 5 << 8);
+        assert_eq!(VERSION_PACKED, 6 << 8);
         assert_eq!(na_version(), VERSION_PACKED);
-        assert_eq!(VERSION, "0.5.0");
+        assert_eq!(VERSION, "0.6.0");
     }
 
     #[test]

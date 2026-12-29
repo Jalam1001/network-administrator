@@ -63,15 +63,16 @@ class WebAppTest {
             loadMs: a.coreLoadMs, bytes: a.core && a.core.bytes, nets: a.info.networks.map(n => n.label)}"""))
         Log.i("NetAdminTest", "app started in $startMs ms: $info")
         assertEquals("android", info.getString("host"))
-        assertEquals("0.5.0", info.getJSONObject("core").getString("version"))
+        assertEquals("0.6.0", info.getJSONObject("core").getString("version"))
         assertTrue(info.getJSONObject("core").getBoolean("topology"))
+        assertTrue(info.getJSONObject("core").getBoolean("inventory"))
         assertEquals(info.getJSONObject("test").getInt("total"), info.getJSONObject("test").getInt("passed"))
         assertTrue(info.getJSONArray("nets").length() >= 1)
 
-        // Dashboard: nine modules, Discovery and Topology work, the other seven are planned.
+        // Dashboard: nine modules, Discovery, Topology and Inventory work, the other six are planned.
         val dash = JSONObject(js("return {cards: document.querySelectorAll('.module-card').length, planned: document.querySelectorAll('.module-card.planned').length}"))
         assertEquals(9, dash.getInt("cards"))
-        assertEquals(7, dash.getInt("planned"))
+        assertEquals(6, dash.getInt("planned"))
 
         js("location.hash = '#/m/discovery'; return true")
         waitFor("the Discovery screen", 5000, "return !!document.getElementById('start-scan') || null")
@@ -104,6 +105,18 @@ class WebAppTest {
         val det = waitFor("the gateway's details", 5000, "const d = document.getElementById('details'); return d ? d.textContent : null")
         assertTrue(det.contains("10.0.2.2"))
         assertTrue(det.contains("Verified"))
+
+        // Device Inventory has the scan: the gateway's record, inferred a Router, with the values tagged.
+        js("location.hash = '#/m/inventory'; return true")
+        val rows = waitFor("the Inventory list", 10000, "const r = [...document.querySelectorAll('.inv-row')].map(e => e.textContent); return r.length ? JSON.stringify(r) : null")
+        Log.i("NetAdminTest", "inventory rows $rows")
+        assertTrue("gateway not in the inventory: $rows", rows.contains("10.0.2.2"))
+        val gw = js("const i = JSON.parse(localStorage.getItem('netadmin.v1.inventory')); const d = i.devices.find(x => x.ip === '10.0.2.2'); return d && d.kindAuto ? d.kindAuto.kind : 'none'").trim('"')
+        assertEquals("Router", gw)
+        js("[...document.querySelectorAll('.inv-row')].find(e => e.textContent.includes('10.0.2.2 ')).click(); return true")
+        val rec = waitFor("the gateway's record", 5000, "const d = document.getElementById('details'); return d ? d.textContent : null")
+        assertTrue(rec.contains("History"))
+        assertTrue(rec.contains("Unavailable"))
         scenario.close()
     }
 

@@ -10,6 +10,7 @@ import { detectHost, AgentHost, BrowserHost, loopbackPermission, localPermission
 import { store, importV030 } from "./store.js";
 import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 import { mountTopology, unmountTopology } from "./topology.js";
+import { mountInventory, unmountInventory, ensureInventory, inventoryCounts } from "./inventory.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -325,8 +326,14 @@ function statusCard() {
 function dashboard() {
   const cards = MODULES.map((m) => `<a class="module-card${m.implemented ? "" : " planned"}" href="#/m/${m.id}" id="module-${m.id}">
       <span class="tile">${svgIcon(m.id)}</span><strong>${m.n}&nbsp; ${esc(m.title)}</strong><p>${esc(m.summary)}</p>
-      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}</span></a>`).join("");
+      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}${m.id === "inventory" ? inventoryBadges() : ""}</span></a>`).join("");
   return `${statusCard()}<h2>Modules</h2><div class="module-grid">${cards}</div>`;
+}
+
+function inventoryBadges() {
+  const c = inventoryCounts();
+  if (!c) return "";
+  return ` <span class="badge info" id="inventory-count">${c.all} known</span>${c.new ? ` <span class="badge warn" id="inventory-new">${c.new} new</span>` : ""}`;
 }
 
 function placeholder(m) {
@@ -349,6 +356,7 @@ function route() {
   const page = mod ? mod.id : "dashboard";
   if (current === "discovery" && page !== "discovery") unmountDiscovery();
   if (current === "topology" && page !== "topology") unmountTopology();
+  if (current === "inventory") unmountInventory();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
   $("#page-sub").textContent = mod ? "" : subtitle();
@@ -358,6 +366,7 @@ function route() {
   if (page === "dashboard") main.innerHTML = dashboard();
   else if (page === "discovery") mountDiscovery(main);
   else if (page === "topology") mountTopology(main);
+  else if (page === "inventory") mountInventory(main);
   else main.innerHTML = placeholder(mod);
   const nav = navList(page);
   $("#sidenav").innerHTML = nav;
@@ -450,6 +459,7 @@ async function start() {
   if (app.host.kind !== "agent") await app.refreshNetworks();
   if (app.core) {
     try { if (await importV030(app.core, app.host, app.info.networks)) app.emit(); } catch { /* nothing to carry over */ }
+    try { ensureInventory(); app.emit(); } catch { /* storage disabled: the inventory is built when first opened */ }
   }
   startWatching();
   app.pairLan = pairLan; // for the emulator check of a second page pairing from another origin

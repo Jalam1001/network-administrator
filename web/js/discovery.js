@@ -8,6 +8,7 @@ import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
 import { onAndroid } from "./host.js";
 import { APK_URL, APK_PACKAGE, APP_VERSION } from "./version.js";
+import { takeNewCount } from "./inventory.js";
 
 const DOWNLOADED = "netadmin.v1.serverDownloaded";
 /** Opens the app's Network Administrator Server through an Android intent link.
@@ -236,7 +237,9 @@ function updateResults() {
   const methods = r.methods?.length
     ? `<button class="link-btn" type="button" id="methods-toggle" aria-expanded="${d.methodsOpen}">${d.methodsOpen ? "Hide how these results were obtained" : "How these results were obtained"}</button>
        ${d.methodsOpen ? `<ul class="methods" id="methods">${r.methods.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}` : "";
-  const topo = r.devices.length && !r.running ? `<div class="buttons mt-8"><a class="btn" href="#/m/topology" id="show-topology">${svgIcon("topology")}Show in Topology</a></div>` : "";
+  const inv = r.network?.subnet ?? r.range;
+  const topo = r.devices.length && !r.running ? `<div class="buttons mt-8"><a class="btn" href="#/m/topology" id="show-topology">${svgIcon("topology")}Show in Topology</a>
+    <a class="btn" href="#/m/inventory${inv ? `?net=${encodeURIComponent(inv)}` : ""}" id="open-inventory">${svgIcon("inventory")}Open in Inventory</a></div>` : "";
   body.innerHTML = header + list + methods + topo;
 }
 
@@ -261,7 +264,8 @@ function finished(s, kind) {
   if (saved) d.live = saved;
   const what = kind === "refresh" ? "Refresh" : "Scan";
   const verb = s.phase === "cancelled" ? "stopped" : "complete";
-  d.message = { text: `${what} ${verb}: ${s.found} device${s.found === 1 ? "" : "s"}.${saved ? " Results saved on this device." : " Results could not be saved."}`, tone: s.phase === "cancelled" ? "warn" : "good" };
+  const fresh = saved ? takeNewCount() : 0;
+  d.message = { text: `${what} ${verb}: ${s.found} device${s.found === 1 ? "" : "s"}.${saved ? " Results saved on this device." : " Results could not be saved."}${fresh ? ` ${fresh} new device${fresh === 1 ? "" : "s"} in Device Inventory.` : ""}`, tone: s.phase === "cancelled" ? "warn" : "good" };
   app.emit();
   if (d.root) updateAll();
 }

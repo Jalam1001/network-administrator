@@ -260,6 +260,127 @@ async function topologyChecks(p) {
   await p.click("#details-close");
   await p.setViewportSize({ width: 412, height: 915 });
 }
+async function inventoryChecks(p) {
+  // Every scan above was added to the inventory by itself.
+  await p.goto(`${BASE}#/m/discovery`);
+  await p.waitForSelector("#open-inventory", { timeout: 10000 });
+  check("Discovery results have an Open in Inventory button", (await p.locator("#open-inventory").count()) === 1);
+  await p.click("#open-inventory");
+  await p.waitForSelector("#inv-controls", { timeout: 10000 });
+  const rows = await p.locator(".inv-row").count();
+  check("Inventory: every device the scans found is listed", rows >= 8, `${rows} devices`);
+  check("Inventory: Open in Inventory picks that network", (await p.inputValue("#inv-network")) !== "all");
+  const inv = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")));
+  check("Inventory: kept on this device in the core's format", inv?.format === "network-administrator-inventory" && inv.devices.length === rows);
+  const newOnes = inv.devices.filter((d) => d.isNew).length;
+  check("Inventory: addresses first found by a later scan are New", newOnes >= 4, `${newOnes} new (127.0.0.9 to 127.0.0.12 came after the 1 to 8 scan)`);
+  check("Inventory: a banner counts the new devices", newOnes === 0 || (await p.textContent("#inv-banner")).includes(`${newOnes} new device`));
+  await p.screenshot({ path: `${OUT}/web-20-inventory.png`, fullPage: true });
+  // Search
+  await p.fill("#inv-search", "127.0.0.3");
+  await until(p, () => document.querySelectorAll(".inv-row").length === 1, 5000);
+  check("Inventory: Search finds a device by IP", (await p.textContent(".inv-row")).includes("127.0.0.3"));
+  check("Inventory: the keyboard stays in Search while typing", await p.evaluate(() => document.activeElement?.id === "inv-search"));
+  await p.fill("#inv-search", "");
+  // Filter: New only
+  await p.click("#inv-filter");
+  await p.waitForSelector("#filter-menu");
+  check("Inventory: Filter menu has status, details and kind boxes", (await p.locator("#filter-menu input[type=checkbox]").count()) >= 6);
+  await p.screenshot({ path: `${OUT}/web-21-inventory-filter.png` });
+  await p.check("#f-new");
+  await until(p, (n) => document.querySelectorAll(".inv-row").length === n, 5000, newOnes);
+  check("Inventory: ticking New shows only new devices", true, `${newOnes} rows`);
+  await p.click("#f-clear");
+  await p.keyboard.press("Escape");
+  // Sort by IP
+  await p.click("#inv-sort");
+  await p.click("[data-sort=ip]");
+  const ips = await p.$$eval(".inv-row .mono", (els) => els.map((e) => e.textContent).filter((t) => /^\d+\.\d+\.\d+\.\d+$/.test(t)));
+  const sorted = [...ips].sort((a, b) => a.split(".").map(Number).reduce((x, y) => x * 256 + y) - b.split(".").map(Number).reduce((x, y) => x * 256 + y));
+  check("Inventory: Sort by IP address orders the list", ips.join() === sorted.join(), ips.slice(0, 4).join(", "));
+  // Mark as seen
+  if (newOnes) {
+    await p.click("#inv-mark-seen");
+    await until(p, () => !document.getElementById("inv-banner"), 5000);
+    check("Inventory: Mark as seen clears New", await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.every((d) => !d.isNew)));
+  }
+  // Details
+  await p.click('.inv-row:has-text("127.0.0.3")');
+  await p.waitForSelector("#details");
+  const det = await p.textContent("#details");
+  check("Inventory: a device's record shows identity, network, kind, seen and history", ["Identity", "Network", "Kind", "Seen", "History", "First seen"].every((w) => det.includes(w)));
+  check("Inventory: every value is marked Verified, Inferred, Unavailable or Yours", (await p.locator("#details .inv-kv dd").count()) === (await p.locator("#details .inv-kv dd .badge.tag").count()));
+  check("Inventory: Manufacturer is Unavailable, with the reason", det.includes("Manufacturer") && det.includes("vendor (OUI) list"));
+  await p.screenshot({ path: `${OUT}/web-22-inventory-details.png` });
+  // Edit
+  await p.click("#inv-edit");
+  await p.fill("#ed-label", "Test box");
+  await p.selectOption("#ed-kind", "Storage");
+  await p.fill("#ed-notes", "Rack 2, shelf 3");
+  await p.screenshot({ path: `${OUT}/web-23-inventory-edit.png` });
+  await p.click("#ed-ok");
+  await until(p, () => document.getElementById("details-title")?.textContent === "Test box", 5000);
+  check("Inventory: Edit saves your label, kind and notes", (await p.textContent("#details")).includes("Rack 2, shelf 3") && (await p.textContent("#details")).includes("Storage"));
+  // Show in Topology, then back with Open in Inventory
+  await p.click("#inv-topology");
+  await p.waitForSelector("#details", { timeout: 10000 });
+  check("Inventory: Show in Topology opens the map with the device picked", (await p.textContent("#details")).includes("127.0.0.3"));
+  await p.click("#open-inventory");
+  await until(p, () => document.getElementById("details-title")?.textContent === "Test box", 10000);
+  check("Topology: Open in Inventory opens the device's record", true);
+  // Exports
+  const exp = {};
+  await p.click("#details-close");
+  for (const k of ["csv", "json", "html"]) {
+    await p.click("#inv-export");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click(`#exp-${k}`)]);
+    const path = `${OUT}/inventory.${k}`;
+    await dl.saveAs(path);
+    exp[k] = readFileSync(path, "utf8");
+    check(`Inventory: Export as ${k.toUpperCase()} saves a file`, dl.suggestedFilename().startsWith("device-inventory-") && exp[k].includes("127.0.0.3"), `${dl.suggestedFilename()}, ${exp[k].length} bytes`);
+  }
+  check("Inventory: the CSV has a header and the label", exp.csv.includes("Name,Your label,Hostname") && exp.csv.includes('"Test box"'));
+  check("Inventory: the HTML export has no scripts", !/<script/i.test(exp.html));
+  // Forget, then Import the JSON back
+  await p.click('.inv-row:has-text("Test box")');
+  await p.click("#inv-forget");
+  await p.click("#fg-ok");
+  await until(p, () => !JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.some((d) => d.label === "Test box"), 5000);
+  check("Inventory: Forget removes the record after asking", true);
+  await p.setInputFiles("#inv-file", { name: "inv.json", mimeType: "application/json", buffer: Buffer.from(exp.json) });
+  await until(p, () => /Imported inv.json/.test(document.getElementById("inv-message")?.textContent ?? ""), 5000);
+  check("Inventory: Import brings the record back with your label", await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.some((d) => d.label === "Test box" && d.notes === "Rack 2, shelf 3")));
+  await p.setInputFiles("#inv-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"x"}') });
+  await until(p, () => /Not imported/.test(document.getElementById("inv-message")?.textContent ?? ""), 5000);
+  check("Inventory: a file that is not an inventory is refused with a reason", true);
+  // Refresh
+  await p.click("#inv-refresh");
+  await p.waitForSelector("#refresh-ok");
+  await p.click("#refresh-ok");
+  await until(p, () => /Refreshed|Not on this device/.test(document.getElementById("inv-message")?.textContent ?? ""), 60000);
+  check("Inventory: Refresh re-checks the listed devices", (await p.textContent("#inv-message")).includes("Refreshed"), await p.textContent("#inv-message"));
+  // Kept after a reload, dashboard counts
+  await p.reload();
+  await ready(p);
+  await p.waitForSelector(".inv-row", { timeout: 10000 });
+  check("Inventory: kept after a reload", (await p.textContent("#inv-body")).includes("Test box"));
+  await p.goto(`${BASE}#/`);
+  check("Dashboard: the Inventory card counts known devices", /\d+ known/.test(await p.textContent("#module-inventory")));
+  // Dark theme and the tablet layout
+  await p.goto(`${BASE}#/m/inventory`);
+  await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await p.waitForSelector(".inv-row");
+  await p.screenshot({ path: `${OUT}/web-24-inventory-dark.png`, fullPage: true });
+  await p.evaluate(() => { delete document.documentElement.dataset.theme; });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.click('.inv-row:has-text("Test box")');
+  await p.waitForSelector("aside#details");
+  check("Inventory on a wide screen: the record beside the list", await p.isVisible("aside#details"));
+  await p.screenshot({ path: `${OUT}/web-25-inventory-tablet.png` });
+  await p.click("#details-close");
+  await p.setViewportSize({ width: 412, height: 915 });
+}
+
 const cspErrors = [];
 async function page(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -289,13 +410,14 @@ try {
   await ready(p);
   const startMs = Date.now() - t0;
   const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
-  check("app starts and the WASM core loads", info.core?.version === "0.5.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("app starts and the WASM core loads", info.core?.version === "0.6.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
   check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
-  check("v0.5.0 core includes Topology", info.core?.topology === true);
+  check("v0.6.0 core includes Topology and Inventory", info.core?.topology === true && info.core?.inventory === true);
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
-  check("Discovery and Topology work, the other seven are Planned", (await p.locator(".module-card.planned").count()) === 7);
+  check("Discovery, Topology and Inventory work, the other six are Planned", (await p.locator(".module-card.planned").count()) === 6);
+  check("Inventory card says Works", (await p.locator("#module-inventory.planned").count()) === 0 && (await p.textContent("#module-inventory")).includes("Works"));
   check("Topology card says Works", (await p.locator("#module-topology.planned").count()) === 0 && (await p.textContent("#module-topology")).includes("Works"));
   await p.screenshot({ path: `${OUT}/web-01-dashboard-phone.png`, fullPage: false });
 
@@ -389,6 +511,7 @@ try {
   await message(p, "Refresh (complete|stopped)", 60000);
   check("Refresh re-checks the listed devices", (await p.textContent("#scan-message")).includes("Refresh complete"));
   await topologyChecks(p);
+  await inventoryChecks(p);
   await p.goto(`${BASE}#/m/discovery`);
   await p.waitForSelector("#clear-saved:not([hidden])", { timeout: 10000 });
   await p.click("#clear-saved");
