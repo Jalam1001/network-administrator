@@ -227,10 +227,13 @@ def main():
     tap_menu("ps-lan", "Allow other devices")
     time.sleep(2)
     log("Allow other devices turned off; the app shows no address: " + str(server_state()[0] is None))
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
+    # Back to Chrome and that same tab (a tab in the background checks less often).
+    adb("shell", "monkey", "-p", CHROME, "-c", "android.intent.category.LAUNCHER", "1", check=False)
+    time.sleep(1)
+    cdp(okey, "front")
     t0 = time.time()
     gone = False
-    while time.time() - t0 < 30:
+    while time.time() - t0 < 45:
         v = cdp(okey, "eval", "window.__netadmin.host.lan === true", quiet=True)
         if v and v.strip() == "false":
             gone = True
