@@ -10,7 +10,7 @@ Phase 1 (v0.4.0) was approved and published by Javed on 29 December 2026, after 
 
 Phase 2 (Network Topology, v0.5.0) is being built on branch v0.5.0. Javed approved the ten mock-ups on 29 December 2026 (pictures in the project files, v0.5.0-mockups) and set the scope: "No netbird here. Its strictly local area network." So scans stay limited to private, link-local and loopback addresses, as in v0.4.0; NetBird and other VPN overlays (100.64.0.0/10) stay out of reach until Phase 8, VPN Management (v0.11.0).
 
-Exact next task: finish the v0.5.0 tests (core, browser, emulators, upgrade from v0.4.0), then a test APK on the apk-drop branch for Javed, then the publish link. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
+Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Exact next task: test APK on the apk-drop branch for Javed, then the publish link. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -78,16 +78,16 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 
 | Requirement | Status | Evidence or gap |
 |---|---|---|
-| Scanning device and gateway | Implemented, being verified | core/src/topo.rs: this device per network, the gateway from the OS default route. |
-| Discovered devices | Implemented, being verified | Every device of the latest scan of each network (or a snapshot). |
-| Network interfaces and subnets | Implemented, being verified | One group per network and subnet; devices outside the subnet in a group of their own. |
+| Scanning device and gateway | Completed and verified (browser and emulator) | core/src/topo.rs: this device per network, the gateway from the OS default route. |
+| Discovered devices | Completed and verified (browser and emulator) | Every device of the latest scan of each network (or a snapshot). |
+| Network interfaces and subnets | Completed and verified (browser and emulator) | One group per network and subnet; devices outside the subnet in a group of their own. |
 | Accessible VPN peers | Scope set by Javed | "Strictly local area network": a VPN network the device scanned in Discovery is drawn like any other network, but no VPN overlay range (NetBird 100.64.0.0/10) is scanned. VPN work is Phase 8 (v0.11.0). |
-| Zooming, panning and device selection | Implemented, being verified | Buttons, pinch, drag; tap or Enter opens the details. |
-| Detailed device properties | Implemented, being verified | Details sheet (phone) or side panel (tablet), each value with its source, each connection verified or inferred with evidence. |
-| Saved topology snapshots | Implemented, being verified | Save, open, import, delete; on this device only. |
-| Topology comparison | Implemented, being verified | core/src/compare.rs: New, Gone, Changed, Same; match by MAC, else IP; response times not compared; marks on the map; JSON export. |
-| SVG, JSON and HTML exports | Implemented, being verified | Picture, importable snapshot file, standalone HTML with no scripts. |
-| Verified vs inferred, no fabricated physical links | Implemented, being verified | Solid and dashed lines with a legend; no cable, switch port or access point is ever drawn. |
+| Zooming, panning and device selection | Completed and verified (browser and emulator) | Buttons, pinch, drag; tap or Enter opens the details. |
+| Detailed device properties | Completed and verified (browser and emulator) | Details sheet (phone) or side panel (tablet), each value with its source, each connection verified or inferred with evidence. |
+| Saved topology snapshots | Completed and verified (browser and emulator) | Save, open, import, delete; on this device only. |
+| Topology comparison | Completed and verified (browser and emulator) | core/src/compare.rs: New, Gone, Changed, Same; match by MAC, else IP; response times not compared; marks on the map; JSON export. |
+| SVG, JSON and HTML exports | Completed and verified (browser and emulator) | Picture, importable snapshot file, standalone HTML with no scripts. |
+| Verified vs inferred, no fabricated physical links | Completed and verified (browser and emulator) | Solid and dashed lines with a legend; no cable, switch port or access point is ever drawn. |
 
 ### Phases 3 to 10
 
