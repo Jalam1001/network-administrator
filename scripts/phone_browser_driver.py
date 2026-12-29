@@ -111,8 +111,12 @@ def main():
                 continue
             n = u.find(root, text="Start the server")
             if n is not None and n.get("bounds") != "[0,0][0,0]":
-                u.tap(text="Start the server")
-                return "tapped"
+                try:
+                    u.tap(text="Start the server")
+                    return "tapped"
+                except RuntimeError as e:
+                    log(f"Start the server moved before the tap (a Chrome screen came up?); looking again: {str(e)[:120]}")
+                    continue
             if time.time() > end - 20 and cdp("text") and "Start the server" in (cdp("text") or ""):
                 log((cdp("click", "Start the server") or "").strip() + " (through DevTools, as a tap)")
                 return "tapped"
