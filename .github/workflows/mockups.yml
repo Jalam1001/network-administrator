@@ -1,0 +1,38 @@
+name: Mock-up pictures
+
+# Screenshots the mock-up pages under mockups/ and puts the pictures on the
+# mockup-shots branch. Runs only for the mock-up branch; nothing is deployed.
+on:
+  push:
+    branches: [mockups-v0.6.0]
+    paths: ["mockups/**", ".github/workflows/mockups.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chromium and fonts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-roboto
+          cd mockups/v0.6.0 && npm install --no-audit --no-fund --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Screenshots
+        run: sh scripts/build-web.sh dist && node mockups/v0.6.0/shoot.mjs "$PWD/shots"
+      - name: Push pictures to mockup-shots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd shots
+          git init -q -b mockup-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Mock-up pictures from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mockup-shots
