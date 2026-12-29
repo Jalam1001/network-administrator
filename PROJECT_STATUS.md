@@ -10,7 +10,7 @@ Phase 1 (v0.4.0) was approved and published by Javed on 29 December 2026, after 
 
 Phase 2 (Network Topology, v0.5.0) is being built on branch v0.5.0. Javed approved the ten mock-ups on 29 December 2026 (pictures in the project files, v0.5.0-mockups) and set the scope: "No netbird here. Its strictly local area network." So scans stay limited to private, link-local and loopback addresses, as in v0.4.0; NetBird and other VPN overlays (100.64.0.0/10) stay out of reach until Phase 8, VPN Management (v0.11.0).
 
-Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Exact next task: test APK on the apk-drop branch for Javed, then the publish link. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
+Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Javed tested the test APK (build 224dbb3) and the web app on the OnePlus 8 Pro and the Galaxy S26 on 29 December, 20:50 UTC: "Ok tested works on both phones". Exact next task: Javed publishes v0.5.0 from the short release link. Phase 3 (Device Inventory, v0.6.0) starts only after his go-ahead. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
 
 ## Audit of the existing project (28 December 2026)
 

@@ -1,6 +1,6 @@
 # Verification report, v0.5.0 (Phase 2 of MASTER_PRD.md, Network Topology)
 
-Build: branch v0.5.0, 29 December 2026, CI run 52600309561 (commit ebf75e2). Every check below passed in that run unless marked otherwise. The main build after the merge repeats all of them and adds the live-site checks and the test APK. Emulator results are from Android emulators, not physical devices. Physical-device steps are in docs/ACCEPTANCE-TEST.md (T1 to T4 for Topology); they have not been done yet.
+Build: branch v0.5.0, 29 December 2026, CI run 52600309561 (commit ebf75e2). Every check below passed in that run unless marked otherwise. The main build after the merge repeats all of them and adds the live-site checks and the test APK. Emulator results are from Android emulators, not physical devices. On 29 December 2026 (20:50 UTC) Javed tested the test APK (build 224dbb3, SHA-256 cfb5fe67a767567316891c0abb33a4101b93162482e50301153ef7f4869368a3) and the web app on his two phones, the OnePlus 8 Pro and the Galaxy S26: "Ok tested works on both phones". See Physical devices below.
 
 Scope set by Javed (29 December): "No netbird here. Its strictly local area network." Scans stay limited to private, link-local and loopback addresses, as in v0.4.0. A VPN network that Discovery scanned is drawn like any other network; no VPN overlay range (NetBird 100.64.0.0/10) is scanned. VPN work is Phase 8 (v0.11.0).
 
@@ -60,9 +60,16 @@ Emulators: sdk_gphone64_x86_64, Android 13 (API 33) with WebView and Chrome 109.
 | Memory after the UI run | | TOTAL PSS 76.4 MB (API 33), 59.0 MB (API 35) | measured (emulator) |
 | Full scan through the screen, 10.0.2.0/24 | | 14.1 s (API 33), 15.4 s (API 35) | measured (emulator) |
 
-## Not tested
+## Physical devices
 
-Physical devices: acceptance steps T1 to T4 (Topology) and A1 to A9 on the Galaxy S26, OnePlus 8 Pro and Tab A9. Export on Android goes through the system save dialog, which the automated tests do not press. Computers with the agent (Windows 10, WSL2, Kali): NOT TESTED.
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Test APK 224dbb3 and the web app on the OnePlus 8 Pro and the Galaxy S26 (Javed, 29 December 2026) | works | his words: "Ok tested works on both phones" | PASS (hardware) |
+| Which steps he tried | | he did not list them; his report covers the app and the web app working on both phones | |
+| Export on a phone (Android's save dialog), snapshot comparison over time (T3), Export as HTML (T4) | | not mentioned in his report | NOT TESTED on a phone |
+| Tab A9, and computers with the agent (Windows 10, WSL2, Kali) | | | NOT TESTED |
+
+The release is built from main after this report was added; it differs from the tested build 224dbb3 only in this file and PROJECT_STATUS.md (no code, web or Android change), as in v0.4.0. The build id in the header will be the release commit.
 
 ## Open defects
 
