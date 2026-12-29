@@ -24,7 +24,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q fonts-roboto
           cd mockups/v0.5.0 && npm install --no-audit --no-fund --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - name: Screenshots
-        run: node mockups/v0.5.0/shoot.mjs "$PWD/shots"
+        run: node mockups/v0.5.0/shoot.mjs "$PWD/shots" && node mockups/v0.5.0/shoot-app.mjs "$PWD/shots"
       - name: Push pictures to mockup-shots
         env:
           GH_TOKEN: ${{ github.token }}
