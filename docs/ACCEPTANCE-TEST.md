@@ -107,6 +107,24 @@ Snapshot, Save snapshot. Later, scan again in Discovery, come back, tap Compare.
 
 Export, Export as HTML. Expected: Android asks where to save; the file opens in a browser and shows the map and a device table.
 
+## Device Inventory, v0.6.0 (one phone is enough)
+
+### I1. Upgrade from v0.5.0
+
+Install network-administrator-v0.6.0.apk over v0.5.0. Expected: it installs as an update, the header says v0.6.0, Network Discovery and Topology still show your last scan, and 3 Device Inventory lists the devices of that scan, none marked New.
+
+### I2. A new scan
+
+Scan in Discovery. Expected: the message says how many new devices were added to Device Inventory (if any). In Inventory, a device that was there before shows Online; one that is gone shows Offline; a device you just connected shows New and the banner counts it.
+
+### I3. Your label and notes
+
+Tap a device, Edit, give it a label and a note, Save. Expected: the list shows your label; Search finds it by the note; it is still there after closing and opening the app, and after another scan.
+
+### I4. Export and Show in Topology
+
+Export, Export as CSV. Expected: Android asks where to save; the file opens in a spreadsheet with one row per device. In a device's record, Show in Topology opens the map with that device picked.
+
 ## Web app and PWA (any device)
 
 ### W1. Web app
