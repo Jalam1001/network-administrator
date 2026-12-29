@@ -1,6 +1,6 @@
 # Verification report, v0.6.0 (Phase 3 of MASTER_PRD.md, Device Inventory)
 
-Build: branch v0.6.0, 29 December 2026, CI run 52627904532. Every check below passed in that run unless marked otherwise. The main build after the merge repeats all of them and adds the live-site checks and the test APK. Emulator results are from Android emulators, not physical devices. Physical-device results are added when Javed has tried the test APK.
+Build: branch v0.6.0, 29 December 2026, CI run 52627904532. Every check below passed in that run unless marked otherwise. The main build after the merge repeats all of them and adds the live-site checks and the test APK. Emulator results are from Android emulators, not physical devices. On 29 December 2026 (23:43 UTC) Javed tried the test APK: "Ok this wirked". See Physical devices below.
 
 Approvals: menu map, 29 December 22:08 UTC ("Go ahead do the next 2 one after another", answering the menu map and the phase list: Inventory, then Diagnostics). Mock-ups (13 pictures taken from the real web app with made-up sample data, in the project files, v0.6.0-mockups): 22:30 UTC, "Good". Scope as for v0.5.0: strictly local area network.
 
@@ -69,8 +69,12 @@ The WASM core is stored uncompressed in the APK so WebView can stream it; the si
 
 | Check | Expected | Actual | Result |
 |---|---|---|---|
-| Test APK on the OnePlus 8 Pro and the Galaxy S26 (Javed) | works | waiting for his try | NOT TESTED yet |
+| Test APK (build a21b029, 561,641 bytes, SHA-256 aa629ca8eeebcf67a648fb122ceb18472d14330d6f37ef8c876e55292c5f461d) on his phone (Javed, 29 December 2026, 23:43 UTC) | works | his words: "Ok this wirked" | PASS (hardware) |
+| Which steps he tried, and on which phone | | he did not list them | |
+| Upgrade over v0.5.0 on a phone (I1), New after a later scan (I2), label and notes (I3), Export and Show in Topology (I4) | | not mentioned in his report | NOT TESTED on a phone |
 | Tab A9, and computers with the agent (Windows 10, WSL2, Kali) | | | NOT TESTED |
+
+The release is built from main after this report was added; it differs from the tested build a21b029 only in this file and PROJECT_STATUS.md (no code, web or Android change). The build id in the header will be the release commit.
 
 ## Open defects
 
