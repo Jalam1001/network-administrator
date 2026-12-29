@@ -12,8 +12,10 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Base64
 import android.util.Log
 import io.github.jalam1001.netadmin.host.ActionRunner
@@ -42,7 +44,10 @@ import javax.net.ssl.SSLContext
  * When the user allows other devices (off by default, in the app's menu), it
  * also serves https on this phone's network addresses, port 47124, with a
  * certificate made on the phone ([CertMaker]); other devices pair with the
- * 6-digit code the app and the notification show ([Pairing]).
+ * 6-digit code the app and the notification show ([Pairing]). While they
+ * are allowed, the service keeps the CPU and Wi-Fi awake: with the screen
+ * off a phone otherwise sleeps, and the other device loses the server
+ * partway through a scan.
  */
 class AgentService : Service() {
     companion object {
@@ -85,6 +90,11 @@ class AgentService : Service() {
             if (running) start(ctx)
         }
 
+        /** A new pairing code (devices already paired stay paired). */
+        fun newCode(ctx: Context) {
+            live?.pairing?.newCode()
+        }
+
         /** Forget every paired device; each must pair again with a new code. */
         fun forgetPaired(ctx: Context) {
             val s = live
@@ -102,11 +112,13 @@ class AgentService : Service() {
                     for (a in ni.inetAddresses) {
                         if (a !is Inet4Address || a.isLoopbackAddress || a.isLinkLocalAddress) continue
                         if (!a.isSiteLocalAddress && !a.hostAddress.orEmpty().startsWith("100.")) continue
+                        // Mobile data addresses are the carrier's, never reachable by other devices: left out.
+                        if (ni.name.startsWith("rmnet") || ni.name.startsWith("ccmni") || ni.name.startsWith("v4-rmnet")) continue
                         val rank = when {
                             ni.name.startsWith("wlan") -> 0
                             ni.name.startsWith("eth") -> 1
-                            ni.name.startsWith("rmnet") || ni.name.startsWith("ccmni") -> 3
-                            else -> 2
+                            ni.name.startsWith("ap") || ni.name.startsWith("swlan") -> 2 // the phone's own hotspot
+                            else -> 3 // VPNs such as NetBird or WireGuard
                         }
                         out.add(rank to a.hostAddress!!)
                     }
@@ -122,6 +134,8 @@ class AgentService : Service() {
     @Volatile private var pairing: Pairing? = null
     private var cert: X509Certificate? = null
     private var netCallback: ConnectivityManager.NetworkCallback? = null
+    private var wake: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -171,9 +185,11 @@ class AgentService : Service() {
             lanError = "This phone has no network address right now. Connect to Wi-Fi."
             return
         }
-        val c = cert
-        if (lanServer?.running == true && c != null && CertMaker.names(c).containsAll(addrs)) {
+        if (lanServer?.running == true) {
+            // The server listens on every address, so a new network needs no restart, and the certificate
+            // stays the same: a browser that already trusts it keeps working.
             lanAddress = "https://${addrs[0]}:${AgentServer.LAN_PORT}"
+            lanError = null
             return
         }
         stopLan()
@@ -192,6 +208,7 @@ class AgentService : Service() {
             pairedCount = p.paired
             lanError = null
             watchNetwork()
+            stayAwake(true)
         } catch (e: Exception) {
             Log.w("NetAdminServer", "network server", e)
             lanError = if (e is IOException) "Port ${AgentServer.LAN_PORT} is already in use on this phone." else "The network server could not start: ${e.message}"
@@ -212,12 +229,11 @@ class AgentService : Service() {
                 val k = KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, pw) } }
                 val c = k.getCertificate("server") as X509Certificate
                 c.checkValidity()
-                known += CertMaker.names(c).filter { it.first().isDigit() }
-                if (CertMaker.names(c).containsAll(addrs)) ks = k
+                // Kept for as long as it is valid, whatever the addresses: each browser trusts this one certificate.
+                ks = k
             } catch (_: Exception) {}
         }
         if (ks == null) {
-            // Keep the addresses the old certificate had too, so moving between known networks keeps one certificate.
             val all = (known + addrs + "127.0.0.1").toList().takeLast(16)
             val made = CertMaker.make(all).keyStore(pw)
             file.outputStream().use { made.store(it, pw) }
@@ -230,7 +246,26 @@ class AgentService : Service() {
         return ssl to (store.getCertificate("server") as X509Certificate)
     }
 
+    /** CPU and Wi-Fi stay awake while other devices may connect (released when the switch or the server goes off). */
+    private fun stayAwake(on: Boolean) {
+        if (on) {
+            if (wake == null) wake = getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "netadmin:lan-server")?.apply { setReferenceCounted(false); acquire() }
+            if (wifiLock == null) {
+                val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+                    ?.createWifiLock(mode, "netadmin:lan-server")?.apply { setReferenceCounted(false); acquire() }
+            }
+        } else {
+            try { wake?.release() } catch (_: Exception) {}
+            try { wifiLock?.release() } catch (_: Exception) {}
+            wake = null
+            wifiLock = null
+        }
+    }
+
     private fun stopLan() {
+        stayAwake(false)
         lanServer?.stop()
         lanServer = null
         lanAddress = null
@@ -267,7 +302,7 @@ class AgentService : Service() {
     private fun text(withCode: Boolean): String = when {
         !running -> lastError ?: "Stopped."
         lanAddress != null -> "Running on this phone and on your network at $lanAddress." + (if (withCode) " Pairing code: $lanCode." else "") +
-            " Open the web app in your browser; on this phone it connects by itself."
+            " The phone stays awake while other devices are allowed."
         lanError != null -> "Running on this phone. ${lanError}"
         else -> "Running on this phone. Open the web app in your browser; it connects by itself."
     }

@@ -19,9 +19,10 @@ class MemoryTokenStore : TokenStore {
  * Pairing for other devices on the network. The phone shows a 6-digit code;
  * a page that sends the right code gets a long random token, which it sends
  * with every later request. Only a SHA-256 hash of each token is kept. The
- * code changes after each pairing and after [MAX_TRIES] wrong tries, so
- * guessing it is not practical: after that pairing also waits [LOCK_MS]
- * before it takes another try.
+ * code stays the same, so several devices can pair with it, until the user
+ * asks for a new one, forgets the paired devices, or [MAX_TRIES] wrong
+ * codes are tried; then it changes and pairing waits [LOCK_MS] before it
+ * takes another try, so guessing it is not practical.
  */
 class Pairing(private val store: TokenStore, private val random: SecureRandom = SecureRandom(), private val clock: () -> Long = System::currentTimeMillis) {
     companion object {
@@ -33,18 +34,18 @@ class Pairing(private val store: TokenStore, private val random: SecureRandom = 
     /** True while pairing waits after too many wrong codes. */
     val locked: Boolean get() = clock() < lockedUntil
 
-    @Volatile var code: String = newCode()
+    @Volatile var code: String = randomCode()
         private set
     private var wrong = 0
     /** Called with the new code whenever it changes, so the app can show it. */
     var onCodeChanged: ((String) -> Unit)? = null
 
-    private fun newCode() = "%06d".format(random.nextInt(1_000_000))
+    private fun randomCode() = "%06d".format(random.nextInt(1_000_000))
 
     private fun hash(token: String) = MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun rotate() {
-        code = newCode()
+        code = randomCode()
         wrong = 0
         onCodeChanged?.invoke(code)
     }
@@ -62,11 +63,15 @@ class Pairing(private val store: TokenStore, private val random: SecureRandom = 
         }
         val t = ByteArray(32).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
         store.save(store.load() + hash(t))
-        rotate()
+        wrong = 0
         return t
     }
 
     fun valid(token: String?): Boolean = token != null && token.length == 64 && hash(token) in store.load()
+
+    /** A new code at the user's request; devices already paired stay paired. */
+    @Synchronized
+    fun newCode() = rotate()
 
     @Synchronized
     fun forgetAll() {

@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 const [cert, key, dist, port, agent, firstCode, bind = "127.0.0.1"] = process.argv.slice(2);
 let code = firstCode;
 const tokens = new Set();
+let healthDelay = 0; // test control: how slow health answers, as a busy phone might be
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml",
   ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const allowed = (o, host) => !o || o === "https://jalam1001.github.io" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) || o === `https://${host}`;
@@ -38,7 +39,9 @@ https.createServer({ cert: readFileSync(cert), key: readFileSync(key) }, async (
   for await (const c of req) body += c;
   const token = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
   const paired = tokens.has(token);
+  if (url.pathname === "/api/test-slow-health") { healthDelay = Number(url.searchParams.get("ms") ?? 0); return json(200, { ok: true, healthDelay }); }
   if (url.pathname === "/api/health") {
+    if (healthDelay) await new Promise((r) => setTimeout(r, healthDelay));
     const h = await (await fetch(agent + "/api/health")).json();
     return json(200, { ...h, server: "android", lan: true, paired });
   }
@@ -47,7 +50,6 @@ https.createServer({ cert: readFileSync(cert), key: readFileSync(key) }, async (
     if (given !== code) return json(403, { ok: false, error: "wrong_code" });
     const t = randomBytes(32).toString("hex");
     tokens.add(t);
-    code = String(Number(code) + 1).padStart(6, "0"); // a new code after each pairing, like the phone
     return json(200, { ok: true, token: t });
   }
   if (!paired) return json(401, { ok: false, error: "not_paired" });

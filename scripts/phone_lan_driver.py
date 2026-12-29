@@ -10,8 +10,11 @@ On a running emulator with the release APK freshly installed:
   3. the page the phone serves itself: its address is filled in; enter the
      code, connect, scan;
   4. another page (OTHER_URL: the build on localhost, or the live github.io
-     page) pairs with the next code and connects;
-  5. turning Allow other devices off sends that page back to view-only.
+     page) pairs with the same code (it stays until the app gives a new one);
+  5. a second phone, played from the test machine, pairs and runs a full
+     scan batch while this phone's screen is off and Android puts it in
+     light idle: health must keep answering (tests/js/lan-soak.mjs);
+  6. turning Allow other devices off sends that page back to view-only.
 
 Chrome is read through its DevTools socket where it hides the page from the
 accessibility tree (see tests/js/cdp-page.mjs). The certificate warning is a
@@ -182,18 +185,12 @@ def main():
     log(f"scan through the network server finished after {time.time() - t0:.1f} s: " + re.search(r"Scan complete[^\n]*", t).group(0))
     u.shot("lan-06-phone-page-scan.png")
 
-    # 4. Another page pairs with the next code.
-    new_code = None
-    end = time.time() + 10
-    while time.time() < end:
-        m = re.search(r"Pairing code: (\d{6})", note_text())
-        if m and m.group(1) != code:
-            new_code = m.group(1)
-            break
-        time.sleep(1)
-    log(f"the code changed after pairing: {new_code is not None}")
-    if not new_code:
-        raise RuntimeError("the pairing code did not change after a pairing")
+    # 4. Another page pairs with the same code.
+    m = re.search(r"Pairing code: (\d{6})", note_text())
+    new_code = m.group(1) if m else None
+    log(f"the code stayed the same after a pairing: {new_code == code}")
+    if new_code != code:
+        raise RuntimeError(f"the pairing code changed after a pairing ({code} to {new_code})")
     okey = urlparse(OTHER).netloc
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", OTHER, CHROME)
     wait_page(okey, lambda x: "Network Discovery" in x, 40, f"the page at {OTHER}")
@@ -201,12 +198,31 @@ def main():
     # shows no address box; pair it the way the box's button does, from this other origin, to test that path.
     time.sleep(3)
     r = cdp(okey, "eval", f"window.__netadmin.pairLan({host!r}, {new_code!r}).then(ok => ({{ ok, lan: window.__netadmin.host.lan === true, base: window.__netadmin.host.base }}))")
-    log(f"{OTHER} paired with the phone's https server using the next code (from the other origin): {r.strip() if r else r}")
+    log(f"{OTHER} paired with the phone's https server using the same code (from the other origin): {r.strip() if r else r}")
     if not r or '"lan":true' not in r:
         raise RuntimeError(f"{OTHER} did not pair with the phone server")
     u.shot("lan-07-other-page-connected.png")
 
-    # 5. Allow other devices off: that page leaves the network server.
+    # 5. A second phone scans while this phone's screen is off and Android idles it.
+    adb("forward", "tcp:47125", "tcp:47124", check=False)
+    adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_SLEEP", check=False)
+    adb("shell", "dumpsys", "battery", "unplug", check=False)
+    log("screen off, on battery: " + adb("shell", "dumpsys", "deviceidle", "force-idle", "light", check=False).strip()[:120])
+    soak = subprocess.run(["node", os.path.join(os.path.dirname(CDP), "lan-soak.mjs"), "https://127.0.0.1:47125", code, "75", host.split(":")[0].rsplit(".", 1)[0] + "."],
+                          capture_output=True, text=True, timeout=400)
+    for line in soak.stdout.strip().splitlines():
+        log("second phone: " + line)
+    held = adb("shell", "dumpsys", "power", check=False)
+    log("wake lock held by the server while other devices are allowed: " + str("netadmin:lan-server" in held))
+    adb("shell", "dumpsys", "deviceidle", "unforce", check=False)
+    adb("shell", "dumpsys", "battery", "reset", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    adb("shell", "wm", "dismiss-keyguard", check=False)
+    if soak.returncode != 0:
+        raise RuntimeError("the second phone lost the server while this phone's screen was off")
+
+    # 6. Allow other devices off: that page leaves the network server.
     app_menu()
     tap_menu("ps-lan", "Allow other devices")
     time.sleep(2)

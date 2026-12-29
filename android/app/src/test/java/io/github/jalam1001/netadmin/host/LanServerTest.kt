@@ -105,15 +105,20 @@ class LanServerTest {
         assertEquals(401, call("GET", "/api/host", mapOf("Authorization" to "Bearer " + "0".repeat(64))).status)
     }
 
-    @Test fun theRightCodeGivesATokenThatWorksAndTheCodeChanges() {
+    @Test fun theRightCodeGivesATokenThatWorksAndTheCodeStays() {
         val first = pairing.code
         assertEquals(403, pair(if (first == "000000") "000001" else "000000").status)
         val r = pair(first)
         assertEquals(200, r.status)
         val token = JSONObject(r.body).getString("token")
         assertEquals(64, token.length)
-        assertNotEquals("the code changes after it is used", first, pairing.code)
-        assertEquals(403, pair(first).status)
+        assertEquals("the code stays the same after a pairing", first, pairing.code)
+        val second = pair(first)
+        assertEquals("a second device pairs with the same code", 200, second.status)
+        assertNotEquals(token, JSONObject(second.body).getString("token"))
+        pairing.newCode()
+        assertNotEquals("New code gives a new code", first, pairing.code)
+        assertEquals("the old code no longer pairs", 403, pair(first).status)
         val auth = mapOf("Authorization" to "Bearer $token")
         assertEquals(200, call("GET", "/api/host", auth).status)
         assertTrue(JSONObject(call("GET", "/api/health", auth).body).getBoolean("paired"))
@@ -132,6 +137,37 @@ class LanServerTest {
         assertEquals("pairing waits after too many wrong codes", 429, pair(pairing.code).status)
         now += Pairing.LOCK_MS + 1
         assertEquals(200, pair(pairing.code).status)
+    }
+
+    /** Phone 2 polls health every few seconds while a long scan streams: health must stay quick. */
+    @Test fun healthStaysQuickDuringALongScan() {
+        val token = JSONObject(pair(pairing.code).body).getString("token")
+        val slow = object : AgentHandler {
+            override fun hostInfo() = JSONObject()
+            override fun run(actions: JSONArray, onResult: (JSONObject) -> Unit) {
+                Thread { for (i in 0 until actions.length()) { Thread.sleep(40); onResult(JSONObject().put("id", i).put("ok", true)) } }.start()
+            }
+            override fun cancel(ids: JSONArray) {}
+        }
+        server.stop()
+        val kmf = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm()).apply { init(made.keyStore(pw), pw) }
+        val ssl = SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, null) }
+        server = AgentServer(slow, "0.4.0", port = 0, lan = AgentServer.Lan(ssl, pairing))
+        server.start()
+        port = server.boundPort
+        val auth = mapOf("Authorization" to "Bearer $token")
+        val actions = JSONArray().apply { for (i in 0 until 150) put(JSONObject().put("id", i).put("kind", "reach")) }
+        val scan = Thread { call("POST", "/api/run", auth, JSONObject().put("actions", actions).toString()) }.apply { start() }
+        var worst = 0L
+        repeat(12) {
+            val t = System.nanoTime()
+            val h = call("GET", "/api/health", auth)
+            worst = maxOf(worst, (System.nanoTime() - t) / 1_000_000)
+            assertTrue(JSONObject(h.body).getBoolean("paired"))
+            Thread.sleep(400)
+        }
+        scan.join(20_000)
+        assertTrue("health answered within 1.5 s during the scan (worst $worst ms)", worst < 1500)
     }
 
     @Test fun servesTheWebAppItself() {

@@ -99,6 +99,11 @@ async function lanChecks() {
     await p.click("#start-scan");
     await message(p, "Scan complete", 60000);
     check("network: a scan runs through the phone server", (await p.textContent("#scan-message")).includes("Scan complete"));
+    // A busy phone answers health slowly (4 s here): the page must not take that for a stopped server.
+    await p.evaluate(() => fetch("https://127.0.0.1:47124/api/test-slow-health?ms=4000").then((r) => r.json()));
+    await new Promise((r) => setTimeout(r, 12000));
+    check("network: a slow answer from a busy phone is not taken for a stopped server", (await p.evaluate(() => window.__netadmin.host.lan === true)));
+    await p.evaluate(() => fetch("https://127.0.0.1:47124/api/test-slow-health?ms=0").then((r) => r.json()));
     await p.screenshot({ path: `${OUT}/web-10-lan-connected.png`, fullPage: true });
     await p.reload();
     await ready(p);
@@ -118,10 +123,14 @@ async function lanChecks() {
     await p.goto("https://127.0.0.1:47124/#/m/discovery");
     await ready(p);
     check("network: the page served by the phone fills in its own address", (await p.inputValue("#lan-address")) === "127.0.0.1:47124");
-    await p.fill("#lan-code", "314160");
+    const card = await p.textContent("#network-card");
+    check("network: the page served by the phone shows only pairing, not the Start or Download the server buttons",
+      (await p.locator("#start-server, #download-server, #agent-connect").count()) === 0 && card.includes("comes from the phone"));
+    await p.screenshot({ path: `${OUT}/web-11-lan-phone-page.png`, fullPage: true });
+    await p.fill("#lan-code", "314159");
     await p.click("#lan-connect");
     await until(p, () => window.__netadmin.host.lan === true, 15000);
-    check("network: the page served by the phone pairs with the next code (the code changes after each pairing)", true);
+    check("network: a second browser pairs with the same code (it stays until the app gives a new one)", true);
     await ctx.close();
   } finally {
     mock.kill();

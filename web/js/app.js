@@ -88,7 +88,9 @@ function phoneServerHtml(st) {
   if (st.lanAddress) {
     h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
       <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
-      <p class="small menu-note">Pairing code</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p>
+      <p class="small menu-note">Pairing code (stays the same until you ask for a new one)</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p>
+      <button type="button" role="menuitem" data-action="ps-newcode">New pairing code</button>
+      <p class="small menu-note">While other devices are allowed, the phone stays awake so they can reach it. Turn this off when you are done.</p>
       <p class="small menu-note">The first time, the browser warns that it does not know this phone's certificate. That is expected: the certificate was made on this phone. Choose Advanced, then Proceed. To be sure it is this phone, its certificate's SHA-256 fingerprint is:</p>
       <p class="small menu-note mono menu-fp" id="ps-fingerprint">${esc(st.lanFingerprint ?? "")}</p>
       <button type="button" role="menuitem" data-action="ps-forget">Forget paired devices (${st.paired ?? 0})</button>`;
@@ -120,6 +122,9 @@ function showOverflow(open) {
   } else m.hidden = true;
   $("#more-button").setAttribute("aria-expanded", String(open));
 }
+
+/** True when this page was opened from the phone server itself (https://<phone>:47124). */
+export const servedByPhone = () => location.protocol === "https:" && location.port === String(LAN_PORT);
 
 /** The phone server this page should use: the paired one, or the phone that served this page. */
 export function lanBase() {
@@ -224,15 +229,28 @@ export async function connectAgent({ quiet = false } = {}) {
 /** A browser looks for the local server every few seconds while the page is visible,
  * connects as soon as it answers, and goes back to view-only if it stops. */
 let watching = false;
+let missed = 0;
 async function watchAgent() {
   if (watching || app.host.kind === "android") return;
   watching = true;
   try {
     if (app.host.kind === "agent") {
-      try { await app.host.connect(2000); } catch {
+      // A phone on the network can be slow to answer while it scans: wait longer for it, and give up
+      // only after two missed checks in a row, so a slow answer is not taken for a stopped server.
+      try { await app.host.connect(app.host.lan ? 8000 : 2500); missed = 0; } catch (e) {
+        if (++missed < 2 && e.code !== "not_paired") return;
+        missed = 0;
+        if (e.code === "not_paired") {
+          const s = savedLan();
+          if (s) saveLan({ base: s.base });
+          app.lanError = { text: "The phone server no longer knows this browser (its paired devices were forgotten). Enter the pairing code again." };
+        }
+        const wasLan = app.host.lan;
         app.host = new BrowserHost();
         app.agentState = "lost";
-        app.agentError = "The local server stopped. This page goes back to view-only and connects again when the server is back.";
+        app.agentError = wasLan
+          ? "The phone stopped answering (its server stopped, Allow other devices was turned off, or it left this Wi-Fi). This page goes back to view-only and connects again when the phone is back."
+          : "The local server stopped. This page goes back to view-only and connects again when the server is back.";
         await app.refreshNetworks();
       }
       return;
@@ -408,6 +426,7 @@ async function start() {
     }
     else if (b.dataset.action === "ps-toggle") { b.disabled = true; await refreshPhoneServer(b.textContent.startsWith("Stop") ? "stop" : "start"); }
     else if (b.dataset.action === "ps-forget") { b.disabled = true; await refreshPhoneServer("forget"); }
+    else if (b.dataset.action === "ps-newcode") { b.disabled = true; await refreshPhoneServer("newcode"); }
     else if (b.dataset.action === "agent-on") { b.disabled = true; b.textContent = "Connecting…"; await connectAgent(); showOverflow(true); }
   };
   window.addEventListener("hashchange", route);

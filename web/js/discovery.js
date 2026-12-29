@@ -2,7 +2,7 @@
 // interpreted by the WASM core (scan.* operations) and executed by the host;
 // this file only shows state and passes on taps. Same behaviour as v0.3.0,
 // plus a Network drop-down for devices with more than one network.
-import { app, esc, connectAgent, pairLan, lanBase } from "./app.js";
+import { app, esc, connectAgent, pairLan, lanBase, servedByPhone } from "./app.js";
 import { svgIcon } from "./icons.js";
 import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
@@ -87,6 +87,13 @@ function lanPanel() {
 
 function networksCard() {
   const nets = app.info.networks ?? [];
+  if (!app.host.canScan && servedByPhone()) {
+    // Opened from the phone server itself: the only thing to do here is pair with that phone.
+    return `<section class="card" id="network-card"><h2>Networks on the phone</h2>
+      <p>This page comes from the phone with the Network Administrator app. Enter the pairing code the app shows to scan through it.</p>
+      ${app.agentState === "lost" ? `<p class="note bad" id="agent-error">The phone stopped answering. This page connects again when it is back (check that the server runs and Allow other devices is on).</p>` : ""}
+      ${lanPanel()}</section>`;
+  }
   if (!app.host.canScan) {
     const st = app.agentState;
     const downloaded = localStorage.getItem(DOWNLOADED) === "1";

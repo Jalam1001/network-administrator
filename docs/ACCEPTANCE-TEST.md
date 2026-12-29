@@ -79,7 +79,9 @@ On the phone with the app: open the app, tap the three dots (More options). Unde
 
 On another device on the same Wi-Fi (computer, tablet or second phone): open the address in its browser. Expected: a warning that the connection is not private (the certificate was made on the phone, so the browser does not know it). Choose Advanced, then Proceed. The web app opens from the phone, with the phone's address already filled in under Use a phone on your network. Enter the pairing code and tap Connect to the phone. Expected: the phone's networks appear; run a scan (steps A4 and A5).
 
-Then open https://jalam1001.github.io/network-administrator/app/ on that device, Network Discovery: enter the address and the new code the app shows now (it changes after each pairing), tap Connect to the phone. If the browser asks whether the page may reach devices on your local network, choose Allow and note the wording. Expected: connected. Close and reopen the page: it connects by itself.
+Then open https://jalam1001.github.io/network-administrator/app/ on that device, Network Discovery: enter the address and the same code, tap Connect to the phone. If the browser asks whether the page may reach devices on your local network, choose Allow and note the wording. Expected: connected. Close and reopen the page: it connects by itself.
+
+Run a full scan from the other device while the phone with the app lies with its screen off. Expected: the scan finishes and the page stays connected; the pairing code on the phone stays the same.
 
 On the phone, turn off Allow other devices. Expected: the other device's page goes back to view-only within a few seconds.
 

@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * Requests: hostInfo, run {actions}, cancel {ids}, saveFile {name, mime, text},
  * legacy (v0.3.0 saved result), appInfo, server {cmd: status | start |
- * stop | lan (on) | forget}: the phone server and its switch for other
+ * stop | lan (on) | newcode | forget}: the phone server and its switch for other
  * devices, answered with the server's state.
  */
 class HostBridge(private val activity: MainActivity, private val main: Handler) : WebViewCompat.WebMessageListener {
@@ -73,6 +73,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
             "stop" -> AgentService.stop(ctx)
             "lan" -> AgentService.setLanAllowed(ctx, req.optBoolean("on", false))
             "forget" -> AgentService.forgetPaired(ctx)
+            "newcode" -> AgentService.newCode(ctx)
         }
         // The service starts and stops on its own thread: answer once it has.
         val wait = if (req.optString("cmd") == "status") 0L else 900L
