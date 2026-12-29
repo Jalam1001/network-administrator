@@ -57,3 +57,18 @@
 .tab3 .side { position: sticky; top: 80px; }
 .main.wide { max-width: none; }
 body.static { overflow: hidden; }
+/* Phone toolbar (revision 2): three equal buttons, label under the icon. */
+.caret { display: inline-block; }
+.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tgrid .btn { flex-direction: column; gap: 2px; min-height: 64px; padding: 6px 4px; font-size: 16px; }
+.tgrid .btn .caret::after { display: inline-block; width: 7px; height: 7px; border-width: 0 2.5px 2.5px 0; margin-left: 6px; transform: rotate(45deg) translateY(-3px); }
+.tgrid .btn span.lbl { display: inline-flex; align-items: center; }
+.row2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row2 .seg button { padding: 0 12px; }
+.row2 .zoom button { width: 48px; }
+.legend-strip { display: grid; gap: 2px; padding: 4px 2px; }
+.legend-strip .check { min-height: 44px; align-items: center; font-size: 16px; }
+.legend-strip .check input { margin: 0; }
+.mapframe.bleed { margin: 0 -10px; padding: 4px; }
+.mock-tag { font-size: 14px; padding: 6px 10px; bottom: 8px; }
+.ctl { display: grid; gap: 12px; }
