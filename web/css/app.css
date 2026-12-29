@@ -219,7 +219,7 @@ dialog::backdrop { background: var(--scrim); }
 .menu-fp { font-size: 13px; word-break: break-all; }
 .menu-note.bad { color: var(--bad); font-weight: 600; }
 
-with the same colours, sizes and contrast rules; if approved they move there. */
+/* v0.5.0 Network Topology: toolbar, map, menus, details, list and comparison. */
 .row { display: flex; flex-wrap: nowrap; gap: 10px; align-items: end; }
 .row .field { flex: 1; min-width: 0; }
 .row select { text-overflow: ellipsis; }
