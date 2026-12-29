@@ -14,7 +14,7 @@ const scans = Object.fromEntries(latest.map((s) => [s.network.id, { ...s, savedA
 const snaps = [{ id: "s1", name: "Home, Monday", createdAt: Date.UTC(2026, 11, 28, 20, 5), scans: before }];
 const browser = await chromium.launch();
 async function open(vp, theme) {
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, bypassCSP: true }); // only for the Roboto font tag below
   await ctx.addInitScript(([a, b, t]) => {
     if (!localStorage.getItem("seeded")) { localStorage.setItem("netadmin.v1.scans", a); localStorage.setItem("netadmin.v1.snapshots", b); localStorage.setItem("seeded", "1"); }
     if (t) localStorage.setItem("netadmin.v1.settings", JSON.stringify({ theme: t }));
