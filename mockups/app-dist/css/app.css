@@ -219,9 +219,10 @@ dialog::backdrop { background: var(--scrim); }
 .menu-fp { font-size: 13px; word-break: break-all; }
 .menu-note.bad { color: var(--bad); font-weight: 600; }
 
-with the same colours, sizes and contrast rules; if approved they move there. */
-.row { display: flex; gap: 10px; align-items: end; }
-.row .field { flex: 1; }
+/* v0.5.0 Network Topology: toolbar, map, menus, details, list and comparison. */
+.row { display: flex; flex-wrap: nowrap; gap: 10px; align-items: end; }
+.row .field { flex: 1; min-width: 0; }
+.row select { text-overflow: ellipsis; }
 .caret::after { content: ""; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(45deg) translateY(-3px); margin-left: 2px; }
 .seg { display: inline-flex; border: 2px solid var(--primary); border-radius: 10px; overflow: hidden; }
 .seg button { min-height: 44px; padding: 0 16px; border: 0; background: var(--card); color: var(--primary); font-weight: 700; display: inline-flex; gap: 8px; align-items: center; }
@@ -291,7 +292,7 @@ with the same colours, sizes and contrast rules; if approved they move there. */
 .sheet { overflow-y: auto; }
 .tab3 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
 .tab3-main { display: grid; gap: 16px; min-width: 0; }
-.tab3 .side { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow-y: auto; }
+.tab3 .side { position: sticky; top: 80px; max-height: calc(100vh - 170px); overflow-y: auto; }
 .main.wide { max-width: 1400px; }
 .pop { position: fixed; }
 button.lrow { width: 100%; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); text-align: left; cursor: pointer; min-height: 56px; }

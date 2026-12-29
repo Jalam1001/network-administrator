@@ -3,7 +3,7 @@
 // the copy is used, so the installed app still opens. The
 // Android app does not use this: its files are inside the APK.
 const VERSION = "0.5.0";
-const BUILD = "e4d58c1"; // replaced by scripts/build-web.sh with the build's id
+const BUILD = "a2a79b9"; // replaced by scripts/build-web.sh with the build's id
 const CACHE = `netadmin-${VERSION}-${BUILD}`; // a new build gets a new cache; activate removes the old ones
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "css/app.css", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png",
