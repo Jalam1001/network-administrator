@@ -28,7 +28,8 @@ Emulators: sdk_gphone64_x86_64 (Pixel 6 profile), Android 13 (API 33) with WebVi
 | Real UI run of the release APK through adb and uiautomator: dashboard, a Planned module, system Back, Discovery, permission box, full scan, results, dark theme | completes, device cards shown | 4 devices on both | PASS (emulator) |
 | Crash log | no crash | no crash on both | PASS (emulator) |
 | GitHub Pages deploy and live-site check | landing page, web app at /app/, live WASM equals this build | landing 200 and mentions v0.4.0, /app/ 200, live WASM SHA-256 equals the build, manifest, service worker, icons and screenshots 200 | PASS |
-| Physical devices (S26, OnePlus 8 Pro, Tab A9, Windows 10, WSL2, Kali) | docs/ACCEPTANCE-TEST.md | | NOT TESTED |
+| Physical devices: OnePlus 8 Pro as the phone server, S26 as the other device (Javed, 29 December, build 9b581ab) | acceptance step A10 | see the network section below | PASS (hardware, A10 only) |
+| Physical devices: the other acceptance steps (A1 to A9) on the S26, OnePlus 8 Pro and Tab A9; Windows 10, WSL2 and Kali with the agent | docs/ACCEPTANCE-TEST.md | | NOT TESTED |
 
 Same emulator, same 10.0.2.0/24 range, full scan through the real screen: v0.3.0 took 18.2 s (API 35) and 15.5 s (API 33); v0.4.0 took 14.4 s and 14.2 s.
 
@@ -78,7 +79,8 @@ Certificate approach: a self-signed certificate made on the phone (CertMaker.kt:
 | A second phone (played from the test machine) runs a full 254-address scan batch while the phone's screen is off and Android holds it in light idle, checking health every 3 s | no missed check, scan finishes | 25 checks on each emulator, none failed, slowest 115 to 333 ms; 254 of 254 answers; the server's wake lock was held | PASS (emulator) |
 | Allow other devices turned off | the page stops using the phone, its https address stops answering | stopped within 0.2 to 1.9 s; "Failed to fetch" after | PASS (emulator) |
 | Live github.io page in the newest Chromium (161) reaching https on a private address (10.1.0.216, stand-in for the phone) | permission asked, then pairs and scans | the local-network permission reads "prompt"; Chromium refuses until it is allowed ("Permission was denied for this request to access the local address space"); after Allow, paired and "Scan complete: 4 devices" | PASS (stand-in) |
-| A real phone and a second device on a real Wi-Fi network | | | NOT TESTED (acceptance step A10) |
+| A real phone and a second device on a real Wi-Fi network (Javed, 29 December 14:12 UTC, test APK build 9b581ab: OnePlus 8 Pro running the server with Allow other devices on, S26 connected with the address, port and pairing code) | connects, the code stays the same, a scan of the local network finishes | connected; "the pairing code didn't change"; the scan "found all the devices": 7 on both phones | PASS (hardware) |
+| First two-phone test (28 December, build c12e354) | as above | phone 2 lost the server partway through a scan and phone 1's code changed; fixed in 9b581ab (see Open defects) | FAIL, fixed |
 
 What Javed will see the first time on each other device: the certificate warning above (Chrome; other browsers word it their own way), and on newer Chrome a question whether the page may reach devices on the local network. The emulator images' Chrome (109, 124) does not ask the second question; Chromium 161 does.
 
