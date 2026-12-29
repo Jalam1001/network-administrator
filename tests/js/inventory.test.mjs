@@ -78,6 +78,8 @@ test("details: every value tagged, manufacturer unavailable, history newest firs
   const rows = d.sections.flatMap((s) => s.rows);
   for (const r of rows) assert.ok(["verified", "inferred", "unavailable", "yours"].includes(r.tag), JSON.stringify(r));
   assert.equal(rows.find((r) => r.label === "Manufacturer").tag, "unavailable");
+  assert.ok(!rows.some((r) => r.label === "Your label"), "no label row until one is set");
+  assert.equal(rows.find((r) => r.label === "Other names").value, "nas-old.lan (Reverse DNS)");
   assert.equal(rows.find((r) => r.label === "Matched by").value, "IP address only");
   assert.equal(d.kind.tag, "inferred");
   assert.ok(d.history[0].at >= d.history.at(-1).at);

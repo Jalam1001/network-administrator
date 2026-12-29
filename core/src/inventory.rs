@@ -787,28 +787,31 @@ pub fn details(inv: &Inventory, id: &str) -> Value {
         }
     });
     let other_names: Vec<String> = r.names.iter().skip(1).map(|(n, s)| format!("{n} ({s})")).collect();
-    let identity = vec![
-        kv("Your label", Some(r.label.clone()).filter(|l| !l.trim().is_empty()), "yours", None, None),
-        kv("Hostname", r.names.first().map(|(n, _)| n.clone()), "verified", r.names.first().map(|(_, s)| s.clone()), None),
-        kv("Other names", Some(other_names.join(", ")), "verified", None, None),
+    let mut identity = Vec::new();
+    if !r.label.trim().is_empty() {
+        identity.push(kv("Your label", Some(r.label.clone()), "yours", None, None));
+    }
+    identity.extend([kv("Hostname", r.names.first().map(|(n, _)| n.clone()), "verified", r.names.first().map(|(_, s)| s.clone()), None)]);
+    if !other_names.is_empty() {
+        identity.push(kv("Other names", Some(other_names.join(", ")), "verified", None, None));
+    }
+    identity.extend([
         kv("MAC address", r.mac.clone(), "verified", r.mac_source.clone(), mac_note.or_else(|| Some("No method returned a MAC address. Android apps cannot read the neighbor table.".into()))),
-        obj(vec![("label", "Manufacturer".into()), ("value", "Unavailable".into()), ("tag", "unavailable".into()), ("source", Value::Null), ("note", MANUFACTURER_NOTE.into())]),
-    ];
-    let network = vec![
+        obj(vec![("label", "Manufacturer".into()), ("value", "Unknown".into()), ("tag", "unavailable".into()), ("source", Value::Null), ("note", MANUFACTURER_NOTE.into())]),
+    ]);
+    let mut network = vec![
         kv("IP address", Some(ipv4::format(r.ip)), "verified", r.method.clone(), None),
         kv("Network", Some(r.net_label.clone()), "verified", Some("the operating system".into()), None),
         kv("Interface", r.interface.clone(), "verified", Some("the operating system".into()), None),
         kv("Subnet", r.subnet.clone().or(Some(r.net.clone())), "verified", None, None),
-        kv(
-            "Role",
-            r.role.as_deref().map(|x| if x == "self" { "This device".to_string() } else { "Default gateway".to_string() }),
-            "verified",
-            r.role.as_ref().map(|_| "the operating system".to_string()),
-            None,
-        ),
         kv("Response time", r.rtt_ms.map(|m| format!("{m} ms at the last answer")), "verified", None, None),
-        kv("mDNS services", Some(r.services.join(", ")), "verified", None, None),
     ];
+    if let Some(role) = r.role.as_deref() {
+        network.insert(4, kv("Role", Some(if role == "self" { "This device".into() } else { "Default gateway".into() }), "verified", Some("the operating system".into()), None));
+    }
+    if !r.services.is_empty() {
+        network.push(kv("mDNS services", Some(r.services.join(", ")), "verified", None, None));
+    }
     let (kind, kind_tag, kind_note) = match (&r.kind_user, &r.kind_auto) {
         (Some(k), _) => (k.clone(), "yours", r.kind_auto.as_ref().map(|(a, e)| format!("Set by you. The app inferred {a}: {e}."))),
         (None, Some((k, e))) => (k.clone(), "inferred", Some(format!("{e}."))),

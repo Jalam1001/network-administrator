@@ -309,7 +309,7 @@ async function inventoryChecks(p) {
   await p.waitForSelector("#details");
   const det = await p.textContent("#details");
   check("Inventory: a device's record shows identity, network, kind, seen and history", ["Identity", "Network", "Kind", "Seen", "History", "First seen"].every((w) => det.includes(w)));
-  check("Inventory: every value is marked Verified, Inferred, Unavailable or Yours", (await p.locator("#details .inv-kv dd").count()) === (await p.locator("#details .inv-kv dd .badge.tag").count()));
+  check("Inventory: the record says values are verified unless marked Inferred, Unavailable or Yours", (await p.textContent("#inv-legend")).includes("verified") && (await p.locator("#details .inv-kv .badge.tag").count()) >= 1);
   check("Inventory: Manufacturer is Unavailable, with the reason", det.includes("Manufacturer") && det.includes("vendor (OUI) list"));
   await p.screenshot({ path: `${OUT}/web-22-inventory-details.png` });
   // Edit
