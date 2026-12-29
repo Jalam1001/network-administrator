@@ -599,6 +599,10 @@ struct Palette {
     off_fill: &'static str,
     off_stroke: &'static str,
     select: &'static str,
+    new_fill: &'static str,
+    new_text: &'static str,
+    chg_fill: &'static str,
+    chg_text: &'static str,
 }
 
 // Contrast checked against WCAG 2.2: body text 7:1 or more on its fill,
@@ -620,6 +624,10 @@ const LIGHT: Palette = Palette {
     off_fill: "#e2e8f0",
     off_stroke: "#475569",
     select: "#a21caf",
+    new_fill: "#dcfce7",
+    new_text: "#166534",
+    chg_fill: "#fef3c7",
+    chg_text: "#92400e",
 };
 
 const DARK: Palette = Palette {
@@ -639,6 +647,10 @@ const DARK: Palette = Palette {
     off_fill: "#1f2937",
     off_stroke: "#94a3b8",
     select: "#f0abfc",
+    new_fill: "#14532d",
+    new_text: "#86efac",
+    chg_fill: "#451a03",
+    chg_text: "#fcd34d",
 };
 
 pub fn esc(s: &str) -> String {
@@ -675,6 +687,8 @@ pub struct DrawOptions<'a> {
     /// Interactive: adds data-node attributes and focusable nodes for the app.
     pub interactive: bool,
     pub title: &'a str,
+    /// Comparison marks on the After map: (IP address, "new" or "changed").
+    pub marks: Vec<(String, String)>,
 }
 
 fn icon(out: &mut String, role: &str, x: f64, y: f64, color: &str) {
@@ -833,6 +847,14 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
             if off { r#" stroke-dasharray="5 4""# } else { "" }
         );
         icon(&mut s, n.role, n.x + 10.0, n.y + 20.0, stroke);
+        let ip_text_m = n.ip.map(ipv4::format).unwrap_or_default();
+        if let Some((_, kind)) = o.marks.iter().find(|(ip, _)| *ip == ip_text_m) {
+            let (f, t, word) = if kind == "new" { (p.new_fill, p.new_text, "New") } else { (p.chg_fill, p.chg_text, "Changed") };
+            let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{:.0}" height="{:.0}" rx="11" fill="none" stroke="{t}" stroke-width="3"/>"#, n.x - 3.0, n.y - 3.0, n.w + 6.0, n.h + 6.0);
+            let bw = if kind == "new" { 50.0 } else { 80.0 };
+            let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{bw:.0}" height="22" rx="11" fill="{f}" stroke="{t}" stroke-width="1.5"/>"#, n.x + n.w - bw - 6.0, n.y - 12.0);
+            let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="13" font-weight="700" text-anchor="middle" fill="{t}">{word}</text>"#, n.x + n.w - bw / 2.0 - 6.0, n.y + 4.0);
+        }
         let ip_text = n.ip.map(ipv4::format).unwrap_or_default();
         let primary = if o.labels_by_name || n.role != "device" { n.label.clone() } else { ip_text.clone() };
         let secondary = match (n.role, o.labels_by_name) {
@@ -865,7 +887,7 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
 /// no external files, so it opens anywhere and can be archived.
 pub fn html(m: &Model, title: &str, generated: &str, source: &str, dark: bool) -> String {
     let p = if dark { &DARK } else { &LIGHT };
-    let map = svg(m, &DrawOptions { dark, selected: None, show_inferred: true, labels_by_name: true, interactive: false, title });
+    let map = svg(m, &DrawOptions { dark, selected: None, show_inferred: true, labels_by_name: true, interactive: false, title, marks: Vec::new() });
     let mut s = String::with_capacity(map.len() + 16384);
     let _ = write!(
         s,
@@ -1100,7 +1122,7 @@ mod tests {
         let mut s = scan();
         s.set("devices", parse(r#"[{"ip":"192.168.1.40","reachability":"reachable","names":[{"name":"<script>alert(1)</script>","source":"mDNS"}]}]"#).unwrap());
         let m = build(&[s], 2);
-        let svg_text = svg(&m, &DrawOptions { dark: false, selected: Some("wlan0|192.168.1.0/24/192.168.1.40"), show_inferred: true, labels_by_name: true, interactive: true, title: "Map" });
+        let svg_text = svg(&m, &DrawOptions { dark: false, selected: Some("wlan0|192.168.1.0/24/192.168.1.40"), show_inferred: true, labels_by_name: true, interactive: true, title: "Map", marks: Vec::new() });
         assert!(!svg_text.contains("<script>"));
         assert!(svg_text.contains("&lt;script&gt;"));
         assert!(svg_text.contains(r#"data-node="wlan0|192.168.1.0/24/192.168.1.40""#));
@@ -1116,7 +1138,7 @@ mod tests {
 
     #[test]
     fn snapshot_round_trip_and_validation() {
-        let f = snapshot_file(&[scan(), vpn()], "Home", 1700000000000, "0.4.0", "0.4.0", 2);
+        let f = snapshot_file(&[scan(), vpn()], "Home", 1700000000000, "0.5.0", "0.5.0", 2);
         let text = f.to_json_pretty();
         let back = read_snapshot(&text).unwrap();
         assert_eq!(back.get("scans").as_arr().len(), 2);

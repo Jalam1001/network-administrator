@@ -1,6 +1,6 @@
 # Network Administrator
 
-An app for administering local networks you are responsible for. Version v0.4.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
+An app for administering local networks you are responsible for. Version v0.5.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
 
 The same web app and the same WASM file run in three places, one codebase:
 
@@ -17,14 +17,25 @@ Both servers answer the same interface, and CI checks both against the same cont
 
 Product website: https://jalam1001.github.io/network-administrator/
 Web app: https://jalam1001.github.io/network-administrator/app/
-Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.4.0/network-administrator-v0.4.0.apk
+Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.5.0/network-administrator-v0.5.0.apk
 All releases: https://github.com/Jalam1001/network-administrator/releases
 
 Project plan: MASTER_PRD.md. Where things stand: PROJECT_STATUS.md.
 
-## What v0.4.0 does
+## What v0.5.0 does
 
-The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery is the one working module. The other eight are marked Planned with the release they are planned for; Network Topology is next, in v0.5.0.
+The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery and Network Topology work. The other seven are marked Planned with the release they are planned for; Device Inventory is next, in v0.6.0.
+
+Network Topology (new in v0.5.0) draws a map from Network Discovery results, for the local network:
+
+1. One box per network and subnet, with this device, the gateway and each device found. Zoom with the buttons or by pinching, drag to pan, tap a device for its details (a sheet on phones, a panel beside the map on tablets). A List view shows the same devices grouped by network.
+2. Solid lines are verified (the operating system reported it, or the device answered a probe); dashed lines are inferred and say why. Lines are network relationships, never cables: no method available without root can see a cable, switch port or access point, so none is drawn. Inferred routes to the gateway are hidden unless you tick the box.
+3. Source drop-down: the latest scan of each network, a saved snapshot, or an imported file. Refresh re-checks the listed devices and redraws.
+4. Snapshots: save what the map shows, open, import a file, delete (asks first). Kept on this device only.
+5. Compare: pick Before and After; it counts New, Gone, Changed and Same devices and lists each change, such as a hostname or reachability. Devices are matched by MAC address when both scans have one, otherwise by IP address; response times are not compared. Show changes on the map marks New and Changed devices.
+6. Export as SVG (picture), JSON (snapshot file, can be imported) or HTML (map and device table, no scripts). The comparison can be exported as JSON.
+
+Discovery results have a Show in Topology button.
 
 Network Discovery keeps everything v0.3.0 did:
 
@@ -33,18 +44,18 @@ Network Discovery keeps everything v0.3.0 did:
 3. Start Scan, Stop Scan and Refresh, with progress, elapsed time and a running count. The app stays usable during a scan, and the scan keeps running when you leave the screen.
 4. A range field checked as you type: CIDR, a range or one address; private, link-local and loopback addresses only, at most 1024 per scan.
 5. A scan starts only after ticking "I administer this network or have permission to scan it".
-6. The last result for each network is saved on the device and shown again later. The v0.3.0 saved result is carried over when the APK is upgraded. Nothing is sent anywhere.
+6. The last result for each network is saved on the device and shown again later. Saved results, snapshots and the phone server pairing are kept when the APK is upgraded. Nothing is sent anywhere.
 
-How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.4.0.md.
+How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.5.0.md.
 
 ## Android app
 
 Android 13 or later is the supported target; it installs on Android 8.0 and later. It needs a current Android System WebView (updated through Google Play). It asks for INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE for scanning, and FOREGROUND_SERVICE and FOREGROUND_SERVICE_SPECIAL_USE for the server icon; all are granted at install without a prompt. POST_NOTIFICATIONS is asked once, only when you first tap the server icon on Android 13 or later. No location permission, no root.
 
-Download network-administrator-v0.4.0.apk on the phone or tablet and open it. It installs over v0.1.0, v0.2.0 and v0.3.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
+Download network-administrator-v0.5.0.apk on the phone or tablet and open it. It installs over v0.1.0 to v0.4.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
 
 ```
-adb install -r network-administrator-v0.4.0.apk
+adb install -r network-administrator-v0.5.0.apk
 ```
 
 ## Web app and PWA
@@ -55,7 +66,7 @@ Open https://jalam1001.github.io/network-administrator/app/ in a current browser
 
 On the phone or tablet: open the web app in the browser and go to Network Discovery. The first time, tap Download the server (the page asks first, then Android asks to install the app). After that, tap Start the server: the app's server starts, a notification with Stop shows, and the page connects by itself. The app's own Network Administrator Server icon starts it too. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. On Android 13 and later the server asks once to show notifications, so that the notification with Stop can appear.
 
-On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.4.0.zip from the release, unzip it, and in a terminal in that folder run:
+On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.5.0.zip from the release, unzip it, and in a terminal in that folder run:
 
 ```
 node netadmin-agent.mjs serve
@@ -113,7 +124,7 @@ The APK is signed with android/keystore/public-dev.jks, a key whose passwords ar
 
 ## Roadmap
 
-From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery (this release), v0.5.0 Network Topology, v0.6.0 Device Inventory, v0.7.0 Diagnostics, v0.8.0 Remote Administration, v0.9.0 Service Monitoring, v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
+From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery, v0.5.0 Network Topology (this release), v0.6.0 Device Inventory, v0.7.0 Diagnostics, v0.8.0 Remote Administration, v0.9.0 Service Monitoring, v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
 
 ## License
 

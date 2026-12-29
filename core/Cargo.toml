@@ -1,6 +1,6 @@
 [package]
 name = "netadmin-core"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Network Administrator shared core, compiled to WebAssembly (Discovery engine, Topology)"
 license = "MIT"
@@ -10,7 +10,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-# Network Topology is Phase 2 (v0.5.0); v0.4.0 builds without it.
+# Network Topology is Phase 2 (v0.5.0), on by default from v0.5.0.
+default = ["topology"]
 topology = []
 
 [dependencies]

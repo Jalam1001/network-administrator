@@ -5,6 +5,7 @@
 const KEY = "netadmin.v1.scans";
 const SETTINGS = "netadmin.v1.settings";
 const IMPORTED = "netadmin.v1.importedV030";
+const SNAPSHOTS = "netadmin.v1.snapshots";
 
 function read(key, fallback) {
   try {
@@ -42,6 +43,15 @@ export const store = {
   settings() { return { theme: "system", ...read(SETTINGS, {}) }; },
   setSettings(patch) { write(SETTINGS, { ...this.settings(), ...patch }); },
   importedV030() { return read(IMPORTED, false); },
+  /** Saved Topology snapshots, newest first: {id, name, createdAt, scans}. */
+  snapshots() { return read(SNAPSHOTS, []).sort((a, b) => b.createdAt - a.createdAt); },
+  snapshot(id) { return this.snapshots().find((x) => x.id === id) ?? null; },
+  /** Keep a snapshot of the given scans. Returns it, or null if storage is full. */
+  addSnapshot(name, scans, now = Date.now()) {
+    const s = { id: `s${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, name, createdAt: now, scans };
+    return write(SNAPSHOTS, [s, ...this.snapshots()]) ? s : null;
+  },
+  deleteSnapshot(id) { write(SNAPSHOTS, this.snapshots().filter((x) => x.id !== id)); },
   markImportedV030() { write(IMPORTED, true); },
 };
 

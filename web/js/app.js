@@ -9,6 +9,7 @@ import { loadCore } from "./lib/core.js";
 import { detectHost, AgentHost, BrowserHost, loopbackPermission, localPermission, onAndroid, savedLan, saveLan, normalizeAddress } from "./host.js";
 import { store, importV030 } from "./store.js";
 import { mountDiscovery, unmountDiscovery } from "./discovery.js";
+import { mountTopology, unmountTopology } from "./topology.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -347,6 +348,7 @@ function route() {
   const mod = m ? moduleById(m[1]) : null;
   const page = mod ? mod.id : "dashboard";
   if (current === "discovery" && page !== "discovery") unmountDiscovery();
+  if (current === "topology" && page !== "topology") unmountTopology();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
   $("#page-sub").textContent = mod ? "" : subtitle();
@@ -355,6 +357,7 @@ function route() {
   const main = $("#main");
   if (page === "dashboard") main.innerHTML = dashboard();
   else if (page === "discovery") mountDiscovery(main);
+  else if (page === "topology") mountTopology(main);
   else main.innerHTML = placeholder(mod);
   const nav = navList(page);
   $("#sidenav").innerHTML = nav;

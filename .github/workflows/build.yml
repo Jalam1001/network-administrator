@@ -28,13 +28,12 @@ jobs:
         working-directory: core
         run: rustup show active-toolchain || rustup toolchain install
 
-      - name: Core unit tests (v0.4.0 build, and with the Topology code for v0.5.0)
+      - name: Core unit tests (Discovery engine, Topology and comparison)
         working-directory: core
         run: |
           set -o pipefail
           mkdir -p ../out
-          { echo "== cargo test (v0.4.0 features) =="; cargo test --release 2>&1
-            echo; echo "== cargo test --features topology (v0.5.0 work, not shipped) =="; cargo test --release --features topology 2>&1; } | tee ../out/core-test-report.txt
+          { echo "== cargo test (v0.5.0: Discovery, Topology, comparison) =="; cargo test --release 2>&1; } | tee ../out/core-test-report.txt
 
       - name: Build the WASM core and the web app
         run: sh scripts/build-wasm.sh && sh scripts/build-web.sh
@@ -215,7 +214,7 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
-      - name: Instrumented tests, release APK (upgrade from v0.3.0, real UI run), web app in Chrome through the phone server
+      - name: Instrumented tests, release APK (upgrade from v0.4.0, real UI run with Topology), web app in Chrome through the phone server
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -260,7 +259,7 @@ jobs:
       - name: Add emulator screenshots from this build
         run: |
           mkdir -p site/screenshots
-          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark; do
+          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details; do
             test -s "shots/$f.png" || { echo "missing screenshot $f.png"; exit 1; }
             cp "shots/$f.png" site/screenshots/
           done
@@ -314,7 +313,7 @@ jobs:
             [ "$a" = "$b" ] || { echo "  DIFFERS: $f"; bad=$((bad+1)); }
           done
           [ $bad = 0 ] && echo "  all $n files identical to the build (and to the APK's assets): PASS" || { echo "  $bad of $n files differ: FAIL"; exit 1; }
-          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark; do
+          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details; do
             curl -fsS -o /dev/null -w "  screenshots/$f.png HTTP %{http_code}, %{size_download} bytes\n" "$base/screenshots/$f.png"
           done
 
@@ -508,7 +507,7 @@ jobs:
             echo "    Browser tests: $(tail -n 1 out/web-ui-report.txt)"
             echo "    JVM unit tests: $(tail -n 1 out/android-unit-test-report.txt)"
             for n in 33 35; do
-              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.3.0 and UI scan: $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
+              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.4.0 and UI run (scan, Topology): $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
             done
             echo
             echo "Emulator results are from Android emulators, not physical phones. Physical-device steps: docs/ACCEPTANCE-TEST.md."

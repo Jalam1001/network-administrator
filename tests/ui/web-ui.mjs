@@ -137,6 +137,129 @@ async function lanChecks() {
     backing.kill();
   }
 }
+// Module 2: the map from the saved scan, details, zoom, list, snapshots,
+// exports, import, comparison with marks, Refresh, themes and tablet layout.
+async function topologyChecks(p) {
+  check("Discovery results have a Show in Topology button", (await p.locator("#show-topology").count()) === 1);
+  await p.click("#show-topology");
+  await p.waitForSelector("#map-view svg", { timeout: 10000 });
+  const nodes = await p.locator("#map-view [data-node]").count();
+  check("Topology: the map is drawn from the saved scan", nodes >= 2, `${nodes} nodes`);
+  check("Topology: Source drop-down offers the latest scan", (await p.textContent("#topo-source")).includes("Latest scan"));
+  check("Topology: legend says lines are network relationships, not cables", (await p.textContent("#topo-legend")).includes("not cables"));
+  const svg = await p.innerHTML("#map-inner");
+  check("Topology: no physical link is drawn (no cable, switch or access point)", !/cable|switch port|access point/i.test(svg.replace(/not cables/g, "")));
+  await p.screenshot({ path: `${OUT}/web-12-topology-map.png`, fullPage: true });
+  const s0 = Number(await p.getAttribute("#map-view", "data-scale"));
+  await p.click("#zoom-in");
+  const s1 = Number(await p.getAttribute("#map-view", "data-scale"));
+  check("Topology: + zooms in", s1 > s0 * 1.2, `${s0} to ${s1}`);
+  const box = await p.locator("#map-view").boundingBox();
+  const tx0 = await p.evaluate(() => getComputedStyle(document.getElementById("map-inner")).transform);
+  await p.mouse.move(box.x + box.width / 2, box.y + 60);
+  await p.mouse.down();
+  await p.mouse.move(box.x + box.width / 2 - 80, box.y + 40, { steps: 6 });
+  await p.mouse.up();
+  const tx1 = await p.evaluate(() => getComputedStyle(document.getElementById("map-inner")).transform);
+  check("Topology: dragging pans the zoomed map", tx0 !== tx1);
+  await p.click("#zoom-fit");
+  check("Topology: Fit goes back to the whole map", Math.abs(Number(await p.getAttribute("#map-view", "data-scale")) - s0) < 0.01);
+  await p.locator("#map-view [data-node]").nth(1).click();
+  await p.waitForSelector("#details", { timeout: 5000 });
+  const det = await p.textContent("#details");
+  check("Topology: tapping a device opens its details with each connection marked", det.includes("IP address") && /Verified|Inferred/.test(det));
+  await p.screenshot({ path: `${OUT}/web-13-topology-details.png` });
+  await p.click("#details-close");
+  check("Topology: details close", (await p.locator("#details").count()) === 0);
+  const before = await p.innerHTML("#map-inner");
+  await p.click("#show-inferred");
+  const after = await p.innerHTML("#map-inner");
+  check("Topology: Show inferred routes redraws the map with the box ticked", (await p.isChecked("#show-inferred")) && after.includes("<svg"), after === before ? "no inferred route in this scan" : "inferred routes drawn");
+  await p.click("#view-list");
+  const rows = await p.locator(".lrow").count();
+  check("Topology: List view shows the same devices", rows >= 2, `${rows} rows`);
+  await p.screenshot({ path: `${OUT}/web-14-topology-list.png`, fullPage: true });
+  await p.click("#view-map");
+  // Snapshot: save
+  await p.click("#topo-snap");
+  check("Topology: Snapshot menu has Save, Open, Import and Delete", (await p.locator("#snap-menu button").count()) === 4);
+  await p.screenshot({ path: `${OUT}/web-15-topology-snapshot-menu.png` });
+  await p.click("#snap-save");
+  await p.fill("#snap-name", "Before the test");
+  await p.click("#snap-save-ok");
+  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 1, 5000);
+  check("Topology: Save snapshot keeps it on this device", (await p.textContent("#topo-message")).includes("saved on this device"));
+  // Exports
+  const exp = {};
+  for (const k of ["svg", "json", "html"]) {
+    await p.click("#topo-export");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click(`#exp-${k}`)]);
+    const path = `${OUT}/export.${k}`;
+    await dl.saveAs(path);
+    exp[k] = readFileSync(path, "utf8");
+    check(`Topology: Export as ${k.toUpperCase()} saves a file`, dl.suggestedFilename().endsWith(`.${k}`) && exp[k].length > 200, `${dl.suggestedFilename()}, ${exp[k].length} bytes`);
+  }
+  check("Topology: the SVG export is a picture of the map", exp.svg.startsWith("<svg") && !exp.svg.includes("data-node"));
+  check("Topology: the JSON export is a snapshot file", JSON.parse(exp.json).format === "network-administrator-topology");
+  check("Topology: the HTML export has no scripts", exp.html.includes("<svg") && !/<script/i.test(exp.html));
+  // A different scan, then compare it with the snapshot
+  await p.goto(`${BASE}#/m/discovery`);
+  await p.waitForSelector("#network-select:not([disabled])", { timeout: 10000 });
+  await p.fill("#range-input", "127.0.0.1-127.0.0.12");
+  await p.check("#auth-checkbox");
+  await p.click("#start-scan");
+  await message(p, "Scan complete", 60000);
+  await p.goto(`${BASE}#/m/topology`);
+  await p.waitForSelector("#map-view svg");
+  await p.click("#topo-compare");
+  await p.waitForSelector("#compare-summary");
+  const sum = await p.textContent("#compare-summary");
+  const newCount = Number(sum.match(/(\d+)New/)?.[1] ?? -1);
+  check("Compare: the snapshot against the latest scan finds the new addresses", newCount === 4, sum.replace(/\s+/g, " "));
+  check("Compare: says how devices are matched and that response times are not compared", (await p.textContent("#compare-list")).includes("Response times change"));
+  await p.screenshot({ path: `${OUT}/web-16-compare.png`, fullPage: true });
+  await p.click("#compare-map");
+  await p.waitForSelector("#marks-note");
+  check("Compare: Show changes on the map marks the new devices", (await p.innerHTML("#map-inner")).includes(">New<"));
+  await p.screenshot({ path: `${OUT}/web-17-compare-map.png`, fullPage: true });
+  await p.click("#marks-off");
+  // Import the exported file
+  await p.setInputFiles("#topo-file", { name: "lab-map.json", mimeType: "application/json", buffer: Buffer.from(exp.json) });
+  await until(p, () => document.getElementById("topo-source")?.value === "import", 5000);
+  check("Topology: Import a file shows the snapshot from the file", (await p.textContent("#topo-message")).includes("Imported lab-map.json"));
+  await p.setInputFiles("#topo-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"something else"}') });
+  await until(p, () => /Not imported/.test(document.getElementById("topo-message")?.textContent ?? ""), 5000);
+  check("Topology: a file that is not a snapshot is refused with a reason", true);
+  // Open the saved snapshot from the drop-down, then delete it
+  const snapId = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.snapshots"))[0].id);
+  await p.selectOption("#topo-source", `snap:${snapId}`);
+  check("Topology: the saved snapshot opens from the Source drop-down", (await p.locator("#map-view [data-node]").count()) === nodes);
+  await p.click("#topo-snap");
+  await p.click("#snap-delete");
+  await p.click("#del-ok");
+  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 0, 5000);
+  check("Topology: Delete a snapshot removes it and goes back to the latest scan", (await p.inputValue("#topo-source")) === "latest");
+  // Refresh from the map
+  await p.click("#topo-refresh");
+  await p.waitForSelector("#refresh-ok");
+  await p.click("#refresh-ok");
+  await until(p, () => /Refreshed|Not on this device/.test(document.getElementById("topo-message")?.textContent ?? ""), 60000);
+  check("Topology: Refresh re-checks the listed devices and redraws", (await p.textContent("#topo-message")).includes("Refreshed"), await p.textContent("#topo-message"));
+  // Dark theme, then tablet layout with the details beside the map
+  await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await p.click("#view-list"); await p.click("#view-map");
+  check("Topology: the dark theme draws a dark map", (await p.innerHTML("#map-inner")).includes('fill="#0b1220"'));
+  await p.screenshot({ path: `${OUT}/web-18-topology-dark.png`, fullPage: true });
+  await p.evaluate(() => { delete document.documentElement.dataset.theme; });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.click("#view-list"); await p.click("#view-map");
+  await p.locator("#map-view [data-node]").nth(1).click();
+  await p.waitForSelector("aside#details");
+  check("Topology on a wide screen: details beside the map", await p.isVisible("aside#details"));
+  await p.screenshot({ path: `${OUT}/web-19-topology-tablet.png` });
+  await p.click("#details-close");
+  await p.setViewportSize({ width: 412, height: 915 });
+}
 const cspErrors = [];
 async function page(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -166,14 +289,14 @@ try {
   await ready(p);
   const startMs = Date.now() - t0;
   const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
-  check("app starts and the WASM core loads", info.core?.version === "0.4.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("app starts and the WASM core loads", info.core?.version === "0.5.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
   check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
-  check("v0.4.0 core is built without Topology", info.core?.topology === false);
+  check("v0.5.0 core includes Topology", info.core?.topology === true);
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
-  check("only Discovery works, the other eight are Planned", (await p.locator(".module-card.planned").count()) === 8);
-  check("Topology card is Planned for v0.5.0", (await p.locator("#module-topology.planned").count()) === 1 && (await p.textContent("#module-topology")).includes("Planned for v0.5.0"));
+  check("Discovery and Topology work, the other seven are Planned", (await p.locator(".module-card.planned").count()) === 7);
+  check("Topology card says Works", (await p.locator("#module-topology.planned").count()) === 0 && (await p.textContent("#module-topology")).includes("Works"));
   await p.screenshot({ path: `${OUT}/web-01-dashboard-phone.png`, fullPage: false });
 
   // ---- drawer and every module page
@@ -182,13 +305,20 @@ try {
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
   await p.click("#drawer a[href='#/m/inventory']");
   check("placeholder page from the drawer", (await p.locator("#placeholder-inventory").count()) === 1 && (await p.textContent("#placeholder-inventory")).includes("Planned for v0.6.0"));
-  for (const id of ["topology", "inventory", "diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
+  for (const id of ["inventory", "diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();
     await p.click("#back-button");
     const back = await p.locator("#status-card").count();
     check(`module ${id} opens and Back returns`, ok === 1 && back === 1);
   }
+
+  // ---- Topology with nothing scanned yet
+  await p.goto(`${BASE}#/m/topology`);
+  await p.waitForSelector("#topo-empty");
+  check("Topology with no results says so and points to Discovery", (await p.textContent("#topo-empty")).includes("Run a scan there first") && (await p.locator("#topo-empty a[href='#/m/discovery']").count()) === 1);
+  check("Topology Refresh is off in a plain browser", await p.isDisabled("#topo-refresh"));
+  await p.click("#back-button");
 
   // ---- Discovery without the agent
   await p.goto(`${BASE}#/m/discovery`);
@@ -258,6 +388,9 @@ try {
   await p.click("#refresh");
   await message(p, "Refresh (complete|stopped)", 60000);
   check("Refresh re-checks the listed devices", (await p.textContent("#scan-message")).includes("Refresh complete"));
+  await topologyChecks(p);
+  await p.goto(`${BASE}#/m/discovery`);
+  await p.waitForSelector("#clear-saved:not([hidden])", { timeout: 10000 });
   await p.click("#clear-saved");
   check("Clear saved results empties the list", (await p.textContent("#results-body")).includes("No results yet"));
 

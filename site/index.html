@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Network Administrator · one WebAssembly core for Android and the web</title>
-<meta name="description" content="Network Administrator v0.4.0: find devices on the networks you administer. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
+<meta name="description" content="Network Administrator v0.5.0: find the devices on the networks you administer and see them on a map. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -24,11 +24,11 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="kicker">v0.4.0 · Phase 1 of 10 · WebAssembly-first</p>
+      <p class="kicker">v0.5.0 · Phase 2 of 10 · Network map</p>
       <h1>See every device on the networks you look after.</h1>
-      <p class="lead">Network Administrator finds the devices on your Wi-Fi, Ethernet or VPN: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. Nothing is guessed, nothing leaves your device.</p>
+      <p class="lead">Network Administrator finds the devices on your local network: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. New in v0.5.0: a map of what it found, saved snapshots, and a comparison that shows which devices are new, gone or changed. Nothing is guessed, nothing leaves your device.</p>
       <p class="cta">
-        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.4.0/network-administrator-v0.4.0.apk">Download the Android app</a>
+        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.5.0/network-administrator-v0.5.0.apk">Download the Android app</a>
         <a class="button secondary" href="app/">Open the web app</a>
       </p>
       <p class="small" id="hint">The Android app scans by itself. In a browser on a computer, the small local agent does the scanning; on its own a web page cannot open network sockets.</p>
@@ -57,6 +57,8 @@
     <h2>In the app</h2>
     <p class="muted">Screenshots taken by the build pipeline from the release APK on an Android 15 emulator.</p>
     <div class="shots">
+      <figure><img src="screenshots/06-topology.png" alt="Network Topology: this device, the gateway and each device on the map, with verified and inferred lines" loading="lazy" width="240" height="533"><figcaption>Network map</figcaption></figure>
+      <figure><img src="screenshots/07-topology-details.png" alt="A device's details on the map, with each connection marked verified or inferred" loading="lazy" width="240" height="533"><figcaption>Device details</figcaption></figure>
       <figure><img src="screenshots/01-dashboard.png" alt="Dashboard with the status card and the nine numbered modules" loading="lazy" width="240" height="533"><figcaption>Dashboard</figcaption></figure>
       <figure><img src="screenshots/03-results.png" alt="Scan results with each device and how it answered" loading="lazy" width="240" height="533"><figcaption>Scan results</figcaption></figure>
       <figure><img src="screenshots/05-results-dark.png" alt="Scan results in the dark theme" loading="lazy" width="240" height="533"><figcaption>Dark theme</figcaption></figure>
@@ -69,9 +71,9 @@
   <div class="wrap three">
     <article>
       <h3>Android</h3>
-      <p>Download the APK, open it and allow the install when Android asks. It installs over v0.3.0 and keeps your last scan. No root, no runtime permission prompts.</p>
-      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.4.0/network-administrator-v0.4.0.apk">APK v0.4.0</a></p>
-      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.4.0/network-administrator-v0.4.0.apk.sha256">SHA-256 checksum</a></p>
+      <p>Download the APK, open it and allow the install when Android asks. It installs over v0.4.0 and keeps your scans and your phone server pairing. No root, no runtime permission prompts.</p>
+      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.5.0/network-administrator-v0.5.0.apk">APK v0.5.0</a></p>
+      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.5.0/network-administrator-v0.5.0.apk.sha256">SHA-256 checksum</a></p>
     </article>
     <article>
       <h3>Web app</h3>
@@ -80,7 +82,7 @@
     </article>
     <article>
       <h3>Local agent</h3>
-      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.4.0.zip from the release, unzip, then run (Node 18 or newer):</p>
+      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.5.0.zip from the release, unzip, then run (Node 18 or newer):</p>
       <p class="cmd"><code id="agent-cmd">node netadmin-agent.mjs serve</code><button type="button" id="copy" class="copy">Copy</button></p>
       <p class="small">It listens on 127.0.0.1 only. In the web app choose ⋮, Connect to the local agent.</p>
     </article>
@@ -92,7 +94,7 @@
     <h2>Nine modules, one at a time</h2>
     <ol class="modules">
       <li class="done"><strong>Network Discovery</strong><span>Works now</span></li>
-      <li><strong>Network Topology</strong><span>v0.5.0</span></li>
+      <li class="done"><strong>Network Topology</strong><span>Works now</span></li>
       <li><strong>Device Inventory</strong><span>v0.6.0</span></li>
       <li><strong>Network Diagnostics</strong><span>v0.7.0</span></li>
       <li><strong>Remote Administration</strong><span>v0.8.0</span></li>
@@ -105,6 +107,6 @@
   </div>
 </section>
 </main>
-<footer class="foot"><div class="wrap">Network Administrator v0.4.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
+<footer class="foot"><div class="wrap">Network Administrator v0.5.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
 </body>
 </html>

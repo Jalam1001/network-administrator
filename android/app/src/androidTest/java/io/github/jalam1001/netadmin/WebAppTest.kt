@@ -63,14 +63,15 @@ class WebAppTest {
             loadMs: a.coreLoadMs, bytes: a.core && a.core.bytes, nets: a.info.networks.map(n => n.label)}"""))
         Log.i("NetAdminTest", "app started in $startMs ms: $info")
         assertEquals("android", info.getString("host"))
-        assertEquals("0.4.0", info.getJSONObject("core").getString("version"))
+        assertEquals("0.5.0", info.getJSONObject("core").getString("version"))
+        assertTrue(info.getJSONObject("core").getBoolean("topology"))
         assertEquals(info.getJSONObject("test").getInt("total"), info.getJSONObject("test").getInt("passed"))
         assertTrue(info.getJSONArray("nets").length() >= 1)
 
-        // Dashboard: nine modules, Discovery works, Topology is planned in v0.4.0.
+        // Dashboard: nine modules, Discovery and Topology work, the other seven are planned.
         val dash = JSONObject(js("return {cards: document.querySelectorAll('.module-card').length, planned: document.querySelectorAll('.module-card.planned').length}"))
         assertEquals(9, dash.getInt("cards"))
-        assertEquals(8, dash.getInt("planned"))
+        assertEquals(7, dash.getInt("planned"))
 
         js("location.hash = '#/m/discovery'; return true")
         waitFor("the Discovery screen", 5000, "return !!document.getElementById('start-scan') || null")
@@ -93,6 +94,16 @@ class WebAppTest {
         val devices = res.getJSONArray("devices").toString()
         assertTrue("gateway not found: $devices", devices.contains("device-10.0.2.2"))
         assertTrue(res.getJSONArray("devices").length() >= 2)
+
+        // Topology draws the saved scan: this device and the gateway, and the details of the gateway.
+        js("location.hash = '#/m/topology'; return true")
+        val nodes = waitFor("the Topology map", 10000, "const n = [...document.querySelectorAll('#map-view [data-node]')].map(e => e.dataset.node); return n.length ? JSON.stringify(n) : null")
+        Log.i("NetAdminTest", "topology nodes $nodes")
+        assertTrue("gateway not on the map: $nodes", nodes.contains("10.0.2.2"))
+        js("[...document.querySelectorAll('#map-view [data-node]')].find(e => e.dataset.node.endsWith('/10.0.2.2')).dispatchEvent(new MouseEvent('click', {bubbles: true})); return true")
+        val det = waitFor("the gateway's details", 5000, "const d = document.getElementById('details'); return d ? d.textContent : null")
+        assertTrue(det.contains("10.0.2.2"))
+        assertTrue(det.contains("Verified"))
         scenario.close()
     }
 

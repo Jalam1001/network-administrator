@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Drive the installed release APK with adb and uiautomator, the way a person
 would: open Network Discovery, tick the authorization box, start a scan and
-wait for it to finish. Saves screenshots for the product website.
+wait for it to finish, then open Network Topology and a device's details.
+Saves screenshots for the product website.
 
 Since v0.4.0 the screens are the shared web app in a WebView. Android's
 accessibility tree exposes the page's text, so elements are found by their
@@ -187,14 +188,21 @@ def main():
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(2)
     root = dump()
-    log("dashboard shown: " + ("v0.4.0" if find(root, text="v0.4.0") is not None else "version text missing")
+    log("dashboard shown: " + ("v0.5.0" if find(root, text="v0.5.0") is not None else "version text missing")
         + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {sum(1 for n in root.iter('node') if n.get('text', '').startswith('Planned for v'))}")
     shot("01-dashboard.png")
 
     if "--carried-over" in sys.argv:
         tap(text="Network Discovery")
-        n = wait_for(text="carried over from v0.3.0", timeout=20)
-        log("v0.3.0 saved result shown after the upgrade: " + text_of(n)[:200])
+        n = wait_for(text="Saved results from", timeout=20)
+        log("v0.4.0 saved result shown after the upgrade: " + text_of(n)[:200])
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        wait_for(text="Ready")
+        tap(text="Network Topology")
+        wait_for(text="not cables", timeout=20)
+        wait_for(text="This device", timeout=20)
+        log("Topology draws the result v0.4.0 saved")
+        shot("upgrade-topology.png")
         log("RESULT: PASS")
         return
 
@@ -243,6 +251,21 @@ def main():
         time.sleep(2)
         shot("05-results-dark.png")
         adb("shell", "cmd", "uimode", "night", "no", check=False)
+
+    # Network Topology from the scan just saved: the map, then a device's details.
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(text="Ready")
+    tap(text="Network Topology")
+    wait_for(text="not cables", timeout=20)
+    wait_for(text="This device", timeout=20)
+    log("Topology map shown")
+    shot("06-topology.png")
+    tap(text="This device")
+    wait_for(text="Connections", timeout=10)
+    log("device details shown")
+    shot("07-topology-details.png")
+    adb("shell", "input", "keyevent", "KEYCODE_ESCAPE")
+    time.sleep(1)
 
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:

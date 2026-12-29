@@ -2,13 +2,15 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 28 December 2026, 18:45 UTC, phone server added to Phase 1 at Javed's request; waiting for release approval.
+Last updated: 29 December 2026, Phase 2 (v0.5.0, Network Topology) in progress.
 
 ## Current status
 
-Phase 1 (WASM architecture restoration, v0.4.0) is built and passes every automated check on CI (docs/VERIFICATION-0.4.0.md). It is being merged to main so the website and the web app deploy. The release itself waits for Javed's approval: he publishes it from the short release link, and CI attaches the files.
+Phase 1 (v0.4.0) was approved and published by Javed on 29 December 2026, after his two-phone hardware test passed (OnePlus 8 Pro server, Galaxy S26 paired).
 
-Exact next task: Javed's approval of Phase 1 and the release, then his physical-device acceptance (docs/ACCEPTANCE-TEST.md). Phase 2 (Topology, v0.5.0) starts only after that.
+Phase 2 (Network Topology, v0.5.0) is being built on branch v0.5.0. Javed approved the ten mock-ups on 29 December 2026 (pictures in the project files, v0.5.0-mockups) and set the scope: "No netbird here. Its strictly local area network." So scans stay limited to private, link-local and loopback addresses, as in v0.4.0; NetBird and other VPN overlays (100.64.0.0/10) stay out of reach until Phase 8, VPN Management (v0.11.0).
+
+Exact next task: finish the v0.5.0 tests (core, browser, emulators, upgrade from v0.4.0), then a test APK on the apk-drop branch for Javed, then the publish link. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -74,7 +76,18 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 
 ### Phase 2, Network Topology (v0.5.0)
 
-Partially implemented, ahead of its turn. core/src/topo.rs builds groups per network and subnet, this device, the gateway and devices, verified and inferred relationships (no physical links), layout, SVG, standalone HTML and JSON snapshot files with import checks; 8 Rust tests. Ten mock-up pictures were drawn on 28 December. Not implemented: the Topology screen, topology comparison, VPN peers beyond what a scan finds. This code is kept for Phase 2 and is not shown in v0.4.0.
+| Requirement | Status | Evidence or gap |
+|---|---|---|
+| Scanning device and gateway | Implemented, being verified | core/src/topo.rs: this device per network, the gateway from the OS default route. |
+| Discovered devices | Implemented, being verified | Every device of the latest scan of each network (or a snapshot). |
+| Network interfaces and subnets | Implemented, being verified | One group per network and subnet; devices outside the subnet in a group of their own. |
+| Accessible VPN peers | Scope set by Javed | "Strictly local area network": a VPN network the device scanned in Discovery is drawn like any other network, but no VPN overlay range (NetBird 100.64.0.0/10) is scanned. VPN work is Phase 8 (v0.11.0). |
+| Zooming, panning and device selection | Implemented, being verified | Buttons, pinch, drag; tap or Enter opens the details. |
+| Detailed device properties | Implemented, being verified | Details sheet (phone) or side panel (tablet), each value with its source, each connection verified or inferred with evidence. |
+| Saved topology snapshots | Implemented, being verified | Save, open, import, delete; on this device only. |
+| Topology comparison | Implemented, being verified | core/src/compare.rs: New, Gone, Changed, Same; match by MAC, else IP; response times not compared; marks on the map; JSON export. |
+| SVG, JSON and HTML exports | Implemented, being verified | Picture, importable snapshot file, standalone HTML with no scripts. |
+| Verified vs inferred, no fabricated physical links | Implemented, being verified | Solid and dashed lines with a legend; no cable, switch port or access point is ever drawn. |
 
 ### Phases 3 to 10
 
@@ -87,7 +100,8 @@ Menu map: approved 28 December 12:56 UTC ("Draw them").
 Architecture and the Phase 1 screens (dashboard, menu, Discovery): approved 28 December 13:46 UTC ("Go ahead ... do with this architecture we are following").
 Phone server for phone browsers: asked for 28 December 16:31 UTC ("It should go everywhere where it's needed. And whatever the version we are on right now"); 16:33 UTC: one unified codebase for web page, web app and APK.
 19:37 UTC: he wants to try it before publishing; test APK on the apk-drop branch. 19:41 UTC: his flow for the page: download the server after asking, then Start.
-Phase 1 release: waiting for Javed.
+Phase 1 release: approved and published by Javed, 29 December 2026.
+Phase 2 mock-ups (ten pictures): approved 29 December 2026 ("No netbird here. Its strictly local area network.").
 
 ## Architectural decisions
 

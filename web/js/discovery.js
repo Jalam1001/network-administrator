@@ -7,7 +7,7 @@ import { svgIcon } from "./icons.js";
 import { ScanDriver } from "./lib/scan.js";
 import { store } from "./store.js";
 import { onAndroid } from "./host.js";
-import { APK_URL, APK_PACKAGE } from "./version.js";
+import { APK_URL, APK_PACKAGE, APP_VERSION } from "./version.js";
 
 const DOWNLOADED = "netadmin.v1.serverDownloaded";
 /** Opens the app's Network Administrator Server through an Android intent link.
@@ -111,7 +111,7 @@ function networksCard() {
             : "First time: tap Download the server and install it. If the app is already installed, tap Start the server."} The app's own <strong>Network Administrator Server</strong> icon starts it too.</p>
           ${d.startTapped && !app.host.canScan ? `<p class="note" id="start-wait">Waiting for the server… If nothing happens within a few seconds, the app may not be installed yet.</p>` : ""}`)
       : `<p>On a computer, the small local agent does the scanning for this page. On an Android phone or tablet, use the Network Administrator app.</p>
-      <ol class="planned-list small"><li>Download network-administrator-agent-v0.4.0.zip from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a> and unzip it.</li>
+      <ol class="planned-list small"><li>Download network-administrator-agent-v${APP_VERSION}.zip from the <a href="https://github.com/Jalam1001/network-administrator/releases/latest" target="_blank" rel="noopener">latest release</a> and unzip it.</li>
       <li>In a terminal there, run <code class="mono">node netadmin-agent.mjs serve</code> (Node 18 or newer).</li><li>Come back here. This page connects by itself within a few seconds.</li></ol>`;
     const state = st === "needs-tap"
       ? `<p class="note">This browser asks your permission before a web page can reach a server on this device. Tap the button, then choose Allow.</p>`
@@ -236,7 +236,8 @@ function updateResults() {
   const methods = r.methods?.length
     ? `<button class="link-btn" type="button" id="methods-toggle" aria-expanded="${d.methodsOpen}">${d.methodsOpen ? "Hide how these results were obtained" : "How these results were obtained"}</button>
        ${d.methodsOpen ? `<ul class="methods" id="methods">${r.methods.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}` : "";
-  body.innerHTML = header + list + methods;
+  const topo = r.devices.length && !r.running ? `<div class="buttons mt-8"><a class="btn" href="#/m/topology" id="show-topology">${svgIcon("topology")}Show in Topology</a></div>` : "";
+  body.innerHTML = header + list + methods + topo;
 }
 
 function updateAll() {
@@ -367,6 +368,41 @@ function onAppChange() {
     $("scan-card").outerHTML = scanCard();
   }
   updateAll();
+}
+
+/** True while a Discovery scan or refresh runs (Topology checks it before its own Refresh). */
+export const scanRunning = () => running();
+export const isAuthorized = () => d.authorized;
+export function setAuthorized(v) { d.authorized = !!v; }
+
+/**
+ * Topology's Refresh: re-check the listed devices of each saved network that
+ * this device is on now, one network after another, with the same driver as
+ * Discovery's Refresh (the core runs one scan at a time). Returns
+ * {done: [network labels], skipped: [labels], message}.
+ */
+export async function refreshSaved(onProgress = () => {}) {
+  const out = { done: [], skipped: [] };
+  if (!app.core || !app.host.canScan) return { ...out, message: "This page cannot scan here." };
+  if (running()) return { ...out, message: "A scan is already running in Network Discovery." };
+  if (!d.authorized) return { ...out, message: "Tick the permission box first." };
+  await app.refreshNetworks();
+  if (!d.driver) d.driver = new ScanDriver(app.core, app.host, onSnapshot);
+  d.driver.host = app.host;
+  for (const saved of Object.values(store.all())) {
+    const net = networks().find((n) => n.id === saved.network?.id);
+    const label = saved.network?.label ?? saved.range ?? "a network";
+    if (!net || !saved.devices?.length) { out.skipped.push(label); continue; }
+    onProgress(label);
+    const r = d.driver.refresh({ devices: saved.devices, network: net, host: app.rawInfo, range: saved.range });
+    if (!r.ok) { out.skipped.push(label); continue; }
+    const snap = await d.driver.done;
+    const kept = store.save(net.id, snap);
+    if (kept) d.live = kept;
+    out.done.push(label);
+  }
+  app.emit();
+  return out;
 }
 
 export function unmountDiscovery() {

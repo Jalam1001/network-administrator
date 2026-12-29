@@ -14,9 +14,12 @@ pub mod engine;
 pub mod ipv4;
 pub mod json;
 pub mod net;
-/// Network Topology (Phase 2, v0.5.0). Built only with `--features topology`.
+/// Network Topology (Phase 2, v0.5.0). On by default since v0.5.0 (cargo feature "topology").
 #[cfg(feature = "topology")]
 pub mod topo;
+/// Topology comparison (v0.5.0).
+#[cfg(feature = "topology")]
+pub mod compare;
 pub mod wire;
 
 use std::cell::RefCell;
@@ -181,6 +184,7 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
                 labels_by_name: v.get("labels").as_str() != Some("ip"),
                 interactive: !v.get("export").truthy(),
                 title: v.get("title").str_or("Network topology"),
+                marks: v.get("marks").as_arr().iter().filter_map(|m| Some((m.get("ip").opt_str()?, m.get("kind").opt_str()?))).collect(),
             });
             obj(vec![("model", topo::to_value(&m)), ("svg", svg.into())])
         }
@@ -202,6 +206,8 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             let f = topo::snapshot_file(&scans_of(&v), v.get("name").str_or("Network topology"), v.get("createdAt").as_i64().unwrap_or(0), v.get("appVersion").str_or(""), VERSION, cols_of(&v));
             obj(vec![("text", f.to_json_pretty().into())])
         }
+        #[cfg(feature = "topology")]
+        "topo.compare" => compare::compare(v.get("before").as_arr(), v.get("after").as_arr()),
         #[cfg(feature = "topology")]
         "topo.import" => match topo::read_snapshot(v.get("text").str_or("")) {
             Ok(s) => obj(vec![("ok", true.into()), ("snapshot", s)]),
@@ -283,9 +289,9 @@ mod tests {
 
     #[test]
     fn version_matches_cargo() {
-        assert_eq!(VERSION_PACKED, 4 << 8);
+        assert_eq!(VERSION_PACKED, 5 << 8);
         assert_eq!(na_version(), VERSION_PACKED);
-        assert_eq!(VERSION, "0.4.0");
+        assert_eq!(VERSION, "0.5.0");
     }
 
     #[test]
