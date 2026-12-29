@@ -38,7 +38,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
     private val saveSeq = AtomicInteger(MainActivity.REQ_SAVE_BASE)
 
     override fun onPostMessage(view: WebView, message: WebMessageCompat, sourceOrigin: Uri, isMainFrame: Boolean, reply: JavaScriptReplyProxy) {
-        if (!isMainFrame) return
+        if (!isMainFrame || closed) return
         proxy = reply
         val req = try {
             JSONObject(message.data ?: return)
@@ -47,13 +47,13 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
         }
         val n = req.optInt("n")
         when (req.optString("op")) {
-            "hostInfo" -> io.execute { send(JSONObject().put("n", n).put("info", networks.hostInfo())) }
+            "hostInfo" -> bg { send(JSONObject().put("n", n).put("info", networks.hostInfo())) }
             "appInfo" -> send(JSONObject().put("n", n).put("version", BuildConfig.VERSION_NAME).put("platform", networks.platform()))
             "run" -> runner.run(req.optJSONArray("actions") ?: JSONArray()) { r -> send(JSONObject().put("n", n).put("result", r)) }
             "cancel" -> runner.cancel(req.optJSONArray("ids") ?: JSONArray())
             "saveFile" -> main.post { save(n, req.optString("name", "export.txt"), req.optString("mime", "text/plain"), req.optString("text")) }
             "server" -> server(n, req)
-            "legacy" -> io.execute { send(JSONObject().put("n", n).put("saved", LegacyStore.read(ctx) ?: JSONObject.NULL)) }
+            "legacy" -> bg { send(JSONObject().put("n", n).put("saved", LegacyStore.read(ctx) ?: JSONObject.NULL)) }
         }
     }
 
@@ -102,7 +102,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
     fun onSaved(code: Int, uri: Uri?) {
         val (n, text) = saves.remove(code) ?: return
         if (uri == null) return send(JSONObject().put("n", n).put("ok", false).put("cancelled", true))
-        io.execute {
+        bg {
             try {
                 ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 send(JSONObject().put("n", n).put("ok", true))
@@ -112,7 +112,20 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
         }
     }
 
+    @Volatile private var closed = false
+
+    /** Work off the main thread; a message that arrives while the screen closes is dropped, not a crash. */
+    private fun bg(task: () -> Unit) {
+        if (closed) return
+        try {
+            io.execute(task)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // the bridge was closed between the check and the call
+        }
+    }
+
     fun close() {
+        closed = true
         runner.close()
         io.shutdownNow()
     }

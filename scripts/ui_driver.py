@@ -143,8 +143,9 @@ def tap(rid=None, text=None):
 
 
 def tap_bar(text):
-    """Tap a control in the fixed top bar (it never scrolls, so no scrolling first)."""
-    n = wait_for(text=text, timeout=10)
+    """Tap a control in the fixed top bar (it never scrolls, so no scrolling first).
+    After a theme switch the WebView can be slow to list the bar again: wait longer."""
+    n = wait_for(text=text, timeout=30)
     x, y, _, _ = center(n)
     adb("shell", "input", "tap", str(x), str(y))
     log(f"tapped {text} in the top bar")
