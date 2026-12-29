@@ -2,15 +2,13 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 29 December 2026, Phase 2 (v0.5.0, Network Topology) in progress.
+Last updated: 29 December 2026, Phase 3 (v0.6.0, Device Inventory) built and tested; waiting for Javed's phone try.
 
 ## Current status
 
-Phase 1 (v0.4.0) was approved and published by Javed on 29 December 2026, after his two-phone hardware test passed (OnePlus 8 Pro server, Galaxy S26 paired).
+Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 December 2026, 20:51 UTC, after his phone test on the OnePlus 8 Pro and the Galaxy S26.
 
-Phase 2 (Network Topology, v0.5.0) is being built on branch v0.5.0. Javed approved the ten mock-ups on 29 December 2026 (pictures in the project files, v0.5.0-mockups) and set the scope: "No netbird here. Its strictly local area network." So scans stay limited to private, link-local and loopback addresses, as in v0.4.0; NetBird and other VPN overlays (100.64.0.0/10) stay out of reach until Phase 8, VPN Management (v0.11.0).
-
-Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Javed tested the test APK (build 224dbb3) and the web app on the OnePlus 8 Pro and the Galaxy S26 on 29 December, 20:50 UTC: "Ok tested works on both phones". Javed published v0.5.0 on 29 December, 20:51 UTC; release files checked (docs/VERIFICATION-0.5.0.md, Release). Exact next task: Phase 3 (Device Inventory, v0.6.0), starting with a menu map for his OK, only after his go-ahead. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
+Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Exact next task: Javed tries the test APK on his phones; then the publish link releases/new?tag=v0.6.0&target=main. Phase 4 (Network Diagnostics, v0.7.0) follows, as he asked, starting with its menu map.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -89,9 +87,26 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 | SVG, JSON and HTML exports | Completed and verified (browser and emulator) | Picture, importable snapshot file, standalone HTML with no scripts. |
 | Verified vs inferred, no fabricated physical links | Completed and verified (browser and emulator) | Solid and dashed lines with a legend; no cable, switch port or access point is ever drawn. |
 
-### Phases 3 to 10
+### Phase 3, Device Inventory (v0.6.0)
 
-Not implemented. Modules 3 to 9 are placeholder pages with their planned scope, as in v0.3.0.
+| Requirement | Status | Evidence or gap |
+|---|---|---|
+| IP and MAC addresses | Completed and verified (browser and emulator) | Current IP and every IP used, MAC with its source; most Android scans have no MAC (platform limit, docs/DISCOVERY.md). |
+| Hostnames and manufacturers | Completed and verified; manufacturer Unavailable | Names with their source, newest first. No openly licensed vendor list is bundled, so Manufacturer is Unavailable with the reason. |
+| Device classification | Completed and verified (browser and emulator) | Inferred from role, mDNS services, ports and NetBIOS, with the evidence; you can set it. |
+| Network interface and subnet | Completed and verified | From the scan's network (operating system). |
+| First and last detected | Completed and verified | Plus last checked and scans that found it. |
+| Online and offline status | Completed and verified | At the last scan of its network; no background checks (Service Monitoring, Phase 6). |
+| Labels and notes | Completed and verified | Edit; kept by scans and imports. |
+| Search, filtering and sorting | Completed and verified | Search, Network drop-down, Filter and Sort menus. |
+| Historical device records | Completed and verified | Dated history per device (last 40 changes). |
+| New-device detection | Completed and verified | New, banner, Show them, Mark as seen, dashboard count, Discovery message. |
+| CSV, JSON and HTML exports | Completed and verified | JSON imports back, here or on another device. |
+| Verified, inferred and unavailable | Completed and verified | Values verified unless marked Inferred, Unavailable or Yours. |
+
+### Phases 4 to 10
+
+Not implemented. Modules 4 to 9 are placeholder pages with their planned scope.
 
 ## Human approval status
 
@@ -102,6 +117,8 @@ Phone server for phone browsers: asked for 28 December 16:31 UTC ("It should go 
 19:37 UTC: he wants to try it before publishing; test APK on the apk-drop branch. 19:41 UTC: his flow for the page: download the server after asking, then Start.
 Phase 1 release: approved and published by Javed, 29 December 2026.
 Phase 2 mock-ups (ten pictures): approved 29 December 2026 ("No netbird here. Its strictly local area network.").
+Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
+Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 
 ## Architectural decisions
 
@@ -116,6 +133,6 @@ CI, 28 December 2026, branch v0.4.0: core 32 of 32 (40 of 40 with Topology), eng
 
 ## Outstanding issues
 
-v0.5.0: a rare crash if the page messages the app while its screen closes (fix on branch fix-after-v0.5.0, for the next release).
+v0.5.0's rare crash (the page messaging the app while its screen closes) is fixed in v0.6.0.
 
 Physical-device acceptance not done yet, including Chrome on a phone through the server icon (step A8): the emulator images have Chrome 109 and 124, older than the Local Network Access prompt that current Chrome shows. Android 10 and later block the neighbor table, so MAC addresses on Android come only from NetBIOS (as in v0.3.0). The APK is signed with a public development key. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI and a browser.
