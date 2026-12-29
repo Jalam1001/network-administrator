@@ -852,8 +852,8 @@ pub fn svg(m: &Model, o: &DrawOptions) -> String {
             let (f, t, word) = if kind == "new" { (p.new_fill, p.new_text, "New") } else { (p.chg_fill, p.chg_text, "Changed") };
             let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{:.0}" height="{:.0}" rx="11" fill="none" stroke="{t}" stroke-width="3"/>"#, n.x - 3.0, n.y - 3.0, n.w + 6.0, n.h + 6.0);
             let bw = if kind == "new" { 50.0 } else { 80.0 };
-            let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{bw:.0}" height="22" rx="11" fill="{f}" stroke="{t}" stroke-width="1.5"/>"#, n.x + n.w - bw - 6.0, n.y - 12.0);
-            let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="13" font-weight="700" text-anchor="middle" fill="{t}">{word}</text>"#, n.x + n.w - bw / 2.0 - 6.0, n.y + 4.0);
+            let _ = write!(s, r#"<rect x="{:.0}" y="{:.0}" width="{bw:.0}" height="22" rx="11" fill="{f}" stroke="{t}" stroke-width="1.5"/>"#, n.x + n.w - bw - 6.0, n.y - 16.0);
+            let _ = write!(s, r#"<text x="{:.0}" y="{:.0}" font-size="13" font-weight="700" text-anchor="middle" fill="{t}">{word}</text>"#, n.x + n.w - bw / 2.0 - 6.0, n.y);
         }
         let ip_text = n.ip.map(ipv4::format).unwrap_or_default();
         let primary = if o.labels_by_name || n.role != "device" { n.label.clone() } else { ip_text.clone() };

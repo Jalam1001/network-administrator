@@ -52,13 +52,17 @@ const dark = () => {
   const th = document.documentElement.dataset.theme;
   return th ? th === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 };
-const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "unknown time");
+const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "unknown time");
 const deviceCount = (scans) => scans.reduce((n, s) => n + (s.devices?.length ?? 0), 0);
 const kinds = (scans) => [...new Set(scans.map((s) => s.network?.transport ?? "Network"))].join(" and ");
 
 /** The latest saved Discovery result of each network. */
+const RANK = { "Wi-Fi": 0, Ethernet: 1, Cellular: 2, VPN: 9 };
 export function latestScans() {
-  return Object.values(store.all()).filter((s) => s && Array.isArray(s.devices)).sort((a, b) => (a.network?.label ?? "").localeCompare(b.network?.label ?? ""));
+  // The local networks first (Wi-Fi, Ethernet), a VPN last.
+  const rank = (s) => RANK[s.network?.transport] ?? 5;
+  return Object.values(store.all()).filter((s) => s && Array.isArray(s.devices))
+    .sort((a, b) => rank(a) - rank(b) || (a.network?.label ?? "").localeCompare(b.network?.label ?? ""));
 }
 const newest = (scans) => Math.max(0, ...scans.map((s) => s.finishedAt ?? s.savedAt ?? 0));
 
@@ -72,7 +76,7 @@ function sources() {
   return list;
 }
 const source = (key = t.source) => sources().find((s) => s.key === key) ?? sources()[0];
-const optionText = (s) => `${s.title} · ${when(s.when)} · ${s.scans.length} network${s.scans.length === 1 ? "" : "s"}, ${deviceCount(s.scans)} devices`;
+const optionText = (s) => `${s.title} · ${when(s.when)}`;
 
 function selectHtml(id, value, label, filter = () => true) {
   const groups = new Map();
