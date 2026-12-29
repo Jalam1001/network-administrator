@@ -27,7 +27,7 @@ const I = {
   Computer: "M3 5h18v11H3zM9 20h6M12 16v4",
   "Phone or tablet": "M7 2h10v20H7zM11 18h2",
   Printer: "M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z",
-  "TV or media": "M3 6h18v11H3zM8 21h8M12 17v4",
+  "TV or media": "M3 8h18v12H3zM8 3l4 5 4-5M10 12v5l4-2.5z",
   Storage: "M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01",
   "Smart home": "M3 11l9-7 9 7v9H3zM10 20v-5h4v5",
   Other: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12h.01M12 12h.01M16 12h.01",
@@ -159,7 +159,8 @@ function detailsHtml(id) {
   const det = app.core.call("inv.details", { inventory: store.inventory(), id });
   if (!det) return "";
   const [tone, word] = STATUS[det.status] ?? ["plan", "Unknown"];
-  const tag = (t) => { const [c, w] = TAG[t] ?? TAG.unavailable; return `<span class="badge ${c} tag">${w}</span>`; };
+  // Verified is the normal case, so only the other three are marked; a line under the status says so.
+  const tag = (t) => { if (t === "verified") return ""; const [c, w] = TAG[t] ?? TAG.unavailable; return `<span class="badge ${c} tag">${w}</span>`; };
   const value = (r) => (r.time ? esc(when(r.value)) : r.value === "Unknown" ? '<span class="muted">Unknown</span>' : esc(r.value));
   const sect = (s) => `<h3>${esc(s.title)}</h3><dl class="kv small inv-kv">${s.rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${value(r)} ${tag(r.tag)}${r.source ? `<small>from ${esc(r.source)}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</dd>`).join("")}</dl>`;
   const k = det.kind;
@@ -170,6 +171,7 @@ function detailsHtml(id) {
   const [identity, network, seen] = det.sections;
   return `<div class="card-head"><h2 id="details-title">${esc(det.title)}</h2><button class="icon-btn" type="button" id="details-close" aria-label="Close the details">${svgIcon("close")}</button></div>
     <p><span class="badge ${tone}">${word}</span> <span class="mono">${esc(det.ip)}</span></p>
+    <p class="note" id="inv-legend">Each value comes from a scan or the operating system (verified), unless it is marked ${tag("inferred")} ${tag("unavailable")} or ${tag("yours")}.</p>
     <div class="tgrid">
       <button class="btn" type="button" id="inv-edit">${ic("edit")}<span class="lbl">Edit</span></button>
       <a class="btn${onMap ? "" : " disabled"}" id="inv-topology" ${onMap ? `href="#/m/topology?net=${encodeURIComponent(det.network)}&ip=${encodeURIComponent(det.ip)}"` : 'aria-disabled="true"'}>${ic("map")}<span class="lbl">Show in Topology</span></a>

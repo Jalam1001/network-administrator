@@ -1,4 +1,4 @@
-# Architecture (v0.4.0)
+# Architecture (v0.6.0)
 
 v0.4.0 restores the WASM-first design from MASTER_PRD.md: one Rust core compiled to WebAssembly holds the logic, one web app is the interface, and each platform adds only a thin host for what the web platform cannot do.
 
@@ -33,7 +33,8 @@ What it does:
 3. Packets: DNS and mDNS queries and answers, NetBIOS name and node-status packets, and parsing of the three neighbor table formats (/proc/net/arp, ip neigh, arp -a) (wire.rs).
 4. The discovery engine: a state machine that plans every step of a scan (which address to probe with which method and timeout, in which order, how many at once, which name lookups to send where, when to read the neighbor table), takes the results, and builds the device list and the "How these results were obtained" notes (engine.rs).
 5. Converting a v0.3.0 saved result into the v0.4.0 format.
-6. Network Topology (topo.rs): written for v0.5.0 and tested, but left out of the v0.4.0 build by a cargo feature, so v0.4.0 ships without it.
+6. Network Topology (topo.rs, compare.rs): the map model, layout, SVG, HTML and snapshot files, and the comparison of two sets of results (v0.5.0).
+7. Device Inventory (inventory.rs): merging each saved result into lasting records, matching by MAC or IP, New, Online and Offline, inferred kinds with their evidence, search, filters and sorting, the record's details, edits, and CSV, JSON and HTML files and import (v0.6.0). docs/INVENTORY.md has the rules.
 
 The core never touches the network itself. It returns actions, and the host carries them out. There are three kinds:
 
@@ -84,4 +85,4 @@ Measured share for v0.4.0, counting non-blank, non-comment lines outside test co
 
 ## Saved data
 
-Browser and PWA: local storage of that browser, key netadmin.v1.scans. Android: the WebView's local storage inside the app's private storage. When v0.4.0 first starts after an upgrade it reads the v0.3.0 result from netadmin.db and files it under the matching network, marked "carried over from v0.3.0". Nothing is uploaded.
+Browser and PWA: local storage of that browser, keys netadmin.v1.scans (the latest result of each network), netadmin.v1.snapshots (Topology snapshots) and netadmin.v1.inventory (Device Inventory, v0.6.0). Android: the WebView's local storage inside the app's private storage. When v0.4.0 first starts after an upgrade it reads the v0.3.0 result from netadmin.db and files it under the matching network, marked "carried over from v0.3.0". Nothing is uploaded.

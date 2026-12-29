@@ -309,7 +309,7 @@ async function inventoryChecks(p) {
   await p.waitForSelector("#details");
   const det = await p.textContent("#details");
   check("Inventory: a device's record shows identity, network, kind, seen and history", ["Identity", "Network", "Kind", "Seen", "History", "First seen"].every((w) => det.includes(w)));
-  check("Inventory: every value is marked Verified, Inferred, Unavailable or Yours", (await p.locator("#details .inv-kv dd").count()) === (await p.locator("#details .inv-kv dd .badge.tag").count()));
+  check("Inventory: the record says values are verified unless marked Inferred, Unavailable or Yours", (await p.textContent("#inv-legend")).includes("verified") && (await p.locator("#details .inv-kv .badge.tag").count()) >= 1);
   check("Inventory: Manufacturer is Unavailable, with the reason", det.includes("Manufacturer") && det.includes("vendor (OUI) list"));
   await p.screenshot({ path: `${OUT}/web-22-inventory-details.png` });
   // Edit
@@ -425,15 +425,22 @@ try {
   await p.click("#menu-button");
   check("menu drawer opens", await p.isVisible("#drawer"));
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
-  await p.click("#drawer a[href='#/m/inventory']");
-  check("placeholder page from the drawer", (await p.locator("#placeholder-inventory").count()) === 1 && (await p.textContent("#placeholder-inventory")).includes("Planned for v0.6.0"));
-  for (const id of ["inventory", "diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
+  await p.click("#drawer a[href='#/m/diagnostics']");
+  check("placeholder page from the drawer", (await p.locator("#placeholder-diagnostics").count()) === 1 && (await p.textContent("#placeholder-diagnostics")).includes("Planned for v0.7.0"));
+  for (const id of ["diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();
     await p.click("#back-button");
     const back = await p.locator("#status-card").count();
     check(`module ${id} opens and Back returns`, ok === 1 && back === 1);
   }
+
+  // ---- Inventory with nothing scanned yet
+  await p.goto(`${BASE}#/m/inventory`);
+  await p.waitForSelector("#inv-empty");
+  check("Inventory with no results says so and points to Discovery", (await p.locator("#inv-empty a[href='#/m/discovery']").count()) === 1);
+  check("Inventory Refresh is off in a plain browser", await p.isDisabled("#inv-refresh"));
+  await p.click("#back-button");
 
   // ---- Topology with nothing scanned yet
   await p.goto(`${BASE}#/m/topology`);
