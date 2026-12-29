@@ -277,9 +277,10 @@ async function inventoryChecks(p) {
   check("Inventory: a banner counts the new devices", newOnes === 0 || (await p.textContent("#inv-banner")).includes(`${newOnes} new device`));
   await p.screenshot({ path: `${OUT}/web-20-inventory.png`, fullPage: true });
   // Search
+  // The stopped wide scan above may have found 127.0.0.30 and up too, so every match must contain the text.
   await p.fill("#inv-search", "127.0.0.3");
-  await until(p, () => document.querySelectorAll(".inv-row").length === 1, 5000);
-  check("Inventory: Search finds a device by IP", (await p.textContent(".inv-row")).includes("127.0.0.3"));
+  await until(p, (n) => { const r = [...document.querySelectorAll(".inv-row")]; return r.length >= 1 && r.length < n && r.every((e) => e.textContent.includes("127.0.0.3")); }, 5000, rows);
+  check("Inventory: Search finds a device by IP", true, `${await p.locator(".inv-row").count()} of ${rows} rows`);
   check("Inventory: the keyboard stays in Search while typing", await p.evaluate(() => document.activeElement?.id === "inv-search"));
   await p.fill("#inv-search", "");
   // Filter: New only
@@ -305,7 +306,7 @@ async function inventoryChecks(p) {
     check("Inventory: Mark as seen clears New", await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.every((d) => !d.isNew)));
   }
   // Details
-  await p.click('.inv-row:has-text("127.0.0.3")');
+  await p.click('.inv-row:has-text("127.0.0.3 ·")');
   await p.waitForSelector("#details");
   const det = await p.textContent("#details");
   check("Inventory: a device's record shows identity, network, kind, seen and history", ["Identity", "Network", "Kind", "Seen", "History", "First seen"].every((w) => det.includes(w)));

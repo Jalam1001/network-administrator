@@ -796,7 +796,7 @@ pub fn details(inv: &Inventory, id: &str) -> Value {
         identity.push(kv("Other names", Some(other_names.join(", ")), "verified", None, None));
     }
     identity.extend([
-        kv("MAC address", r.mac.clone(), "verified", r.mac_source.clone(), mac_note.or_else(|| Some("No method returned a MAC address. Android apps cannot read the neighbor table.".into()))),
+        kv("MAC address", r.mac.clone(), "verified", r.mac_source.clone(), mac_note.or_else(|| Some("No method returned a MAC address. On Android, apps cannot read the neighbor table, so most devices have none.".into()))),
         obj(vec![("label", "Manufacturer".into()), ("value", "Unknown".into()), ("tag", "unavailable".into()), ("source", Value::Null), ("note", MANUFACTURER_NOTE.into())]),
     ]);
     let mut network = vec![
