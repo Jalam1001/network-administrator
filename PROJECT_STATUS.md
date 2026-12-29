@@ -10,7 +10,7 @@ Phase 1 (v0.4.0) was approved and published by Javed on 29 December 2026, after 
 
 Phase 2 (Network Topology, v0.5.0) is being built on branch v0.5.0. Javed approved the ten mock-ups on 29 December 2026 (pictures in the project files, v0.5.0-mockups) and set the scope: "No netbird here. Its strictly local area network." So scans stay limited to private, link-local and loopback addresses, as in v0.4.0; NetBird and other VPN overlays (100.64.0.0/10) stay out of reach until Phase 8, VPN Management (v0.11.0).
 
-Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Javed tested the test APK (build 224dbb3) and the web app on the OnePlus 8 Pro and the Galaxy S26 on 29 December, 20:50 UTC: "Ok tested works on both phones". Exact next task: Javed publishes v0.5.0 from the short release link. Phase 3 (Device Inventory, v0.6.0) starts only after his go-ahead. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
+Built and verified on CI (docs/VERIFICATION-0.5.0.md): core 43 of 43, JavaScript 18 of 18, browser 94 of 94, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.4.0 with the saved result drawn on the map. Javed tested the test APK (build 224dbb3) and the web app on the OnePlus 8 Pro and the Galaxy S26 on 29 December, 20:50 UTC: "Ok tested works on both phones". Javed published v0.5.0 on 29 December, 20:51 UTC; release files checked (docs/VERIFICATION-0.5.0.md, Release). Exact next task: Phase 3 (Device Inventory, v0.6.0), starting with a menu map for his OK, only after his go-ahead. Phase 3 (Device Inventory, v0.6.0) starts only after his approval.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -115,5 +115,7 @@ Android UI: the shared web UI in a WebView, as the v0.4.0 PRD asks, replacing Co
 CI, 28 December 2026, branch v0.4.0: core 32 of 32 (40 of 40 with Topology), engine 8 of 8, browser 40 of 40, JVM 6 of 6, instrumented 6 of 6 on API 33 and on API 35, upgrade from v0.3.0 and real UI scan PASS on both emulators, no crash. Details: docs/VERIFICATION-0.4.0.md. Physical devices: not yet tested.
 
 ## Outstanding issues
+
+v0.5.0: a rare crash if the page messages the app while its screen closes (fix on branch fix-after-v0.5.0, for the next release).
 
 Physical-device acceptance not done yet, including Chrome on a phone through the server icon (step A8): the emulator images have Chrome 109 and 124, older than the Local Network Access prompt that current Chrome shows. Android 10 and later block the neighbor table, so MAC addresses on Android come only from NetBIOS (as in v0.3.0). The APK is signed with a public development key. github.io and Actions artifact downloads are blocked from the development environment, so the live site is checked from CI and a browser.

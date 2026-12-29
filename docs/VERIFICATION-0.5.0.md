@@ -71,6 +71,10 @@ Emulators: sdk_gphone64_x86_64, Android 13 (API 33) with WebView and Chrome 109.
 
 The release is built from main after this report was added; it differs from the tested build 224dbb3 only in this file and PROJECT_STATUS.md (no code, web or Android change), as in v0.4.0. The build id in the header will be the release commit.
 
+## Release
+
+Javed published v0.5.0 on 29 December 2026, 20:51 UTC, at main 359064d (docs only since the tested build 224dbb3). The release build ran every check again; the Android 15 emulator needed two re-runs for test-timing problems (a Chrome Custom Tab check, the UI driver waiting for the top bar after a theme switch, and one crash described below), then passed. Checked afterwards: 16 files attached; the APK (421,377 bytes) matches its .sha256 file; the WASM core, web zip and agent zip match checksums-other.sha256; the APK is signed with the same key as v0.4.0 (certificate SHA-256 2e6dbc48...cc27); latest release = v0.5.0, so the website's download link serves it; upgrade from v0.4.0 passed on both emulators in the release build.
+
 ## Open defects
 
-None known.
+1. Android, rare: if the page sends a message to the app just as the app's screen closes, the app can crash (seen once in an emulator test as RejectedExecutionException in HostBridge; the same code is in v0.4.0). A fix is ready on branch fix-after-v0.5.0 for the next release; not in v0.5.0.
