@@ -161,7 +161,7 @@ function sparkline(r) {
   const bars = s.map((x, i) => x == null
     ? `<rect class="lost" x="${i * (w + gap)}" y="0" width="${w}" height="${h}"><title>Probe ${i + 1}: no answer</title></rect>`
     : `<rect x="${i * (w + gap)}" y="${h - Math.max(3, (x / max) * h)}" width="${w}" height="${Math.max(3, (x / max) * h)}"><title>Probe ${i + 1}: ${x} ms</title></rect>`).join("");
-  return `<figure class="dg-spark"><svg viewBox="0 0 ${s.length * (w + gap)} ${h}" role="img" aria-label="Round trip of each probe">${bars}</svg>
+  return `<figure class="dg-spark"><svg viewBox="0 0 ${s.length * (w + gap)} ${h}" preserveAspectRatio="none" role="img" aria-label="Round trip of each probe">${bars}</svg>
     <figcaption class="note">Each bar is one probe; taller is slower, a red bar got no answer.</figcaption></figure>`;
 }
 

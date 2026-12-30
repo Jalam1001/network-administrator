@@ -488,7 +488,7 @@ pub fn result(v: &Value) -> Value {
                 lines.push(line("Variation (jitter)", ms(st.jitter), "plain", Some("The average change from one answer to the next.".into()), "verified"));
             }
             if v.get("host").get("kind").as_str() == Some("android") {
-                lines.push(line("Method", "InetAddress.isReachable".into(), "plain", Some("Android sends ICMP echo where it can, otherwise it tries TCP port 7. Times include that.".into()), "verified"));
+                lines.push(line("Method", "Android's reachability check".into(), "plain", Some("Android sends an ICMP echo where it can, otherwise it tries TCP port 7, and the times include that.".into()), "verified"));
             } else if let Some(h) = how {
                 lines.push(line("Method", h, "plain", None, "verified"));
             }
