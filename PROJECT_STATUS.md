@@ -2,13 +2,13 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 29 December 2026, Phase 3 (v0.6.0, Device Inventory) passed Javed's phone try; waiting for him to publish.
+Last updated: 30 December 2026, Phase 3 (v0.6.0) published; Phase 4 (v0.7.0, Network Diagnostics) in progress.
 
 ## Current status
 
 Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 December 2026, 20:51 UTC, after his phone test on the OnePlus 8 Pro and the Galaxy S26.
 
-Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Exact next task: Javed publishes v0.6.0 with releases/new?tag=v0.6.0&target=main; then the release files are checked. Phase 4 (Network Diagnostics, v0.7.0) follows, as he asked, starting with its menu map.
+Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). Exact next task: Phase 4, Network Diagnostics (v0.7.0), strictly local (his choice, 29 December 23:44 UTC), on branch v0.7.0. Phase 4 (Network Diagnostics, v0.7.0) follows, as he asked, starting with its menu map.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -119,8 +119,8 @@ Phase 1 release: approved and published by Javed, 29 December 2026.
 Phase 2 mock-ups (ten pictures): approved 29 December 2026 ("No netbird here. Its strictly local area network.").
 Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
-Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Release waits for his tap on Publish.
-Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC with one choice for him (internet check: one connection to a well-known site, or strictly local); unanswered.
+Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
+Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC).
 
 ## Architectural decisions
 

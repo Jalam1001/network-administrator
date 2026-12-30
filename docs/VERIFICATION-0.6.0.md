@@ -76,6 +76,10 @@ The WASM core is stored uncompressed in the APK so WebView can stream it; the si
 
 The release is built from main after this report was added; it differs from the tested build a21b029 only in this file and PROJECT_STATUS.md (no code, web or Android change). The build id in the header will be the release commit.
 
+## Release
+
+Javed published v0.6.0 on 30 December 2026, 00:51 UTC, at main 514d16c (since the tested build a21b029: this report, PROJECT_STATUS.md and the emulator UI driver script; no app change). The release build ran every check again and passed on both emulators. Checked afterwards: 16 files attached; the APK (561,641 bytes) matches its .sha256 file; the WASM core, web zip and agent zip match checksums-other.sha256; app id io.github.jalam1001.netadmin, versionCode 600; signed with the same key as v0.5.0 (certificate SHA-256 2e6dbc48...cc27); inside the APK, every file is the same as in the test APK Javed tried except the three files that carry the build id (build.json, js/version.js, sw.js); latest release = v0.6.0, and the website's download link answers.
+
 ## Open defects
 
 None known.
