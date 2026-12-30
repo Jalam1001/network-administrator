@@ -47,10 +47,15 @@ jobs:
           sh scripts/ssh-fixture.sh start
           echo "FIXTURE_FP=$(ssh-keygen -lf /tmp/netadmin-ssh-fixture/host_ed25519.pub | cut -d' ' -f2)" >> "$GITHUB_ENV"
 
-      - name: Discovery engine tests (Node, loopback, same WASM core)
+      - name: Discovery engine tests (Node, loopback, same WASM core), and the agent's SSH against the test server
+        timeout-minutes: 10
         run: |
           set -o pipefail
-          node --test tests/js/*.test.mjs 2>&1 | tee out/engine-test-report.txt
+          node --test --test-timeout=90000 tests/js/*.test.mjs 2>&1 | tee out/engine-test-report.txt
+
+      - name: SSH test server log
+        if: failure()
+        run: sudo cat /tmp/netadmin-ssh-fixture/sshd.log | tail -n 80
 
       - name: Local agent command line
         run: |

@@ -143,6 +143,28 @@ Port check your router with the Web preset. Expected: 80 or 443 Open, the others
 
 On a second device, pair its browser with the phone's server (Discovery, Use a phone's server), open Diagnostics there and Run Local speed. Expected: a speed in Mbit/s. On the phone, Export, Report as HTML. Expected: Android asks where to save; the file opens in a browser.
 
+## Remote Administration, v0.8.0 (one phone and one computer you administer with an SSH server, for example Kali or a Linux box)
+
+### R1. Upgrade, add a host and trust its key
+
+Install the v0.8.0 APK over v0.7.0. Expected: Discovery, Topology, Inventory and Diagnostics show what they showed before. Open Remote Administration, Add host: a name, the computer's local address, port 22, your user, Password. Try 8.8.8.8 first. Expected: refused under the field. With the right address, Save, then Connect. Expected: a dialog with the host's key type and SHA-256 fingerprint. On the computer, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints the same fingerprint. Tap Trust this key, type the password. Expected: a terminal with the computer's prompt.
+
+### R2. Terminal
+
+Type `ls`, Enter. Run `top`, then the extra key Ctrl and c to stop it. Use the arrow keys to bring back the last command. Expected: output and colours as on the computer; top fills the screen and stops.
+
+### R3. Files, System, Commands
+
+Files: open a folder, upload a small file from the phone, download it again, rename it, then delete it. Expected: delete asks first and names the file. System: the computer's name, uptime, memory and disks. Commands: run Disk use; then add the command `rm /tmp/netadmin-test` and run it. Expected: it asks first and says the command deletes files.
+
+### R4. A changed key (optional)
+
+On the computer, in a throwaway test only: change the SSH host key, or point the saved host at another computer's address. Connect. Expected: a red warning with both fingerprints, and nothing is sent until you choose.
+
+### R5. From a browser through the phone (optional)
+
+On the phone, menu, Phone server: start it, Allow other devices, and turn on Allow remote administration (SSH). On another device, pair with the phone, then open Remote Administration there. Expected: the same hosts list, and Connect works; the password is asked or comes from the phone, never from that browser. Turn the switch off: Connect says remote administration is off on the phone server.
+
 ## Web app and PWA (any device)
 
 ### W1. Web app
@@ -155,7 +177,7 @@ From the browser menu choose Install app (Chrome, Edge) or Add to Home Screen. O
 
 ## Computers with the local agent (Windows 10, WSL2, Kali)
 
-You need Node 18 or newer (`node --version`). Download network-administrator-agent-v0.4.0.zip from the v0.4.0 release and unzip it.
+You need Node 18 or newer (`node --version`). Download network-administrator-agent-v0.8.0.zip from the v0.8.0 release and unzip it.
 
 ### C0. Termux on an Android phone (optional)
 
@@ -188,6 +210,10 @@ Leave it running. On the same computer open the web app and Network Discovery. E
 WSL2 note: WSL2 normally sits behind its own virtual network (172.x), so a scan from WSL2 sees that network, not your Wi-Fi, unless mirrored networking is turned on. Note which you see.
 
 Kali note: if `ping` needs extra rights there, the agent falls back to TCP probes; "How these results were obtained" says which was used.
+
+### C3. Remote Administration through the agent
+
+With the agent running, open Remote Administration in the web app on that computer, add another computer on the network that runs an SSH server and Connect. Expected: the trust dialog, then a sign-in with this computer's own SSH key, or a password asked each time (the agent never saves it). Windows 10: note whether password sign-in works; key sign-in should work either way.
 
 ## What to send back
 
