@@ -265,7 +265,7 @@ function progressText(plan, i, results) {
   const n = plan.actions.length;
   if (plan.test === "ping") {
     const last = results[results.length - 1];
-    return `Probe ${i} of ${n}${last ? `: ${last.ok ? `${last.rttMs} ms` : "no answer"}` : ""}`;
+    return `Probe ${i} of ${n}${last ? `: ${last.ok ? `${Number(last.rttMs).toFixed(1)} ms` : "no answer"}` : ""}`;
   }
   if (plan.test === "port") return `Port ${i} of ${n}`;
   if (plan.test === "trace") return "Tracing the route… this can take up to a minute.";
@@ -457,7 +457,7 @@ function onAppChange() {
 /** Open with a device picked, from Inventory and Topology: #/m/diagnostics?net=<subnet>&ip=<address> */
 function readLink() {
   const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
-  if (!q.size) return;
+  if (![...q.keys()].length) return;
   const net = q.get("net");
   const n = networks().find((x) => x.subnet === net);
   if (n) v.netId = n.id;
