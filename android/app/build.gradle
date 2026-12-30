@@ -79,7 +79,9 @@ android {
 
     packaging {
         resources {
-            excludes += ["/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json"]
+            excludes += ["/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json",
+                         // JSch and Bouncy Castle (v0.8.0) both carry OSGi manifests and signature files the APK does not need.
+                         "/META-INF/versions/*/OSGI-INF/MANIFEST.MF", "/META-INF/*.SF", "/META-INF/*.DSA", "/META-INF/*.RSA", "/META-INF/BC*"]
         }
     }
 

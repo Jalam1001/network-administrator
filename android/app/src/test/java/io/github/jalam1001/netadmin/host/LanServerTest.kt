@@ -41,7 +41,7 @@ class LanServerTest {
     @Before fun up() {
         val kmf = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm()).apply { init(made.keyStore(pw), pw) }
         val ssl = SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, null) }
-        server = AgentServer(fake, "0.4.0", port = 0, lan = AgentServer.Lan(ssl, pairing) { p -> files[p]?.toByteArray() })
+        server = AgentServer(fake, "0.4.0", port = 0, lan = AgentServer.Lan(ssl, pairing, files = { p -> files[p]?.toByteArray() }))
         server.start()
         port = server.boundPort
         val ts = KeyStore.getInstance("PKCS12").apply { load(null, null); setCertificateEntry("phone", made.cert) }
