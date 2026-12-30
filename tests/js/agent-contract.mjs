@@ -47,6 +47,13 @@ export async function checkContract(base, { expectServer } = {}) {
 
   r = await fetch(`${base}/api/cancel`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: [99] }) });
   ok("cancel is accepted", r.status === 200);
+  // v0.7.0, Diagnostics Local speed: a download of exactly the size asked for.
+  r = await fetch(`${base}/api/speed/250000`, { headers: { origin: PAGES } });
+  const got = r.status === 200 ? (await r.arrayBuffer()).byteLength : -1;
+  ok("speed download sends the size asked for", got === 250000, `HTTP ${r.status}, ${got} bytes`);
+  r = await fetch(`${base}/api/speed/0`);
+  await r.arrayBuffer().catch(() => null);
+  ok("speed download refuses a bad size", r.status === 400, `HTTP ${r.status}`);
   r = await fetch(`${base}/api/nothing`);
   ok("unknown paths answer 404", r.status === 404, `HTTP ${r.status}`);
   return rows;

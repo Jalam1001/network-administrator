@@ -94,6 +94,23 @@ export function createServer(host, { allowOrigin = [] } = {}) {
       }
       try { body = raw ? JSON.parse(raw) : {}; } catch { return send(400, { ok: false, error: "bad_json" }); }
     }
+    if (req.method === "GET" && url.pathname.startsWith("/api/speed/")) {
+      // Diagnostics, Local speed: N bytes of zeros, at most 100 MB.
+      const n = Number(url.pathname.slice("/api/speed/".length));
+      if (!(Number.isInteger(n) && n >= 1 && n <= 100_000_000)) return send(400, { ok: false, error: "bad_size" });
+      res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(n), "cache-control": "no-store", ...cors });
+      const chunk = Buffer.alloc(65536);
+      let left = n;
+      const pump = () => {
+        while (left > 0) {
+          const k = Math.min(left, chunk.length);
+          left -= k;
+          if (!res.write(k === chunk.length ? chunk : chunk.subarray(0, k))) return res.once("drain", pump);
+        }
+        res.end();
+      };
+      return pump();
+    }
     switch (`${req.method} ${url.pathname}`) {
       case "GET /api/health":
         return send(200, { ok: true, agent: "netadmin-agent", server: "node", version: VERSION, bridgeVersion: BRIDGE_VERSION });

@@ -7,6 +7,7 @@ const SETTINGS = "netadmin.v1.settings";
 const IMPORTED = "netadmin.v1.importedV030";
 const SNAPSHOTS = "netadmin.v1.snapshots";
 const INVENTORY = "netadmin.v1.inventory";
+const DIAGNOSTICS = "netadmin.v1.diagnostics";
 
 function read(key, fallback) {
   try {
@@ -62,6 +63,9 @@ export const store = {
   inventory() { return read(INVENTORY, null); },
   setInventory(inv) { return write(INVENTORY, inv); },
   clearInventory() { try { localStorage.removeItem(INVENTORY); } catch { /* storage disabled */ } },
+  /** Network Diagnostics (v0.7.0): finished test results, newest first, at most 100. */
+  diagnostics() { const r = read(DIAGNOSTICS, []); return Array.isArray(r) ? r : []; },
+  setDiagnostics(runs) { return write(DIAGNOSTICS, runs.slice(0, 100)); },
 };
 
 /**

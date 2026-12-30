@@ -22,6 +22,7 @@ const I = {
   map: "M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6",
   check: "M5 12l5 5L20 7",
+  pulse: "M3 12h4l3-8 4 16 3-8h4",
   // Device kinds
   Router: "M4 14h16v6H4zM8 17h.01M12 17h.01M8 14l-2-6M16 14l2-6M12 14V6",
   Computer: "M3 5h18v11H3zM9 20h6M12 16v4",
@@ -172,8 +173,9 @@ function detailsHtml(id) {
   return `<div class="card-head"><h2 id="details-title">${esc(det.title)}</h2><button class="icon-btn" type="button" id="details-close" aria-label="Close the details">${svgIcon("close")}</button></div>
     <p><span class="badge ${tone}">${word}</span> <span class="mono">${esc(det.ip)}</span></p>
     <p class="note" id="inv-legend">Each value comes from a scan or the operating system (verified), unless it is marked ${tag("inferred")} ${tag("unavailable")} or ${tag("yours")}.</p>
-    <div class="tgrid">
+    <div class="tgrid two">
       <button class="btn" type="button" id="inv-edit">${ic("edit")}<span class="lbl">Edit</span></button>
+      <a class="btn" id="inv-diagnose" href="#/m/diagnostics?net=${encodeURIComponent(det.network)}&ip=${encodeURIComponent(det.ip)}">${ic("pulse")}<span class="lbl">Diagnose</span></a>
       <a class="btn${onMap ? "" : " disabled"}" id="inv-topology" ${onMap ? `href="#/m/topology?net=${encodeURIComponent(det.network)}&ip=${encodeURIComponent(det.ip)}"` : 'aria-disabled="true"'}>${ic("map")}<span class="lbl">Show in Topology</span></a>
       <button class="btn danger" type="button" id="inv-forget">${ic("trash")}<span class="lbl">Forget…</span></button>
     </div>

@@ -1,4 +1,4 @@
-/* Network Administrator v0.6.0: one stylesheet for the Android app and the
+/* Network Administrator v0.7.0: one stylesheet for the Android app and the
    web app. High contrast by design: body text is 7:1 or more against its
    background in both themes (WCAG 2.2 AAA), controls and outlines 3:1 or
    more, targets at least 48 px, base text 18 px, visible focus rings. */
@@ -323,3 +323,31 @@ a.btn.disabled { opacity: 0.5; pointer-events: none; }
 .tgrid a.btn { flex-direction: column; gap: 2px; min-height: 64px; padding: 6px 4px; font-size: 16px; text-decoration: none; }
 .dlg textarea.text { width: 100%; min-height: 110px; font: inherit; color: inherit; background: var(--card); border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; resize: vertical; }
 #inv-message:empty { display: none; }
+
+/* v0.7.0 Network Diagnostics */
+.tgrid.two { grid-template-columns: repeat(2, 1fr); }
+.dg-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 600px) { .dg-tiles { grid-template-columns: repeat(3, 1fr); } }
+.dg-tile.btn { display: grid; grid-template-columns: 28px 1fr; gap: 2px 10px; align-items: center; justify-items: start; text-align: left; min-height: 72px; padding: 10px 12px; }
+.dg-tile .ic { grid-row: span 2; }
+.dg-tile strong { font-size: 17px; }
+.dg-tile small { font-size: 14px; font-weight: 400; line-height: 1.3; }
+.dg-tile.btn.primary small { color: var(--on-primary); }
+.dg-tile.btn:not(.primary):not(:disabled) small { color: var(--muted); }
+.dg-fields { display: grid; gap: 12px; }
+.dg-presets .btn { min-height: 44px; padding: 0 14px; }
+.dg-progress { display: flex; gap: 12px; align-items: center; font-weight: 700; font-size: 17px; }
+.dg-progress .spinner { width: 22px; height: 22px; border: 3px solid var(--plan-bg); border-top-color: var(--primary); border-radius: 50%; animation: dg-spin 0.9s linear infinite; flex: none; }
+@keyframes dg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dg-progress .spinner { animation: none; border-top-color: var(--primary); } }
+.dg-kv dd .dg-v { font-weight: 700; }
+.dg-v.good { color: var(--good); }
+.dg-v.warn { color: var(--warn); }
+.dg-v.bad { color: var(--bad); }
+#dg-summary { font-size: 18px; font-weight: 700; }
+.dg-spark { margin: 0; }
+.dg-spark svg { width: 100%; height: 56px; display: block; }
+.dg-spark rect { fill: var(--primary); }
+.dg-spark rect.lost { fill: var(--bad); opacity: 0.85; }
+button.lrow.dg-row small { overflow-wrap: anywhere; }
+#dg-export .caret::after { content: ""; display: inline-block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; margin-left: 8px; transform: rotate(45deg) translateY(-3px); }

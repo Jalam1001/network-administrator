@@ -201,6 +201,15 @@ export function checkAction(a, info) {
     return null;
   }
   if (a.kind === "neighbors") return null;
+  if (a.kind === "trace") {
+    // Diagnostics (v0.7.0): strictly local, so only a local target.
+    if (!isLocal(parseIpv4(a.ip))) return "target is not a private, link-local or loopback address";
+    const hops = Number(a.maxHops);
+    const t = Number(a.timeoutMs);
+    if (!(Number.isInteger(hops) && hops >= 1 && hops <= 30)) return "bad hop limit";
+    if (!(t > 0 && t <= 5000)) return "bad timeout";
+    return null;
+  }
   return "unknown action";
 }
 
@@ -270,6 +279,18 @@ function udp(a) {
   });
 }
 
+/** System traceroute (Linux, macOS) or tracert (Windows), numeric; the core reads the text. */
+async function trace(a) {
+  const hops = Number(a.maxHops);
+  const secs = Math.max(1, Math.ceil(Number(a.timeoutMs) / 1000));
+  const win = process.platform === "win32";
+  const tool = win ? "tracert" : "traceroute";
+  const args = win ? ["-d", "-h", String(hops), "-w", String(Number(a.timeoutMs)), a.ip] : ["-n", "-q", "1", "-m", String(hops), "-w", String(secs), a.ip];
+  const r = await run(tool, args, hops * secs * 1000 * (win ? 3 : 1) + 5000);
+  if (!r.ok && !r.stdout) return { id: a.id, ok: false, tool, error: r.err?.code === "ENOENT" ? `${tool} is not installed on this computer` : (r.stderr || r.err?.message || "failed").trim().slice(0, 120) };
+  return { id: a.id, ok: true, tool: `${tool} ${args.join(" ")}`, text: String(r.stdout).slice(0, 20000) };
+}
+
 async function neighbors(a) {
   const sources = [];
   if (process.platform === "linux" || process.platform === "android") {
@@ -306,6 +327,7 @@ export class NodeHost {
     try {
       if (a.kind === "reach") return await reach(a);
       if (a.kind === "udp") return await udp(a);
+      if (a.kind === "trace") return await trace(a);
       return await neighbors(a);
     } catch (e) {
       return { id: a.id, ok: false, error: String(e?.message ?? e) };

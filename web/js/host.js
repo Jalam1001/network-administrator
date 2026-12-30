@@ -212,6 +212,24 @@ export class AgentHost {
       })
       .catch(fail);
   }
+  /** Diagnostics, Local speed: download n bytes from the server and time it. Resolves to {bytes, ms} or {error}. */
+  async speed(bytes, signal) {
+    const t0 = performance.now();
+    try {
+      const r = await fetch(`${this.base}/api/speed/${bytes}`, { ...this.opts, cache: "no-store", headers: this.headers(), signal });
+      if (!r.ok) return { error: `the server answered HTTP ${r.status}` };
+      const reader = r.body.getReader();
+      let got = 0;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        got += value.length;
+      }
+      return { bytes: got, ms: Math.max(1, Math.round(performance.now() - t0)) };
+    } catch (e) {
+      return { error: signal?.aborted ? "stopped" : String(e?.message ?? e) };
+    }
+  }
   cancel(ids) {
     if (!ids?.length) return;
     fetch(this.base + "/api/cancel", { ...this.opts, method: "POST", headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify({ ids }) }).catch(() => {});

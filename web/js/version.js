@@ -1,7 +1,7 @@
 // Single source for the web layer's version. scripts/check-version.sh keeps
 // this in step with VERSION, core/Cargo.toml and the Android build.
 export const APP_NAME = "Network Administrator";
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
 // Replaced by scripts/build-web.sh with the build's id (the commit), so every
 // build is told apart from the copy a browser kept; "dev" only in web/.
 export const APP_BUILD = "dev";

@@ -63,16 +63,17 @@ class WebAppTest {
             loadMs: a.coreLoadMs, bytes: a.core && a.core.bytes, nets: a.info.networks.map(n => n.label)}"""))
         Log.i("NetAdminTest", "app started in $startMs ms: $info")
         assertEquals("android", info.getString("host"))
-        assertEquals("0.6.0", info.getJSONObject("core").getString("version"))
+        assertEquals("0.7.0", info.getJSONObject("core").getString("version"))
         assertTrue(info.getJSONObject("core").getBoolean("topology"))
         assertTrue(info.getJSONObject("core").getBoolean("inventory"))
+        assertTrue(info.getJSONObject("core").getBoolean("diagnostics"))
         assertEquals(info.getJSONObject("test").getInt("total"), info.getJSONObject("test").getInt("passed"))
         assertTrue(info.getJSONArray("nets").length() >= 1)
 
-        // Dashboard: nine modules, Discovery, Topology and Inventory work, the other six are planned.
+        // Dashboard: nine modules, Discovery, Topology, Inventory and Diagnostics work, the other five are planned.
         val dash = JSONObject(js("return {cards: document.querySelectorAll('.module-card').length, planned: document.querySelectorAll('.module-card.planned').length}"))
         assertEquals(9, dash.getInt("cards"))
-        assertEquals(6, dash.getInt("planned"))
+        assertEquals(5, dash.getInt("planned"))
 
         js("location.hash = '#/m/discovery'; return true")
         waitFor("the Discovery screen", 5000, "return !!document.getElementById('start-scan') || null")
@@ -117,6 +118,38 @@ class WebAppTest {
         val rec = waitFor("the gateway's record", 5000, "const d = document.getElementById('details'); return d ? d.textContent : null")
         assertTrue(rec.contains("History"))
         assertTrue(rec.contains("Unavailable"))
+
+        // Network Diagnostics from the gateway's record: Ping picked with the gateway, five probes through the app.
+        js("document.getElementById('inv-diagnose').click(); return true")
+        waitFor("the Diagnostics screen", 10000, "return !!document.getElementById('dg-setup') || null")
+        val tiles = JSONObject(js("""return {ping: document.getElementById('dg-test-ping').getAttribute('aria-pressed'), target: document.getElementById('dg-target').value,
+            trace: document.getElementById('dg-test-trace').disabled, speed: document.getElementById('dg-test-speed').disabled}"""))
+        Log.i("NetAdminTest", "diagnostics opened: $tiles")
+        assertEquals("true", tiles.getString("ping"))
+        assertEquals("gateway", tiles.getString("target"))
+        assertTrue("no traceroute on Android", tiles.getBoolean("trace"))
+        assertTrue("speed needs a second device", tiles.getBoolean("speed"))
+        js("const c = document.getElementById('dg-count'); c.value = '5'; c.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        js("const a = document.getElementById('dg-auth'); if (!a.checked) a.click(); document.getElementById('dg-run').click(); return true")
+        val ping = waitFor("the ping result", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length && !document.getElementById('dg-stop') ? JSON.stringify(h[0]) : null")
+        Log.i("NetAdminTest", "ping result $ping")
+        val pr = JSONObject(ping)
+        assertEquals("ping", pr.getString("test"))
+        assertEquals("10.0.2.2", pr.getString("target"))
+        assertEquals(5, pr.getJSONArray("samples").length())
+        assertTrue(pr.getString("verdict") in listOf("pass", "partial", "fail"))
+        // Quick check: gateway and the emulator's DNS server (a local address); the internet line is only inferred.
+        js("document.getElementById('dg-test-quick').click(); return true")
+        js("document.getElementById('dg-run').click(); return true")
+        val quick = waitFor("the quick check", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length > 1 && !document.getElementById('dg-stop') ? JSON.stringify(h[0]) : null")
+        Log.i("NetAdminTest", "quick check $quick")
+        val q = JSONObject(quick)
+        assertEquals("quick", q.getString("test"))
+        val lines = q.getJSONArray("lines")
+        for (i in 0 until lines.length()) {
+            val l = lines.getJSONObject(i)
+            if (l.getString("label") == "Internet") assertTrue(l.toString(), l.getString("tag") == "inferred" || l.getString("value").startsWith("Not checked"))
+        }
         scenario.close()
     }
 

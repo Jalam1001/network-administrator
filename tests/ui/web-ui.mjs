@@ -99,6 +99,20 @@ async function lanChecks() {
     await p.click("#start-scan");
     await message(p, "Scan complete", 60000);
     check("network: a scan runs through the phone server", (await p.textContent("#scan-message")).includes("Scan complete"));
+    // Diagnostics, Local speed: a download from the paired phone server, timed by the page.
+    await p.goto(`${BASE}#/m/diagnostics`);
+    await p.waitForSelector("#dg-setup");
+    check("network: Local speed can run from a page paired with a phone server", await p.isEnabled("#dg-test-speed"));
+    await p.click("#dg-test-speed");
+    await p.selectOption("#dg-mb", "5");
+    if (!(await p.isChecked("#dg-auth"))) await p.check("#dg-auth");
+    await p.click("#dg-run");
+    await p.waitForSelector("#dg-result", { timeout: 60000 });
+    const sp = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics"))[0]);
+    check("network: Local speed downloads 5 MB and gives Mbit/s", sp?.verdict === "pass" && sp.lines.some((l) => /Mbit\/s$/.test(l.value)), sp?.lines.map((l) => `${l.label}: ${l.value}`).join("; "));
+    await p.screenshot({ path: `${OUT}/web-35-diagnostics-speed.png`, fullPage: true });
+    await p.goto(`${BASE}#/m/discovery`);
+    await ready(p);
     // A busy phone answers health slowly (4 s here): the page must not take that for a stopped server.
     await p.evaluate(() => fetch("https://127.0.0.1:47124/api/test-slow-health?ms=4000").then((r) => r.json()));
     await new Promise((r) => setTimeout(r, 12000));
@@ -136,6 +150,150 @@ async function lanChecks() {
     mock.kill();
     backing.kill();
   }
+}
+// Module 4: Diagnostics through the local agent, every probe to a loopback
+// address: which tests show, Ping, a refused public address, Port check,
+// DNS, Traceroute, Quick check, Stop, history, reports, import and links.
+async function diagnosticsChecks(p) {
+  await p.goto(`${BASE}#/m/diagnostics`);
+  await p.waitForSelector("#dg-setup", { timeout: 10000 });
+  check("Diagnostics: six tests to pick from", (await p.locator(".dg-tile").count()) === 6);
+  check("Diagnostics: with the agent on a computer, Traceroute can run", await p.isEnabled("#dg-test-trace"));
+  check("Diagnostics: Local speed is off on the same computer (it needs a second device)", await p.isDisabled("#dg-test-speed"));
+  check("Diagnostics: an empty history says so", (await p.locator("#dg-history-empty").count()) === 1);
+  await p.screenshot({ path: `${OUT}/web-30-diagnostics.png`, fullPage: true });
+  const runTo = async (timeout = 60000) => {
+    const before = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics") ?? "[]").length);
+    await p.click("#dg-run");
+    await until(p, (n) => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics") ?? "[]").length > n && !document.getElementById("dg-stop"), timeout, before);
+    await p.waitForSelector("#dg-result");
+    return p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics"))[0]);
+  };
+  const auth = async () => { if (!(await p.isChecked("#dg-auth"))) await p.check("#dg-auth"); };
+  // Ping 127.0.0.1, five probes
+  await p.click("#dg-test-ping");
+  await p.selectOption("#dg-target", "typed");
+  await p.fill("#dg-typed", "127.0.0.1");
+  await p.selectOption("#dg-count", "5");
+  await auth();
+  const t0 = Date.now();
+  await p.click("#dg-run");
+  await p.waitForSelector("#dg-progress", { timeout: 5000 });
+  check("Diagnostics: a running test shows its progress and a Stop button", (await p.locator("#dg-stop").count()) === 1);
+  await until(p, () => !document.getElementById("dg-stop"), 30000);
+  let r = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics"))[0]);
+  check("Diagnostics: Ping 127.0.0.1 answers 5 of 5", r?.verdict === "pass" && r.stats?.received === 5, r?.summary);
+  check("Diagnostics: one probe a second", Date.now() - t0 >= 4000, `${Date.now() - t0} ms for 5 probes`);
+  check("Diagnostics: the result shows loss, latency and jitter", /0% lost/.test(await p.textContent("#dg-summary")) && (await p.textContent("#dg-result")).includes("jitter"));
+  check("Diagnostics: one bar per probe", (await p.locator(".dg-spark rect").count()) === 5);
+  check("Diagnostics: a ping result is local only, nothing inferred", r?.scope === "local" && !r.lines.some((l) => l.tag === "inferred"));
+  await p.screenshot({ path: `${OUT}/web-31-diagnostics-ping.png`, fullPage: true });
+  // A public address is refused before anything is sent.
+  await p.fill("#dg-typed", "8.8.8.8");
+  await p.click("#dg-run");
+  await until(p, () => /strictly local/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  const n1 = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics")).length);
+  check("Diagnostics: a public address is refused (strictly local) and nothing is run", n1 === 1);
+  // Port check: the agent's own port is open, port 1 is closed.
+  await p.click("#dg-test-port");
+  await p.selectOption("#dg-target", "typed");
+  await p.fill("#dg-typed", "127.0.0.1");
+  await p.fill("#dg-ports", "47123, 1");
+  r = await runTo();
+  const line = (l) => r.lines.find((x) => x.label === l)?.value ?? "";
+  check("Diagnostics: Port check finds 47123 open and 1 closed", /^Open/.test(line("Port 47123")) && /^Closed/.test(line("Port 1")), `${line("Port 47123")}; ${line("Port 1")}`);
+  await p.screenshot({ path: `${OUT}/web-32-diagnostics-ports.png`, fullPage: true });
+  // DNS lookup: asks only a local DNS server.
+  await p.click("#dg-test-dns");
+  const servers = await p.$$eval("#dg-server option", (o) => o.map((x) => x.value).filter(Boolean));
+  const local = (ip) => /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+  check("Diagnostics: the DNS server list holds only local addresses", servers.every(local), servers.join(", ") || "none on this machine");
+  if (servers.length) {
+    await p.fill("#dg-name", "localhost");
+    r = await runTo(20000);
+    check("Diagnostics: DNS lookup gives a result from a local server", !!r && r.lines.some((l) => l.label === "DNS server" && local(l.value)), r?.summary);
+  } else {
+    await p.fill("#dg-name", "localhost");
+    await p.click("#dg-run");
+    await until(p, () => (document.getElementById("dg-message")?.textContent ?? "").length > 0, 5000);
+    check("Diagnostics: with no local DNS server, DNS lookup says so", /DNS server/.test(await p.textContent("#dg-message")));
+  }
+  // Traceroute through the agent
+  await p.click("#dg-test-trace");
+  await p.selectOption("#dg-target", "typed");
+  await p.fill("#dg-typed", "127.0.0.1");
+  r = await runTo(90000);
+  check("Diagnostics: Traceroute runs on the computer, or says the tool is missing", r?.verdict === "pass" || /not installed/.test(JSON.stringify(r?.lines ?? [])), r?.summary);
+  // Quick check: the internet line is only ever inferred from a local DNS server.
+  await p.click("#dg-test-quick");
+  r = await runTo(30000);
+  const inet = r?.lines.find((l) => l.label === "Internet");
+  check("Diagnostics: Quick check covers this device, the gateway and DNS", r?.lines.some((l) => l.label === "This device"), r?.lines.map((l) => l.label).join(", "));
+  check("Diagnostics: the internet line is inferred or not checked, never a probe of the internet", !inet || inet.tag === "inferred" || /Not checked/.test(inet.value), inet ? `${inet.value} (${inet.tag})` : "no internet line");
+  await p.screenshot({ path: `${OUT}/web-33-diagnostics-quick.png`, fullPage: true });
+  // Stop
+  await p.click("#dg-test-ping");
+  await p.selectOption("#dg-target", "typed");
+  await p.fill("#dg-typed", "127.0.0.1");
+  await p.selectOption("#dg-count", "20");
+  await p.click("#dg-run");
+  await new Promise((x) => setTimeout(x, 1500));
+  const s0 = Date.now();
+  await p.click("#dg-stop");
+  await until(p, () => !document.getElementById("dg-stop"), 5000);
+  r = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics"))[0]);
+  check("Diagnostics: Stop ends a test at once and keeps what it had", r?.verdict === "stopped" && r.stats.sent < 20 && Date.now() - s0 < 2000, `${r?.summary}, ${Date.now() - s0} ms`);
+  // History, reports, import, delete
+  const kept = await p.locator(".dg-row").count();
+  check("Diagnostics: every finished test is in the history", kept >= 5, `${kept} results`);
+  await p.locator(".dg-row").nth(kept - 1).click();
+  check("Diagnostics: tapping a history row shows that result", (await p.textContent("#dg-result")).includes("Ping"));
+  const rep = {};
+  for (const k of ["html", "json", "csv"]) {
+    await p.click("#dg-export");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click(`#dgx-${k}`)]);
+    const path = `${OUT}/diagnostics.${k}`;
+    await dl.saveAs(path);
+    rep[k] = readFileSync(path, "utf8");
+    check(`Diagnostics: report as ${k.toUpperCase()} saves a file`, dl.suggestedFilename().startsWith("network-diagnostics-") && rep[k].includes("127.0.0.1"), `${dl.suggestedFilename()}, ${rep[k].length} bytes`);
+  }
+  check("Diagnostics: the HTML report has no scripts and says strictly local", !/<script/i.test(rep.html) && /Strictly local/.test(rep.html));
+  await p.click("#dg-delete");
+  check("Diagnostics: Delete removes one result", (await p.locator(".dg-row").count()) === kept - 1);
+  await p.setInputFiles("#dg-file", { name: "diag.json", mimeType: "application/json", buffer: Buffer.from(rep.json) });
+  await until(p, () => /Imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  check("Diagnostics: Import brings back the deleted result and skips the others", (await p.locator(".dg-row").count()) === kept && (await p.textContent("#dg-message")).includes("1 result added"), await p.textContent("#dg-message"));
+  await p.setInputFiles("#dg-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"x"}') });
+  await until(p, () => /Not imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  check("Diagnostics: a file that is not a Diagnostics report is refused", true);
+  // Wide screen: history beside the test
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await until(p, () => !!document.querySelector("aside.side #dg-history"), 5000);
+  check("Diagnostics on a wide screen: the history beside the test", true);
+  await p.screenshot({ path: `${OUT}/web-34-diagnostics-tablet.png` });
+  await p.setViewportSize({ width: 412, height: 915 });
+  // Links from Inventory and Topology
+  await p.goto(`${BASE}#/m/inventory`);
+  await p.waitForSelector("#inv-controls");
+  await p.click('.inv-row:has-text("Test box")');
+  await p.waitForSelector("#inv-diagnose");
+  await p.click("#inv-diagnose");
+  await p.waitForSelector("#dg-setup");
+  check("Inventory: Diagnose opens Ping with that device picked", (await p.getAttribute("#dg-test-ping", "aria-pressed")) === "true"
+    && ((await p.inputValue("#dg-target")) === "127.0.0.3" || (await p.inputValue("#dg-typed").catch(() => "")) === "127.0.0.3"));
+  await p.goto(`${BASE}#/m/topology`);
+  await p.waitForSelector("#map-view [data-node]", { timeout: 10000 });
+  await p.locator("#map-view [data-node]").nth(1).click();
+  await p.waitForSelector("#open-diagnostics", { timeout: 10000 });
+  const href = await p.getAttribute("#open-diagnostics", "href");
+  check("Topology: a device's details have a Diagnose link to that device", /^#\/m\/diagnostics\?net=.+&ip=127\.0\.0\.\d+$/.test(href ?? ""), href);
+  // Clear all
+  await p.goto(`${BASE}#/m/diagnostics`);
+  await p.waitForSelector("#dg-history");
+  await p.click("#dg-export");
+  await p.click("#dgx-clear");
+  await p.click("#dgc-ok");
+  check("Diagnostics: Delete all results empties the history after asking", (await p.locator("#dg-history-empty").count()) === 1);
 }
 // Module 2: the map from the saved scan, details, zoom, list, snapshots,
 // exports, import, comparison with marks, Refresh, themes and tablet layout.
@@ -411,13 +569,14 @@ try {
   await ready(p);
   const startMs = Date.now() - t0;
   const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
-  check("app starts and the WASM core loads", info.core?.version === "0.6.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("app starts and the WASM core loads", info.core?.version === "0.7.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
   check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
-  check("v0.6.0 core includes Topology and Inventory", info.core?.topology === true && info.core?.inventory === true);
+  check("v0.7.0 core includes Topology, Inventory and Diagnostics", info.core?.topology === true && info.core?.inventory === true && info.core?.diagnostics === true);
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
-  check("Discovery, Topology and Inventory work, the other six are Planned", (await p.locator(".module-card.planned").count()) === 6);
+  check("Discovery, Topology, Inventory and Diagnostics work, the other five are Planned", (await p.locator(".module-card.planned").count()) === 5);
+  check("Diagnostics card says Works", (await p.locator("#module-diagnostics.planned").count()) === 0 && (await p.textContent("#module-diagnostics")).includes("Works"));
   check("Inventory card says Works", (await p.locator("#module-inventory.planned").count()) === 0 && (await p.textContent("#module-inventory")).includes("Works"));
   check("Topology card says Works", (await p.locator("#module-topology.planned").count()) === 0 && (await p.textContent("#module-topology")).includes("Works"));
   await p.screenshot({ path: `${OUT}/web-01-dashboard-phone.png`, fullPage: false });
@@ -426,9 +585,9 @@ try {
   await p.click("#menu-button");
   check("menu drawer opens", await p.isVisible("#drawer"));
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
-  await p.click("#drawer a[href='#/m/diagnostics']");
-  check("placeholder page from the drawer", (await p.locator("#placeholder-diagnostics").count()) === 1 && (await p.textContent("#placeholder-diagnostics")).includes("Planned for v0.7.0"));
-  for (const id of ["diagnostics", "remote", "services", "resources", "vpn", "settings"]) {
+  await p.click("#drawer a[href='#/m/remote']");
+  check("placeholder page from the drawer", (await p.locator("#placeholder-remote").count()) === 1 && (await p.textContent("#placeholder-remote")).includes("Planned for v0.8.0"));
+  for (const id of ["remote", "services", "resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();
     await p.click("#back-button");
@@ -520,6 +679,7 @@ try {
   check("Refresh re-checks the listed devices", (await p.textContent("#scan-message")).includes("Refresh complete"));
   await topologyChecks(p);
   await inventoryChecks(p);
+  await diagnosticsChecks(p);
   await p.goto(`${BASE}#/m/discovery`);
   await p.waitForSelector("#clear-saved:not([hidden])", { timeout: 10000 });
   await p.click("#clear-saved");

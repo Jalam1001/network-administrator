@@ -11,6 +11,7 @@ import { store, importV030 } from "./store.js";
 import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 import { mountTopology, unmountTopology } from "./topology.js";
 import { mountInventory, unmountInventory, ensureInventory, inventoryCounts } from "./inventory.js";
+import { mountDiagnostics, unmountDiagnostics } from "./diagnostics.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -357,6 +358,7 @@ function route() {
   if (current === "discovery" && page !== "discovery") unmountDiscovery();
   if (current === "topology" && page !== "topology") unmountTopology();
   if (current === "inventory") unmountInventory();
+  if (current === "diagnostics") unmountDiagnostics();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
   $("#page-sub").textContent = mod ? "" : subtitle();
@@ -367,6 +369,7 @@ function route() {
   else if (page === "discovery") mountDiscovery(main);
   else if (page === "topology") mountTopology(main);
   else if (page === "inventory") mountInventory(main);
+  else if (page === "diagnostics") mountDiagnostics(main);
   else main.innerHTML = placeholder(mod);
   const nav = navList(page);
   $("#sidenav").innerHTML = nav;

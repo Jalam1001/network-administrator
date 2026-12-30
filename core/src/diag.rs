@@ -72,7 +72,7 @@ pub fn tests(host: &Value, net: &Value) -> Value {
         } else {
             match t {
                 "trace" if !node_agent => Some("Traceroute needs the local agent on a computer: Android does not let apps set the hop limit without root.".into()),
-                "speed" if !lan && !node_agent => Some("Local speed needs a second device: open the web app on another device and pair it with this phone's server, or use the local agent on a computer.".into()),
+                "speed" if !lan => Some("Local speed needs two devices: open the web app on another device and pair it with this phone's server (Discovery, Use a phone's server), then run it there.".into()),
                 _ => None,
             }
         };
@@ -735,7 +735,7 @@ mod tests {
         assert!(!get("trace"), "no traceroute on Android");
         assert!(!get("speed"), "speed needs a second device");
         let t = tests(&agent(), &net("[]"));
-        assert!(t.get("tests").as_arr().iter().all(|x| x.get("available").truthy()));
+        assert!(t.get("tests").as_arr().iter().all(|x| x.get("available").truthy() == (x.get("id").as_str() != Some("speed"))), "agent: all but speed (same computer)");
         let b = tests(&parse(r#"{"kind":"browser"}"#).unwrap(), &net("[]"));
         assert!(b.get("tests").as_arr().iter().all(|x| !x.get("available").truthy()));
     }

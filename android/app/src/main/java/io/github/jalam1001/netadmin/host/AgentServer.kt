@@ -223,6 +223,7 @@ class AgentServer(
             }
             if (key != "GET /api/health" && !lan.pairing.valid(bearer(r.headers))) return respond(out, 401, cors, err("not_paired"))
         }
+        if (r.method == "GET" && r.path.startsWith("/api/speed/")) return speed(out, cors, r.path.removePrefix("/api/speed/").toLongOrNull())
         when (key) {
             "GET /api/health" -> respond(out, 200, cors, JSONObject().put("ok", true).put("agent", "netadmin-agent").put("server", "android")
                 .put("version", version).put("bridgeVersion", BRIDGE_VERSION).apply {
@@ -239,6 +240,27 @@ class AgentServer(
     }
 
     private fun err(code: String) = JSONObject().put("ok", false).put("error", code)
+
+    /** Diagnostics, Local speed (v0.7.0): n bytes of zeros, at most 100 MB, for the page to time. */
+    private fun speed(out: OutputStream, cors: Map<String, String>, n: Long?) {
+        if (n == null || n < 1 || n > 100_000_000L) return respond(out, 400, cors, err("bad_size"))
+        val sb = StringBuilder("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: $n\r\n")
+        for ((k, v) in cors) sb.append("$k: $v\r\n")
+        sb.append("\r\n")
+        val chunk = ByteArray(65536)
+        try {
+            synchronized(out) {
+                out.write(sb.toString().toByteArray(Charsets.ISO_8859_1))
+                var left = n
+                while (left > 0) {
+                    val k = minOf(left, chunk.size.toLong()).toInt()
+                    out.write(chunk, 0, k)
+                    left -= k
+                }
+                out.flush()
+            }
+        } catch (_: IOException) { /* the page went away */ }
+    }
 
     /** One answer per line as each action finishes; the connection closes after the last one. */
     private fun run(out: OutputStream, cors: Map<String, String>, all: JSONArray) {
