@@ -72,7 +72,10 @@ class CustomTabTest {
             }
             // The page redraws while it loads, so a found element can go stale before the tap: look again.
             try {
-                dev.findObject(By.text("No thanks"))?.let { it.click(); Log.i(tag, "declined a Chrome promotion screen") }
+                // Chrome's own screens that can cover the page on a fresh emulator: decline each.
+                for (w in listOf("No thanks", "Not now", "Don\u2019t allow", "Don't allow", "Got it", "No, thanks")) {
+                    dev.findObject(By.text(w))?.let { it.click(); Log.i(tag, "declined a Chrome screen ($w)") }
+                }
                 val start = dev.findObject(By.text("Start the server"))
                 if (start != null) {
                     start.click()
@@ -81,6 +84,11 @@ class CustomTabTest {
             } catch (e: StaleObjectException) {
                 Thread.sleep(300)
             }
+        }
+        if (!tapped) {
+            // Say what was on the screen instead, so a failure can be understood from the log.
+            val seen = try { dev.findObjects(By.pkg(java.util.regex.Pattern.compile(".*"))).mapNotNull { o -> (o.text ?: o.contentDescription)?.takeIf { it.isNotBlank() } }.distinct().take(40) } catch (e: Exception) { listOf("($e)") }
+            Log.i(tag, "Custom Tab: on screen instead: " + seen.joinToString(" | ") + "; package " + dev.currentPackageName)
         }
         assertTrue("the page shows Start the server", tapped)
         t = System.currentTimeMillis()
