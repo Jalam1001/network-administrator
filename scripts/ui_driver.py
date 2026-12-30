@@ -211,15 +211,30 @@ def remote_run():
     wait_for(text="Add host", timeout=20)
     shot("11-remote-hosts.png")
     tap(text="Add host")
-    wait_for(text="For example: NAS", timeout=10)
-    field("For example: NAS", "Test server")
-    field("192.168.1.31", host)
-    tap(text="22")
+    wait_for(text="User name", timeout=10)
+    # The WebView does not list placeholders, so the boxes are found in order:
+    # Name, Address, Port, User name (the password box comes after them).
+    def box(i):
+        for _ in range(3):
+            boxes = [x for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
+            if len(boxes) <= i:
+                raise RuntimeError(f"form box {i} not found ({len(boxes)} boxes)")
+            x, y, _, _ = center(boxes[i])
+            if y < H * 0.45:
+                break
+            # Keep the box above the on-screen keyboard.
+            adb("shell", "input", "swipe", "540", str(int(H * 0.42)), "540", str(int(H * 0.22)), "300")
+            time.sleep(0.8)
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(0.6)
+    box(0); type_text("Test server")
+    box(1); type_text(host)
+    box(2)
     adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-    for _ in range(3):
+    for _ in range(4):
         adb("shell", "input", "keyevent", "KEYCODE_DEL")
     type_text(port)
-    field("admin", "netadmin-test")
+    box(3); type_text("netadmin-test")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")  # hide the keyboard
     time.sleep(1)
     tap(text="Save")
@@ -241,15 +256,11 @@ def remote_run():
         adb("shell", "input", "tap", str(x), str(y))
         time.sleep(0.6)
     type_text(os.environ.get("FIXTURE_PASSWORD", "fixture-Pass-2026"))
-    tap(text="Connect")
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")  # sends the dialog's form
     wait_for(text="Disconnect", timeout=40)
     log("terminal connected")
     time.sleep(2)
-    boxes = [x for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
-    if boxes:
-        x, y, _, _ = center(boxes[-1])
-        adb("shell", "input", "tap", str(x), str(y))
-        time.sleep(0.8)
+    tap(text="Terminal for")  # the screen: a tap gives the terminal the keyboard
     type_text("echo emulator-$((40+2))")
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
     wait_for(text="emulator-42", timeout=30)
@@ -298,7 +309,7 @@ def main():
     if "--carried-over" in sys.argv:
         tap(text="Network Discovery")
         n = wait_for(text="Saved results from", timeout=20)
-        log("v0.6.0 saved result shown after the upgrade: " + text_of(n)[:200])
+        log("v0.7.0 saved result shown after the upgrade: " + text_of(n)[:200])
         tap_bar("Back to the dashboard")
         wait_for(text="Ready")
         tap(text="Network Topology")

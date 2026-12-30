@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 30 December 2026, Phase 4 (v0.7.0, Network Diagnostics) published and checked.
+Last updated: 30 December 2026, Phase 5 (v0.8.0, Remote Administration) built and verified on CI; test APK for Javed's phone next.
 
 ## Current status
 
@@ -10,7 +10,9 @@ Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 Dec
 
 Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). 
 
-Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 69 of 69, JavaScript 34 of 34, browser 162 of 162, JVM 25 of 25, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Javed tried the first test APK (30 December 10:48 UTC) and asked for real DNS and internet checks; the second test APK (build 73b4d27) passed his Quick check ("Passed, Everything checked works"), and he asked for the publish link at 13:03 UTC ("Yes, send the link"). Javed published v0.7.0 on 30 December, 13:45 UTC; release files checked (docs/VERIFICATION-0.7.0.md, Release). Exact next task: Phase 5, Remote Administration (v0.8.0), starting with its menu map, when Javed says go.
+Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 69 of 69, JavaScript 34 of 34, browser 162 of 162, JVM 25 of 25, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Javed tried the first test APK (30 December 10:48 UTC) and asked for real DNS and internet checks; the second test APK (build 73b4d27) passed his Quick check ("Passed, Everything checked works"), and he asked for the publish link at 13:03 UTC ("Yes, send the link"). Javed published v0.7.0 on 30 December, 13:45 UTC; release files checked (docs/VERIFICATION-0.7.0.md, Release). 
+
+Phase 5 (Remote Administration, v0.8.0): Javed said "Go ahead" to the plan (30 December 14:09 UTC), approved the menu map at 14:57 UTC ("Draw them") and the 24 mock-ups at 16:02 UTC ("Build it"). Built on branch v0.8-remote and verified on CI (docs/VERIFICATION-0.8.0.md): core 82 of 82, JavaScript 41 of 41 (7 of them the agent's SSH against a throwaway test server), browser 190 of 190, JVM 34 of 34 (9 of them the Android SSH and vault), emulator tests on API 33 and 35 with the upgrade from v0.7.0 and a real SSH run through the app's screen. Exact next task: the test APK on the apk-drop branch for Javed's phone (docs/ACCEPTANCE-TEST.md, R1 to R3); the publish link only after his phone pass.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -122,9 +124,26 @@ Local first. Javed chose strictly local on 29 December 23:44 UTC; on 30 December
 | Local throughput tests | Completed, in CI (between devices) | Download timed from a paired phone server; off on the same device. |
 | Saved diagnostic reports | Completed, in CI | History on the device; HTML, JSON (imports back) and CSV. |
 
-### Phases 5 to 10
+### Phase 5, Remote Administration (v0.8.0)
 
-Not implemented. Modules 5 to 9 are placeholder pages with their planned scope.
+Strictly local: hosts must have a private, link-local or loopback IPv4 address; names and public addresses are refused by the core and again by each host. docs/REMOTE.md.
+
+| Requirement | Status | Evidence or gap |
+|---|---|---|
+| SSH connectivity | Completed, in CI | Android: JSch 2.28.10 with Bouncy Castle. Computer agent: the computer's own OpenSSH. Tested against a throwaway OpenSSH server on the CI runner. |
+| Saved connection profiles | Completed, in CI | Hosts with name, address, port, user, password or key; edit, delete (asks first); Connect (SSH) from Inventory and Topology. |
+| Remote terminal | Completed, in CI | xterm-compatible emulator in the WASM core (term.rs); extra keys row with sticky Ctrl; text size. |
+| SFTP file operations | Completed, in CI | List, open, upload and download (16 MB), rename, move, new folder, delete; changes ask first. |
+| Remote system information | Completed, in CI | One read-only command, read by the core: OS, uptime, load, CPU, memory, disks, network, users. |
+| User-defined admin commands | Completed, in CI | Saved commands; the core rates each; changing or deleting commands ask first. |
+| Connection history | Completed, in CI | Connections and commands, 300 newest, on the device; CSV and HTML exports. |
+| Secure credential storage | Completed, in CI | Android Keystore AES-256-GCM vault; nothing secret in the browser or the agent; exports never hold a password or key. |
+| SSH host-key verification | Completed, in CI | Trust on first use with the SHA-256 fingerprint; checked inside each host before any login; a changed key stops the connection. |
+| Windows 10 agent password sign-in | Not verified | Depends on the computer's OpenSSH honouring SSH_ASKPASS_REQUIRE; key sign-in does not. |
+
+### Phases 6 to 10
+
+Not implemented. Modules 6 to 9 are placeholder pages with their planned scope.
 
 ## Human approval status
 
@@ -139,6 +158,7 @@ Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
 Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC), then on 30 December 10:48 UTC, after his first try of the test APK: "We need to add those checks that fail since it's only local" (DNS and internet checks added). Second test APK passed his Quick check; release published by Javed, 30 December 2026, 13:45 UTC.
+Phase 5 (Remote Administration) plan: "Go ahead" (30 December 14:09 UTC). Menu map: approved 14:57 UTC ("Draw them"). Mock-ups (24 pictures): approved 16:02 UTC ("Build it").
 
 ## Architectural decisions
 
