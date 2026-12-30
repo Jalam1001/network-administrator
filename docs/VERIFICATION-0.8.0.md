@@ -1,6 +1,6 @@
 # Verification report, v0.8.0 (Phase 5 of MASTER_PRD.md, Remote Administration)
 
-Build: branch v0.8-remote BUILD_SHA, 30 December 2026, CI run RUN_ID. Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
+Build: branch v0.8-remote b710380, 30 December 2026, CI run 52823056658 (the full run on the build branch; the build on main that makes the test APK runs every check again). Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
 
 Approvals: Javed's "Go ahead" for the v0.8.0 plan (30 December 14:09 UTC); menu map approved 14:57 UTC ("Draw them"); 24 mock-ups approved 16:02 UTC ("Build it").
 
@@ -16,10 +16,11 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 | Core unit tests (all modules) | all pass | 82 of 82 (13 new: host checks, local IPv4 only, names refused; risky commands; system information parsing; ls -l parsing and paths; file names; exports without secrets and import; terminal: text, wrapping, cursor moves, colours, scroll regions, alternate screen, UTF-8, keys in normal and application cursor mode, resize) | PASS |
 | Agent SSH against the test server (tests/js/remote-agent.test.mjs) | all pass | 7 of 7: only local addresses; a new key is refused until trusted, then trusted; password login, exit code, wrong password, no password; this computer's own keys; a changed host key stops the connection before any login; files (list, upload, download, rename, new folder, delete); terminal (a wrong password answered as such, the size and terminal type reach the host, exit closes it) | PASS |
 | Android SSH against the test server (SshRemoteTest, JVM) | all pass | 9 of 9: checks; first connection needs trust; password login and Remember (encrypted vault); system information; a changed key stops before login; files; terminal; an Ed25519 key made on the phone logs in; an imported key with a passphrase logs in | PASS |
-| Browser, through the agent: hosts, trust dialog with the fingerprint, wrong password asked again, terminal runs what is typed, extra keys, Files (home folder, folders, upload, Delete asks first, deleted), System, Commands (read-only runs at once, a deleting command asks first, Cancel runs nothing), History, changed key: red warning with Do not connect first, login with the computer's own keys, the same host saved with a second login, hosts export without the password, no password in the browser's storage | as described | as described (part of BROWSER_COUNT browser checks) | PASS |
+| Browser, through the agent: hosts, trust dialog with the fingerprint, wrong password asked again, terminal runs what is typed, extra keys, Files (home folder, folders, upload, Delete asks first, deleted), System, Commands (read-only runs at once, a deleting command asks first, Cancel runs nothing), History, changed key: red warning with Do not connect first, login with the computer's own keys, the same host saved with a second login, hosts export without the password, no password in the browser's storage | as described | as described (part of 190 of 190 browser checks) | PASS |
 | Browser: a public address (8.8.8.8) | refused under the field, nothing sent | as expected | PASS |
 | Browser without a server | says SSH needs the app or a server, offers pairing and the agent | as expected | PASS |
-| Android app, real UI run on both emulators (adb and uiautomator): add the test server, Connect, trust its key, password, a command typed in the terminal and worked out by the host, the System tab | as described | EMU_REMOTE | PASS (emulator) |
+| Android app through its own screen on both emulators (RemoteSshTest, the page driven in the app's WebView with the Android host's JSch and vault): 8.8.8.8 refused under the field; host saved; Connect shows the trust dialog with the ED25519 SHA-256 fingerprint; a wrong password is asked again; the right one connects; `echo emulator-$((40+2))` typed in the terminal comes back as emulator-42; System shows Ubuntu 24.04.5 LTS from /etc/os-release; no password in the page's storage; Disconnect | as described | as described on API 33 and API 35 | PASS (emulator) |
+| Release APK, real UI run (adb and uiautomator): Remote Administration opens from the dashboard with Add host | as described | as described on both | PASS (emulator) |
 | Phone server: SSH only on the paired network server and only with its switch on; the 127.0.0.1 server refuses | as described | covered by AgentServer routes (remote_needs_pairing, remote_off); not run end to end on an emulator | NOT TESTED end to end |
 | Agent password sign-in on Windows 10 (SSH_ASKPASS) | | | NOT TESTED |
 
@@ -27,13 +28,13 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 
 | Check | Expected | Actual | Result |
 |---|---|---|---|
-| Every earlier browser check (Discovery with and without the agent, permission box, scan, Stop, saved result, Refresh, Clear, themes, PWA, Topology, snapshots, comparison, Inventory and its record, exports and import, Diagnostics with the DNS and internet check, phone browser Download and Start, network pairing with a stand-in phone) | all pass | all pass (part of BROWSER_COUNT) | PASS |
+| Every earlier browser check (Discovery with and without the agent, permission box, scan, Stop, saved result, Refresh, Clear, themes, PWA, Topology, snapshots, comparison, Inventory and its record, exports and import, Diagnostics with the DNS and internet check, phone browser Download and Start, network pairing with a stand-in phone) | all pass | all pass (part of 190 of 190) | PASS |
 | Discovery engine, Topology, Inventory and Diagnostics tests on loopback | all pass | 34 of 34 (41 of 41 with the agent's SSH tests) | PASS |
 | JVM unit tests of the Android host | all pass | 34 of 34 (25 earlier, 9 SSH) | PASS |
-| Instrumented tests, API 33 and 35 | 8 of 8 on each | EMU_INSTR | PASS (emulator) |
-| Upgrade: install the published v0.7.0 APK, scan in it, install v0.8.0 over it | installs as an update (versionCode 700 to 800); the v0.7.0 result shown; Topology draws it; Inventory has it; Diagnostics and Remote Administration open | EMU_UPGRADE | PASS (emulator) |
-| Second phone through https with pairing | no failed health check | EMU_LAN | PASS (emulator) |
-| Real UI run: scan, Topology, Inventory, Diagnose and Ping | shown | EMU_UI | PASS (emulator) |
+| Instrumented tests, API 33 and 35 | 9 of 9 on each (8 earlier, RemoteSshTest new) | API 33: 9 of 9. API 35: 8 of 9; the Chrome Custom Tab test failed with "the page shows Start the server", the flake seen in v0.7.0 and earlier, before the SSH test ran. The CI script did not stop on it because of a mistake in this build's change to run-emulator-tests.sh (the exit status was read after the picture step); fixed, and the build on main runs it again | PASS on API 33, flake on API 35 (emulator) |
+| Upgrade: install the published v0.7.0 APK, scan in it, install v0.8.0 over it | installs as an update (versionCode 700 to 800); the v0.7.0 result shown; Topology draws it; Inventory has it; Diagnostics and Remote Administration open | UPGRADE: PASS, SAVED RESULT CARRIED OVER: PASS on both, Diagnostics and Remote Administration open after it | PASS (emulator) |
+| Second phone through https with pairing | no failed health check | 25 checks, 0 failed on both (slowest 16 ms and 172 ms) | PASS (emulator) |
+| Real UI run: scan, Topology, Inventory, Diagnose and Ping | shown | scan 14.1 to 14.8 s, all shown on both | PASS (emulator) |
 
 ## Fixed along the way (found by the tests)
 
@@ -41,6 +42,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 - The agent's terminal did not tell the host its terminal type when the computer had none set (a service or CI), so programs such as tput failed. It now always says xterm-256color, the screen the page draws.
 - The terminal's text size and the disk bars used style attributes, which the page's Content Security Policy refuses; they are now set through the style object.
 - A host could not be saved twice with different logins (password and key); now it can.
+- Typing into the app's form with adb in the emulator run proved unreliable (WebView focus and IME), so the SSH run through the Android screen became an instrumented test that drives the page itself, with the same host code.
 
 ## APK and core
 
@@ -50,8 +52,8 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 | APK app id and version | io.github.jalam1001.netadmin, versionCode 800, 0.8.0, same signing key | as expected; certificate SHA-256 2e6dbc48...cc27, as v0.7.0 | PASS |
 | APK permissions | the same as v0.7.0, nothing new | unchanged (INTERNET, ACCESS_NETWORK_STATE, CHANGE_WIFI_MULTICAST_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, WAKE_LOCK) | PASS |
 | Every web file in the APK byte for byte | identical | 23 of 23 files identical; the WASM core in the APK has the same SHA-256 as the web app's | PASS |
-| Sizes | | APK APK_BYTES bytes (v0.7.0 616,063); WASM core 500,184 bytes, 179,361 gzipped (v0.7.0 419,241); Kotlin dex 752,148 bytes (v0.7.0 134,788; JSch and Bouncy Castle after shrinking) | measured |
-| Memory after the UI run | | EMU_MEM | measured (emulator) |
+| Sizes | | APK 1,046,888 bytes (v0.7.0 616,063); WASM core 500,184 bytes, 179,361 gzipped (v0.7.0 419,241); Kotlin dex 752,148 bytes (v0.7.0 134,788; JSch and Bouncy Castle after shrinking) | measured |
+| Memory after the UI run | | TOTAL PSS 77.1 and 54.7 MB (fresh runs, API 33 and 35), 71.7 and 55.1 MB after the upgrade run | measured (emulator) |
 
 ## Physical devices
 
