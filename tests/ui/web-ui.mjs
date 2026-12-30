@@ -376,7 +376,7 @@ async function remoteChecks(p) {
   await p.screenshot({ path: `${OUT}/web-42-remote-delete.png` });
   await p.click("#cf-ok");
   await until(p, () => /deleted/.test(document.getElementById("fl-message")?.textContent ?? ""), 20000);
-  check("Remote Files: deleted after the yes", !(await p.textContent("#rm-files")).includes("from-page.txt"));
+  check("Remote Files: deleted after the yes", (await p.$$eval(".rm-file", (rows) => rows.filter((r) => r.textContent.includes("from-page.txt")).length)) === 0 && (await p.textContent("#fl-message")).includes("from-page.txt deleted"));
   // System
   await p.click("#tab-system");
   await until(p, () => !!document.querySelector("#rm-system dl"), 25000);
@@ -386,8 +386,8 @@ async function remoteChecks(p) {
   // Commands
   await p.click("#tab-commands");
   await p.click('[data-run="c-disk"]');
-  await until(p, () => !!document.getElementById("rm-out"), 25000);
-  check("Remote Commands: a read-only command runs at once and shows its output", (await p.textContent("#rm-out")).includes("Filesystem"));
+  await until(p, () => /Exit \d/.test(document.getElementById("rm-output")?.textContent ?? "") || !!document.querySelector("#rm-output .note.bad"), 25000);
+  check("Remote Commands: a read-only command runs at once and shows its output", (await p.textContent("#rm-out").catch(() => "")).includes("Filesystem"), (await p.textContent("#rm-output")).slice(0, 160));
   await p.click("#cm-add");
   await p.fill("#cd-name", "Remove a test file");
   await p.fill("#cd-command", "rm -f /tmp/netadmin-ui-test");
@@ -416,7 +416,8 @@ async function remoteChecks(p) {
   check("Remote: a changed host key shows the red warning, Do not connect first", (await p.textContent("#changed-dialog")).includes("connection was stopped") && (await p.evaluate(() => document.activeElement?.id)) === "ch-stop");
   await p.screenshot({ path: `${OUT}/web-44-remote-key-changed.png` });
   await p.click("#ch-stop");
-  check("Remote: Do not connect leaves it off", (await p.textContent("#rm-state")) === "Not connected");
+  await until(p, () => document.getElementById("rm-state")?.textContent === "Not connected", 5000).catch(() => {});
+  check("Remote: Do not connect leaves it off", (await p.textContent("#rm-state")) === "Not connected", await p.textContent("#rm-state"));
   store[id] = real;
   writeFileSync(`${AGENT_HOME}/known-hosts.json`, JSON.stringify(store));
   // This computer's own SSH keys.
