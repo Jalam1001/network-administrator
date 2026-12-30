@@ -183,7 +183,9 @@ def count_text(root, text):
 
 
 def type_text(t):
-    """adb input text: a space is %s."""
+    """adb input text: a space is %s, and the device's shell must not expand
+    $, parentheses and the like, so the app gets exactly these characters."""
+    t = "".join("\\" + c if c in "$()&;|<>'\"`\\*?~#!{}[]" else c for c in t)
     adb("shell", "input", "text", t.replace(" ", "%s"))
     time.sleep(0.6)
 
