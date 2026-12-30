@@ -190,7 +190,7 @@ function detailsHtml(id, scans) {
     <p class="small">With ${esc(r.with)}</p><p class="note">${esc(r.evidence)}.</p></div>`).join("");
   const ip = det.rows.find((r) => r.label === "IP address")?.value;
   const net = /\|([^|]+)\/[^/]+$/.exec(id)?.[1];
-  const inv = ip && ip !== "Unknown" && net ? `<div class="buttons"><a class="btn" id="open-inventory" href="#/m/inventory?net=${encodeURIComponent(net)}&ip=${encodeURIComponent(ip)}">${svgIcon("inventory")}Open in Inventory</a><a class="btn" id="open-diagnostics" href="#/m/diagnostics?net=${encodeURIComponent(net)}&ip=${encodeURIComponent(ip)}">${svgIcon("diagnostics")}Diagnose</a></div>` : "";
+  const inv = ip && ip !== "Unknown" && net ? `<div class="buttons"><a class="btn" id="open-inventory" href="#/m/inventory?net=${encodeURIComponent(net)}&ip=${encodeURIComponent(ip)}">${svgIcon("inventory")}Open in Inventory</a><a class="btn" id="open-diagnostics" href="#/m/diagnostics?net=${encodeURIComponent(net)}&ip=${encodeURIComponent(ip)}">${svgIcon("diagnostics")}Diagnose</a><a class="btn" id="open-remote" href="#/m/remote?ip=${encodeURIComponent(ip)}">${svgIcon("remote")}Connect (SSH)</a></div>` : "";
   return `<div class="card-head"><h2 id="details-title">${esc(det.title)}</h2><button class="icon-btn" type="button" id="details-close" aria-label="Close the details">${svgIcon("close")}</button></div>
     ${inv}<dl class="kv small">${rows}</dl><h3>Connections</h3>${rels || '<p class="note">None recorded.</p>'}`;
 }

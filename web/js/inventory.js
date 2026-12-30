@@ -23,6 +23,7 @@ const I = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6",
   check: "M5 12l5 5L20 7",
   pulse: "M3 12h4l3-8 4 16 3-8h4",
+  term: "M3 4h18v16H3zM7 9l3 3-3 3M12 15h5",
   // Device kinds
   Router: "M4 14h16v6H4zM8 17h.01M12 17h.01M8 14l-2-6M16 14l2-6M12 14V6",
   Computer: "M3 5h18v11H3zM9 20h6M12 16v4",
@@ -177,6 +178,7 @@ function detailsHtml(id) {
       <button class="btn" type="button" id="inv-edit">${ic("edit")}<span class="lbl">Edit</span></button>
       <a class="btn" id="inv-diagnose" href="#/m/diagnostics?net=${encodeURIComponent(det.network)}&ip=${encodeURIComponent(det.ip)}">${ic("pulse")}<span class="lbl">Diagnose</span></a>
       <a class="btn${onMap ? "" : " disabled"}" id="inv-topology" ${onMap ? `href="#/m/topology?net=${encodeURIComponent(det.network)}&ip=${encodeURIComponent(det.ip)}"` : 'aria-disabled="true"'}>${ic("map")}<span class="lbl">Show in Topology</span></a>
+      <a class="btn" id="inv-remote" href="#/m/remote?ip=${encodeURIComponent(det.ip)}&name=${encodeURIComponent(det.title)}">${ic("term")}<span class="lbl">Connect (SSH)</span></a>
       <button class="btn danger" type="button" id="inv-forget">${ic("trash")}<span class="lbl">Forget…</span></button>
     </div>
     ${onMap ? "" : '<p class="note">Not on the Topology map: the latest scan of its network did not find it at this address.</p>'}

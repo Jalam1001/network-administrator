@@ -12,6 +12,7 @@ import { mountDiscovery, unmountDiscovery } from "./discovery.js";
 import { mountTopology, unmountTopology } from "./topology.js";
 import { mountInventory, unmountInventory, ensureInventory, inventoryCounts } from "./inventory.js";
 import { mountDiagnostics, unmountDiagnostics } from "./diagnostics.js";
+import { mountRemote, unmountRemote, remoteCounts } from "./remote.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -87,7 +88,9 @@ function phoneServerHtml(st) {
   const on = st.running;
   let h = `<p class="small menu-note" id="ps-state">${on ? "Running on this phone. A browser on this phone connects by itself." : esc(st.error ?? "Off.")}</p>
     <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle">${on ? "Stop the server" : "Start the server"}</button>
-    <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>`;
+    <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>
+    <label class="menu-check"><input type="checkbox" id="ps-ssh"${st.sshAllowed ? " checked" : ""}> Allow remote administration (SSH) through this server</label>
+    <p class="small menu-note">${st.sshAllowed ? "On. Every browser must pair first, also on this phone. Passwords and keys stay in this app." : "Off. Pages can scan through the server but cannot open SSH connections."}</p>`;
   if (st.lanAddress) {
     h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
       <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
@@ -327,7 +330,7 @@ function statusCard() {
 function dashboard() {
   const cards = MODULES.map((m) => `<a class="module-card${m.implemented ? "" : " planned"}" href="#/m/${m.id}" id="module-${m.id}">
       <span class="tile">${svgIcon(m.id)}</span><strong>${m.n}&nbsp; ${esc(m.title)}</strong><p>${esc(m.summary)}</p>
-      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}${m.id === "inventory" ? inventoryBadges() : ""}</span></a>`).join("");
+      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}${m.id === "inventory" ? inventoryBadges() : m.id === "remote" ? remoteBadges() : ""}</span></a>`).join("");
   return `${statusCard()}<h2>Modules</h2><div class="module-grid">${cards}</div>`;
 }
 
@@ -335,6 +338,12 @@ function inventoryBadges() {
   const c = inventoryCounts();
   if (!c) return "";
   return ` <span class="badge info" id="inventory-count">${c.all} known</span>${c.new ? ` <span class="badge warn" id="inventory-new">${c.new} new</span>` : ""}`;
+}
+
+function remoteBadges() {
+  const c = remoteCounts();
+  if (!c) return "";
+  return ` <span class="badge info" id="remote-count">${c.hosts} ${c.hosts === 1 ? "host" : "hosts"}</span>${c.last ? `<span class="small block muted" id="remote-last">Last: ${esc(c.last)}</span>` : ""}`;
 }
 
 function placeholder(m) {
@@ -359,6 +368,7 @@ function route() {
   if (current === "topology" && page !== "topology") unmountTopology();
   if (current === "inventory") unmountInventory();
   if (current === "diagnostics") unmountDiagnostics();
+  if (current === "remote") unmountRemote();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
   $("#page-sub").textContent = mod ? "" : subtitle();
@@ -370,6 +380,7 @@ function route() {
   else if (page === "topology") mountTopology(main);
   else if (page === "inventory") mountInventory(main);
   else if (page === "diagnostics") mountDiagnostics(main);
+  else if (page === "remote") mountRemote(main);
   else main.innerHTML = placeholder(mod);
   const nav = navList(page);
   $("#sidenav").innerHTML = nav;
