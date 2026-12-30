@@ -77,6 +77,7 @@ function targets(net) {
   const inv = ensureInventory();
   if (inv && net?.subnet) {
     const l = app.core.call("inv.list", { inventory: inv, text: "", network: net.subnet, filters: {}, sort: "ip" });
+    if (net.ipv4) out.push({ value: net.ipv4, ip: net.ipv4, label: `This device, ${net.ipv4}` });
     for (const x of l.items ?? []) {
       if (x.ip === net.gateway || x.ip === net.ipv4) continue;
       out.push({ value: x.ip, ip: x.ip, label: `${x.title === x.ip ? x.ip : `${x.title}, ${x.ip}`}${x.online ? "" : " (offline at last scan)"}` });
