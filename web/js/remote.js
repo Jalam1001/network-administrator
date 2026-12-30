@@ -150,7 +150,9 @@ function formHtml(w) {
     `<option value="${esc(x.ip)}"${x.ip === f.address ? " selected" : ""}>${esc(x.label || x.hostname || x.ip)} · ${esc(x.ip)}</option>`)).join("");
   const logins = w.logins.map(([k, label]) => `<option value="${k}"${f.login === k ? " selected" : ""}>${esc(label)}</option>`).join("");
   let login = "";
-  if (f.login === "password") {
+  if (f.login === "password" && !w.canRemember) {
+    login = `<p class="note mt-12">${esc(w.noRememberNote)}</p>`;
+  } else if (f.login === "password") {
     login = `<div class="field mt-12"><label for="fm-pass">Password</label><input id="fm-pass" type="password" autocomplete="off" value="${esc(f.password ?? "")}" placeholder="Asked each time if left empty"></div>
       <label class="check mt-8" for="fm-remember"><input type="checkbox" id="fm-remember"${f.remember ? " checked" : ""}${w.canRemember ? "" : " disabled"}><span>Remember the password${w.canRemember ? `<small class="block muted">${esc(w.rememberNote)}</small>` : `<small class="block muted">${esc(w.noRememberNote)}</small>`}</span></label>`;
   } else if (f.login === "key") {
