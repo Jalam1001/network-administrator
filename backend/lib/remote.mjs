@@ -273,10 +273,11 @@ export class Remote {
     if (c.error) return { ok: false, error: c.error };
     const C = Math.min(Math.max(Number(cols) || 80, 20), 300), R = Math.min(Math.max(Number(rows) || 24, 5), 120);
     // ssh cannot pass the window size without a terminal on this side, so the shell is told it.
+    // TERM is the screen the page draws (core/src/term.rs), whatever this computer's own terminal is.
     const start = `stty cols ${C} rows ${R} 2>/dev/null; exec "\${SHELL:-/bin/sh}" -l`;
     let p;
     try {
-      p = spawn("ssh", [...c.opts, "-tt", "-p", String(h.port), "-l", h.user, h.address, "--", start], { env: { ...process.env, ...c.env }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      p = spawn("ssh", [...c.opts, "-tt", "-p", String(h.port), "-l", h.user, h.address, "--", start], { env: { ...process.env, ...c.env, TERM: "xterm-256color" }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     } catch (e) { c.cleanup(); return { ok: false, error: "no_ssh" }; }
     const sid = `s${this.next++}${randomBytes(6).toString("hex")}`;
     let err = "";

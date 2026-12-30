@@ -93,9 +93,10 @@ test("files: list, upload, download, rename, folder, delete", opts, async () => 
   assert.equal((await remote.sftp(host, auth, { action: "ls", path: "relative" })).error, "bad_path");
 });
 
-test("terminal: open, type, read, close", opts, async () => {
+test("terminal: open, type, read, close", opts, async (t) => {
   const o = remote.shellOpen(host, auth, 80, 24);
   assert.equal(o.ok, true);
+  t.after(() => remote.shellClose(o.sid));
   let from = 0, text = "";
   const read = async (until) => {
     const end = Date.now() + 15000;
@@ -107,8 +108,9 @@ test("terminal: open, type, read, close", opts, async () => {
     }
     return until.test(text);
   };
-  remote.shellInput(o.sid, Buffer.from("echo $((6*7))-term; tput cols\r").toString("base64"));
+  remote.shellInput(o.sid, Buffer.from("echo $((6*7))-term; echo \"T=$TERM\"; tput cols\r").toString("base64"));
   assert.ok(await read(/42-term/), text);
+  assert.ok(await read(/T=xterm-256color/), "the host was told the terminal type: " + text);
   assert.ok(await read(/\n80\r?\n/), "the shell was told the terminal's width: " + text);
   remote.shellInput(o.sid, Buffer.from("exit\r").toString("base64"));
   const end = Date.now() + 10000;
