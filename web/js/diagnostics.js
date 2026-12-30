@@ -33,7 +33,7 @@ const ABOUT = {
   quick: "Is this device on the network, and does the router answer?",
   ping: "Round trip, loss and jitter to one device.",
   port: "Which ports a device accepts connections on.",
-  dns: "Ask a DNS server on your network for a name.",
+  dns: "Look up a name with this device's DNS server.",
   trace: "The routers on the way to a device.",
   speed: "Download speed between two of your devices.",
 };
@@ -185,7 +185,7 @@ function resultHtml(r) {
     <p id="dg-summary">${esc(r.summary)}</p>
     ${sparkline(r)}
     <dl class="kv small dg-kv">${lines}</dl>
-    <p class="note">${esc(r.network ?? "")} · ${esc(when(r.startedAt))} · ${r.scope === "internet" ? "Internet line inferred from a local DNS server" : "Local network only"}</p>
+    <p class="note">${esc(r.network ?? "")} · ${esc(when(r.startedAt))} · ${r.scope === "internet" ? "Part of this test left the local network" : "Local network only"}</p>
     <div class="buttons"><button class="btn" type="button" id="dg-again"${v.run ? " disabled" : ""}>${ic("play")}Run again</button><button class="btn danger" type="button" id="dg-delete">${ic("trash")}Delete</button></div></section>`;
 }
 
