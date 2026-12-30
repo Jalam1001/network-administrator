@@ -125,6 +125,24 @@ Tap a device, Edit, give it a label and a note, Save. Expected: the list shows y
 
 Export, Export as CSV. Expected: Android asks where to save; the file opens in a spreadsheet with one row per device. In a device's record, Show in Topology opens the map with that device picked.
 
+## Network Diagnostics, v0.7.0 (one phone; D4 needs a second device)
+
+### D1. Upgrade and Quick check
+
+Install network-administrator-v0.7.0.apk over v0.6.0. Expected: it installs as an update, the header says v0.7.0, Discovery, Topology and Inventory still show your devices, and 4 Network Diagnostics says Works. In Diagnostics, tick the permission box and Run Quick check. Expected: this device's address, the gateway answered, the DNS server on your network answered, and Internet: Likely, marked Inferred (or Not checked if your DNS server is on the internet).
+
+### D2. Ping and Stop
+
+In a device's Inventory record, tap Diagnose. Expected: Diagnostics opens with Ping and that device picked. Run Ping. Expected: about one probe a second, then the share answered, the times and one bar per probe. Run Ping with 50 probes and tap Stop. Expected: it stops at once and the result says Stopped.
+
+### D3. Port check, DNS lookup, a public address
+
+Port check your router with the Web preset. Expected: 80 or 443 Open, the others Closed or No answer. DNS lookup a device name you know (or your router's address). Type 8.8.8.8 as the device for Ping. Expected: refused, strictly local, nothing runs.
+
+### D4. Local speed and reports (optional)
+
+On a second device, pair its browser with the phone's server (Discovery, Use a phone's server), open Diagnostics there and Run Local speed. Expected: a speed in Mbit/s. On the phone, Export, Report as HTML. Expected: Android asks where to save; the file opens in a browser.
+
 ## Web app and PWA (any device)
 
 ### W1. Web app

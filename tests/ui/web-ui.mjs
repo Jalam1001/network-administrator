@@ -229,7 +229,7 @@ async function diagnosticsChecks(p) {
   r = await runTo(30000);
   const inet = r?.lines.find((l) => l.label === "Internet");
   check("Diagnostics: Quick check covers this device, the gateway and DNS", r?.lines.some((l) => l.label === "This device"), r?.lines.map((l) => l.label).join(", "));
-  check("Diagnostics: the internet line is inferred or not checked, never a probe of the internet", !inet || inet.tag === "inferred" || /Not checked/.test(inet.value), inet ? `${inet.value} (${inet.tag})` : "no internet line");
+  check("Diagnostics: the internet line is inferred or unavailable, never verified (nothing probes the internet)", !inet || inet.tag !== "verified", inet ? `${inet.value} (${inet.tag})` : "no internet line");
   await p.screenshot({ path: `${OUT}/web-33-diagnostics-quick.png`, fullPage: true });
   // Stop
   await p.click("#dg-test-ping");

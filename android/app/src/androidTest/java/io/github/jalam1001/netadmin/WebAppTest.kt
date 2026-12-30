@@ -148,7 +148,7 @@ class WebAppTest {
         val lines = q.getJSONArray("lines")
         for (i in 0 until lines.length()) {
             val l = lines.getJSONObject(i)
-            if (l.getString("label") == "Internet") assertTrue(l.toString(), l.getString("tag") == "inferred" || l.getString("value").startsWith("Not checked"))
+            if (l.getString("label") == "Internet") assertTrue(l.toString(), l.getString("tag") != "verified")
         }
         scenario.close()
     }

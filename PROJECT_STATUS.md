@@ -2,13 +2,15 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 30 December 2026, Phase 3 (v0.6.0) published; Phase 4 (v0.7.0, Network Diagnostics) in progress.
+Last updated: 30 December 2026, Phase 4 (v0.7.0, Network Diagnostics) built on branch v0.7.0, in CI; not published.
 
 ## Current status
 
 Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 December 2026, 20:51 UTC, after his phone test on the OnePlus 8 Pro and the Galaxy S26.
 
-Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). Exact next task: Phase 4, Network Diagnostics (v0.7.0), strictly local (his choice, 29 December 23:44 UTC), on branch v0.7.0. Phase 4 (Network Diagnostics, v0.7.0) follows, as he asked, starting with its menu map.
+Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). 
+
+Phase 4 (Network Diagnostics, v0.7.0): built on branch v0.7.0 (docs/VERIFICATION-0.7.0.md). Exact next task: mock-ups and a test APK for Javed, his try on his phone, then his tap on the short publish link and a check of the release files.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -104,9 +106,25 @@ Status words: Completed and verified, Implemented but not verified, Partially im
 | CSV, JSON and HTML exports | Completed and verified | JSON imports back, here or on another device. |
 | Verified, inferred and unavailable | Completed and verified | Values verified unless marked Inferred, Unavailable or Yours. |
 
-### Phases 4 to 10
+### Phase 4, Network Diagnostics (v0.7.0)
 
-Not implemented. Modules 4 to 9 are placeholder pages with their planned scope.
+Strictly local (Javed's choice, 29 December 23:44 UTC): every probe goes to a private, link-local or loopback address; the internet is only inferred from a local DNS server. docs/DIAGNOSTICS.md.
+
+| Requirement | Status | Evidence or gap |
+|---|---|---|
+| Ping | Completed, in CI | 5 to 50 probes, one a second; Android uses InetAddress.isReachable (ICMP or TCP 7), the agent the system ping. |
+| Latency, packet loss, jitter | Completed, in CI | Fastest, average, slowest, loss and jitter, one bar per probe. |
+| Traceroute where the platform allows | Completed on the agent; not possible on Android | Android apps cannot set the hop limit without root; the app says so. The agent runs traceroute or tracert. |
+| DNS checks | Completed, in CI | A and PTR lookups to a DNS server on the local network only. |
+| Gateway checks | Completed, in CI | Quick check: three probes to the gateway. |
+| TCP port checks | Completed, in CI | Up to 20 ports, Open, Closed or No answer. |
+| Internet checks | Inferred only, by his choice | Quick check: Internet Likely when a local DNS server answers for example.com; marked Inferred. Nothing is sent to the internet. |
+| Local throughput tests | Completed, in CI (between devices) | Download timed from a paired phone server; off on the same device. |
+| Saved diagnostic reports | Completed, in CI | History on the device; HTML, JSON (imports back) and CSV. |
+
+### Phases 5 to 10
+
+Not implemented. Modules 5 to 9 are placeholder pages with their planned scope.
 
 ## Human approval status
 
@@ -120,7 +138,7 @@ Phase 2 mock-ups (ten pictures): approved 29 December 2026 ("No netbird here. It
 Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
-Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC).
+Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC). Phase 4 test APK and release: waiting.
 
 ## Architectural decisions
 

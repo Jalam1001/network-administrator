@@ -35,6 +35,7 @@ What it does:
 5. Converting a v0.3.0 saved result into the v0.4.0 format.
 6. Network Topology (topo.rs, compare.rs): the map model, layout, SVG, HTML and snapshot files, and the comparison of two sets of results (v0.5.0).
 7. Device Inventory (inventory.rs): merging each saved result into lasting records, matching by MAC or IP, New, Online and Offline, inferred kinds with their evidence, search, filters and sorting, the record's details, edits, and CSV, JSON and HTML files and import (v0.6.0). docs/INVENTORY.md has the rules.
+8. Network Diagnostics (diag.rs): which tests a host can run, the plan of probes for each (all to local addresses), reading the answers into a verdict and values (loss, latency, jitter, open ports, DNS answers, traceroute hops, download speed), and HTML, JSON and CSV reports and import (v0.7.0). The screen runs the planned probes one at a time with the same host actions as a scan; the agent adds a trace action (system traceroute) and both servers a GET /api/speed/<bytes> download. docs/DIAGNOSTICS.md has the details.
 
 The core never touches the network itself. It returns actions, and the host carries them out. There are three kinds:
 
@@ -85,4 +86,4 @@ Measured share for v0.4.0, counting non-blank, non-comment lines outside test co
 
 ## Saved data
 
-Browser and PWA: local storage of that browser, keys netadmin.v1.scans (the latest result of each network), netadmin.v1.snapshots (Topology snapshots) and netadmin.v1.inventory (Device Inventory, v0.6.0). Android: the WebView's local storage inside the app's private storage. When v0.4.0 first starts after an upgrade it reads the v0.3.0 result from netadmin.db and files it under the matching network, marked "carried over from v0.3.0". Nothing is uploaded.
+Browser and PWA: local storage of that browser, keys netadmin.v1.scans (the latest result of each network), netadmin.v1.snapshots (Topology snapshots) netadmin.v1.inventory (Device Inventory, v0.6.0) and netadmin.v1.diagnostics (Diagnostics history, v0.7.0). Android: the WebView's local storage inside the app's private storage. When v0.4.0 first starts after an upgrade it reads the v0.3.0 result from netadmin.db and files it under the matching network, marked "carried over from v0.3.0". Nothing is uploaded.

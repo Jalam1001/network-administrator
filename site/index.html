@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Network Administrator · one WebAssembly core for Android and the web</title>
-<meta name="description" content="Network Administrator v0.6.0: find the devices on the networks you administer, see them on a map and keep a record of every one. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
+<meta name="description" content="Network Administrator v0.7.0: find the devices on the networks you administer, see them on a map, keep a record of every one and troubleshoot your local network. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -24,11 +24,11 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="kicker">v0.6.0 · Phase 3 of 10 · Device inventory</p>
+      <p class="kicker">v0.7.0 · Phase 4 of 10 · Network diagnostics</p>
       <h1>See every device on the networks you look after.</h1>
-      <p class="lead">Network Administrator finds the devices on your local network: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. A map shows how they relate. New in v0.6.0: a device inventory that remembers every device with its first and last time seen, flags new devices, and keeps your own labels and notes. Nothing is guessed, nothing leaves your device.</p>
+      <p class="lead">Network Administrator finds the devices on your local network: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. A map shows how they relate, and an inventory remembers every device. New in v0.7.0: diagnostics for your local network: a quick check, ping with loss and jitter, port checks, DNS lookups, traceroute from a computer and a speed test between two of your devices. Strictly local: nothing is sent to the internet, nothing is guessed, nothing leaves your network.</p>
       <p class="cta">
-        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.6.0/network-administrator-v0.6.0.apk">Download the Android app</a>
+        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.7.0/network-administrator-v0.7.0.apk">Download the Android app</a>
         <a class="button secondary" href="app/">Open the web app</a>
       </p>
       <p class="small" id="hint">The Android app scans by itself. In a browser on a computer, the small local agent does the scanning; on its own a web page cannot open network sockets.</p>
@@ -57,6 +57,7 @@
     <h2>In the app</h2>
     <p class="muted">Screenshots taken by the build pipeline from the release APK on an Android 15 emulator.</p>
     <div class="shots">
+      <figure><img src="screenshots/10-diagnostics.png" alt="Network Diagnostics: a ping result with loss, times and jitter, and one bar per probe" loading="lazy" width="240" height="533"><figcaption>Diagnostics</figcaption></figure>
       <figure><img src="screenshots/08-inventory.png" alt="Device Inventory: every known device with its status, IP, MAC and when it was last seen" loading="lazy" width="240" height="533"><figcaption>Device inventory</figcaption></figure>
       <figure><img src="screenshots/09-inventory-details.png" alt="A device's inventory record: each value marked verified, inferred or unavailable, and its history" loading="lazy" width="240" height="533"><figcaption>Device record</figcaption></figure>
       <figure><img src="screenshots/06-topology.png" alt="Network Topology: this device, the gateway and each device on the map, with verified and inferred lines" loading="lazy" width="240" height="533"><figcaption>Network map</figcaption></figure>
@@ -74,8 +75,8 @@
     <article>
       <h3>Android</h3>
       <p>Download the APK, open it and allow the install when Android asks. It installs over v0.5.0 and keeps your scans, snapshots and phone server pairing. No root, no runtime permission prompts.</p>
-      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.6.0/network-administrator-v0.6.0.apk">APK v0.6.0</a></p>
-      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.6.0/network-administrator-v0.6.0.apk.sha256">SHA-256 checksum</a></p>
+      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.7.0/network-administrator-v0.7.0.apk">APK v0.7.0</a></p>
+      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.7.0/network-administrator-v0.7.0.apk.sha256">SHA-256 checksum</a></p>
     </article>
     <article>
       <h3>Web app</h3>
@@ -84,7 +85,7 @@
     </article>
     <article>
       <h3>Local agent</h3>
-      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.6.0.zip from the release, unzip, then run (Node 18 or newer):</p>
+      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.7.0.zip from the release, unzip, then run (Node 18 or newer):</p>
       <p class="cmd"><code id="agent-cmd">node netadmin-agent.mjs serve</code><button type="button" id="copy" class="copy">Copy</button></p>
       <p class="small">It listens on 127.0.0.1 only. In the web app choose ⋮, Connect to the local agent.</p>
     </article>
@@ -97,8 +98,8 @@
     <ol class="modules">
       <li class="done"><strong>Network Discovery</strong><span>Works now</span></li>
       <li class="done"><strong>Network Topology</strong><span>Works now</span></li>
-      <li><strong>Device Inventory</strong><span>v0.6.0</span></li>
-      <li><strong>Network Diagnostics</strong><span>v0.7.0</span></li>
+      <li class="done"><strong>Device Inventory</strong><span>Works now</span></li>
+      <li class="done"><strong>Network Diagnostics</strong><span>Works now</span></li>
       <li><strong>Remote Administration</strong><span>v0.8.0</span></li>
       <li><strong>Service Monitoring</strong><span>v0.9.0</span></li>
       <li><strong>Resource Monitoring</strong><span>v0.10.0</span></li>
@@ -109,6 +110,6 @@
   </div>
 </section>
 </main>
-<footer class="foot"><div class="wrap">Network Administrator v0.6.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
+<footer class="foot"><div class="wrap">Network Administrator v0.7.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
 </body>
 </html>

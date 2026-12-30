@@ -1,6 +1,6 @@
 # Network Administrator
 
-An app for administering local networks you are responsible for. Version v0.6.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
+An app for administering local networks you are responsible for. Version v0.7.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
 
 The same web app and the same WASM file run in three places, one codebase:
 
@@ -17,16 +17,23 @@ Both servers answer the same interface, and CI checks both against the same cont
 
 Product website: https://jalam1001.github.io/network-administrator/
 Web app: https://jalam1001.github.io/network-administrator/app/
-Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.6.0/network-administrator-v0.6.0.apk
+Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.7.0/network-administrator-v0.7.0.apk
 All releases: https://github.com/Jalam1001/network-administrator/releases
 
 Project plan: MASTER_PRD.md. Where things stand: PROJECT_STATUS.md.
 
-## What v0.6.0 does
+## What v0.7.0 does
 
-The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery, Network Topology and Device Inventory work. The other six are marked Planned with the release they are planned for; Network Diagnostics is next, in v0.7.0.
+The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery, Network Topology, Device Inventory and Network Diagnostics work. The other five are marked Planned with the release they are planned for; Remote Administration is next, in v0.8.0.
 
-Device Inventory (new in v0.6.0) keeps a lasting record of every device Network Discovery found:
+Network Diagnostics (new in v0.7.0) troubleshoots your local network, strictly local: every probe goes to a private, link-local or loopback address, and nothing is sent to the internet.
+
+1. Six tests: Quick check (this device, the gateway and the DNS server on your network), Ping (5 to 50 probes: loss, fastest, average, slowest, jitter, one bar per probe), Port check (up to 20 TCP ports, with presets), DNS lookup (a name or a reverse lookup, asked of a DNS server on your network), Traceroute (through the local agent on a computer; Android apps cannot set the hop limit without root) and Local speed (a timed download from a phone server this page is paired with).
+2. Pick the device from a drop-down (the gateway, that network's devices in Device Inventory) or type an address. A public address is refused before anything is sent.
+3. A permission tick, a progress line and Stop. Each result says Passed, Partly passed, Failed or Stopped; the Quick check's internet line is marked Inferred, since it only comes from a local DNS server's answer.
+4. History on the device; Run again, Delete, Delete all; reports as HTML, JSON (can be imported) or CSV. Diagnose in an Inventory record or a Topology device's details opens Ping for that device.
+
+Device Inventory (since v0.6.0) keeps a lasting record of every device Network Discovery found:
 
 1. Every finished scan and every Refresh is added by itself. On first start, v0.6.0 builds the inventory from the scans and snapshots already saved on the device, with their dates.
 2. A search box (name, IP, MAC, label or note), a Network drop-down and a Refresh button; Filter (Online, Offline, New, Has a MAC address, Has your label, each kind), Sort (last seen, first seen, name, IP address) and Export menus.
@@ -57,16 +64,16 @@ Network Discovery keeps everything v0.3.0 did:
 5. A scan starts only after ticking "I administer this network or have permission to scan it".
 6. The last result for each network is saved on the device and shown again later. Saved results, snapshots and the phone server pairing are kept when the APK is upgraded. Nothing is sent anywhere.
 
-How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.6.0.md.
+How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. How each test works: docs/DIAGNOSTICS.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.7.0.md.
 
 ## Android app
 
 Android 13 or later is the supported target; it installs on Android 8.0 and later. It needs a current Android System WebView (updated through Google Play). It asks for INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE for scanning, and FOREGROUND_SERVICE and FOREGROUND_SERVICE_SPECIAL_USE for the server icon; all are granted at install without a prompt. POST_NOTIFICATIONS is asked once, only when you first tap the server icon on Android 13 or later. No location permission, no root.
 
-Download network-administrator-v0.6.0.apk on the phone or tablet and open it. It installs over v0.1.0 to v0.5.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
+Download network-administrator-v0.7.0.apk on the phone or tablet and open it. It installs over v0.1.0 to v0.6.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
 
 ```
-adb install -r network-administrator-v0.6.0.apk
+adb install -r network-administrator-v0.7.0.apk
 ```
 
 ## Web app and PWA
@@ -77,7 +84,7 @@ Open https://jalam1001.github.io/network-administrator/app/ in a current browser
 
 On the phone or tablet: open the web app in the browser and go to Network Discovery. The first time, tap Download the server (the page asks first, then Android asks to install the app). After that, tap Start the server: the app's server starts, a notification with Stop shows, and the page connects by itself. The app's own Network Administrator Server icon starts it too. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. On Android 13 and later the server asks once to show notifications, so that the notification with Stop can appear.
 
-On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.6.0.zip from the release, unzip it, and in a terminal in that folder run:
+On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.7.0.zip from the release, unzip it, and in a terminal in that folder run:
 
 ```
 node netadmin-agent.mjs serve
@@ -114,7 +121,7 @@ Full instructions and the tests: docs/BUILD.md.
 ```
 network-administrator/
   VERSION              the version number; every part checks against it
-  core/                Rust WASM core: ranges, packets, discovery engine, results, Topology (v0.5.0) and Inventory (v0.6.0)
+  core/                Rust WASM core: ranges, packets, discovery engine, results, Topology (v0.5.0), Inventory (v0.6.0) and Diagnostics (v0.7.0)
   web/                 the shared web app: dashboard, modules, Discovery screen, PWA files
   android/             thin Android host: WebView, sockets, network details
   backend/             local agent for computers and Termux (Node)
@@ -135,7 +142,7 @@ The APK is signed with android/keystore/public-dev.jks, a key whose passwords ar
 
 ## Roadmap
 
-From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery, v0.5.0 Network Topology, v0.6.0 Device Inventory (this release), v0.7.0 Diagnostics, v0.8.0 Remote Administration, v0.9.0 Service Monitoring, v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
+From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery, v0.5.0 Network Topology, v0.6.0 Device Inventory, v0.7.0 Diagnostics (this release), v0.8.0 Remote Administration, v0.9.0 Service Monitoring, v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
 
 ## License
 
