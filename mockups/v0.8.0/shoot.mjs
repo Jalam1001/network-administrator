@@ -33,7 +33,7 @@ function installHost({ kind, lan }) {
         rememberNote: "Kept encrypted with Android's key store on this phone. Never in exports. If unticked, it is asked each time.", keys,
         keyNote: "The private key never leaves this phone. It is encrypted with Android's key store.", askNote: "Used for this connection only." }
     : lan
-      ? { via: "phone", options: [{ id: "phone", label: "Phone server at 192.168.1.37 (paired)" }, { id: "agent", label: "Computer agent on this computer (not running)" }],
+      ? { via: "phone", options: [{ id: "phone", label: "Phone 192.168.1.37 (paired)" }, { id: "agent", label: "Agent on this computer (not running)" }],
           secretsNote: NOTE_PHONE, logins: [["password", "Password"], ["key", "SSH key on the phone"]], canRemember: true,
           rememberNote: "Kept encrypted on the phone, never in this browser.", keys, keyNote: "The private key stays on the phone. This browser never sees it.", askNote: "Sent to the phone server for this connection only." }
       : { via: "agent", options: [{ id: "agent", label: "Computer agent on this computer" }, { id: "phone", label: "Phone server (not paired)" }],

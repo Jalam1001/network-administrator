@@ -2,7 +2,7 @@
 // network (so an update shows at once) and the copy is refreshed; offline,
 // the copy is used, so the installed app still opens. The
 // Android app does not use this: its files are inside the APK.
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const BUILD = "dev"; // replaced by scripts/build-web.sh with the build's id
 const CACHE = `netadmin-${VERSION}-${BUILD}`; // a new build gets a new cache; activate removes the old ones
 const FILES = [

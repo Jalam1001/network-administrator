@@ -184,7 +184,7 @@ function hostHead(h) {
       <span class="buttons"><span class="badge ${on ? "good" : "plan"}" id="rm-state">${on ? "Connected" : "Not connected"}</span>
       <button class="icon-btn" type="button" id="rm-host-menu" aria-haspopup="menu" aria-expanded="${v.menu === "host"}" aria-label="More for this host">${svgIcon("dots")}</button></span></div>
     <p class="mono rm-addr">${esc(h.user)}@${esc(h.address)}:${h.port}</p>
-    ${h.hostKey ? `<p class="small">${ic("shield")} <strong>${esc(h.hostKey.type)}</strong> host key trusted ${esc(when(h.hostKey.trustedAt))}</p>` : ""}
+    ${h.hostKey ? `<p class="small">${ic("shield")} <strong>${esc(h.hostKey.type)}</strong> host key trusted</p>` : '<p class="small">Host key not trusted yet: it is shown the first time you connect.</p>'}
     <div class="rm-tabs" role="tablist">${TABS.map(([k, label, icon]) => `<button type="button" role="tab" id="tab-${k}" aria-selected="${v.tab === k}">${ic(icon)}<span>${label}</span></button>`).join("")}</div>
   </section>`;
 }
