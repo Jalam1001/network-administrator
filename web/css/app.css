@@ -359,8 +359,8 @@ button.lrow.dg-row small { overflow-wrap: anywhere; }
 .rm-addr { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .rm-port { flex: 0 0 96px !important; }
 #inv-forget { grid-column: 1 / -1; }
-.rm-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-.rm-tabs button { display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 6px 2px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
+.rm-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.rm-tabs button { display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 6px 2px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; min-width: 0; }
 .rm-tabs button .ic { color: var(--primary); }
 .rm-tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
 .rm-tabs button[aria-selected="true"] .ic { color: var(--on-primary); }
@@ -386,3 +386,8 @@ button.lrow.dg-row small { overflow-wrap: anywhere; }
 h2.bad, .bad { color: var(--bad); }
 .dlg h2 .ic { vertical-align: -4px; }
 @media (max-width: 839px) { .rm-split { grid-template-columns: 1fr; } }
+#rm-host .card-head .buttons { align-items: center; flex-wrap: nowrap; }
+#rm-host .rm-addr { font-size: 17px; }
+#rm-screen { min-height: 240px; max-height: 46vh; }
+.rm-fpkv { grid-template-columns: 1fr; }
+.rm-fpkv dt { padding-top: 6px; }

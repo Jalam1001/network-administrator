@@ -59,7 +59,7 @@ const v = {
   sys: {}, // hostId -> {at, sections}
   output: {}, // hostId -> {name, command, code, ms, text}
   term: {}, // hostId -> {lines}
-  textSize: 15,
+  textSize: 14,
 };
 
 const $ = (id) => v.root?.querySelector(`#${id}`);
@@ -151,7 +151,7 @@ function formHtml(w) {
   const logins = w.logins.map(([k, label]) => `<option value="${k}"${f.login === k ? " selected" : ""}>${esc(label)}</option>`).join("");
   let login = "";
   if (f.login === "password") {
-    login = `<div class="field mt-12"><label for="fm-pass">Password</label><input id="fm-pass" type="password" autocomplete="off" value="${esc(f.password ?? "")}" placeholder="Asked when you connect if left empty"></div>
+    login = `<div class="field mt-12"><label for="fm-pass">Password</label><input id="fm-pass" type="password" autocomplete="off" value="${esc(f.password ?? "")}" placeholder="Asked each time if left empty"></div>
       <label class="check mt-8" for="fm-remember"><input type="checkbox" id="fm-remember"${f.remember ? " checked" : ""}${w.canRemember ? "" : " disabled"}><span>Remember the password${w.canRemember ? `<small class="block muted">${esc(w.rememberNote)}</small>` : `<small class="block muted">${esc(w.noRememberNote)}</small>`}</span></label>`;
   } else if (f.login === "key") {
     const keys = (w.keys ?? []).map((k) => `<option value="${esc(k.id)}"${f.keyId === k.id ? " selected" : ""}>${esc(k.name)} (${esc(k.type)})</option>`).join("");
@@ -223,7 +223,7 @@ function systemHtml(h) {
   if (!s) return `<section class="card"><p class="note">Connect to read the system information.</p></section>`;
   const val = (r) => (r.value == null ? '<span class="badge plan tag">Unavailable</span>' : esc(r.value));
   const bar = (r) => (r.pct != null ? `<span class="rm-bar" role="img" aria-label="${r.pct} percent used"><span style="width:${r.pct}%" class="${r.pct >= 90 ? "hi" : ""}"></span></span>` : "");
-  const sect = (x) => `<h3>${esc(x.title)}</h3><dl class="kv small inv-kv">${x.rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${val(r)}${bar(r)}${r.source ? `<small>from <span class="mono">${esc(r.source)}</span></small>` : ""}</dd>`).join("")}</dl>`;
+  const sect = (x) => `<h3>${esc(x.title)}</h3><dl class="kv small inv-kv">${x.rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${val(r)}${bar(r)}${r.source ? `<small>from <span class="mono">${esc(r.source)}</span></small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</dd>`).join("")}</dl>`;
   return `<section class="card" id="rm-system"><div class="card-head"><h2>System</h2><button class="btn" type="button" id="sy-refresh">${ic("refresh")}Refresh</button></div>
     <p class="note">Read from ${esc(h.name)}'s own commands at ${esc(when(s.at))}. Nothing is shown that the host did not report.</p>
     ${s.sections.map(sect).join("")}</section>`;
@@ -318,6 +318,7 @@ function render() {
   v.root.innerHTML = wide
     ? `<div class="rm-split"><div class="tab3-main">${left}</div><div class="tab3-main" id="rm-right">${right || '<section class="card"><p class="note">Pick a host, or add one.</p></section>'}</div></div>`
     : right ? `<div class="tab3-main">${h && !v.form ? `<button class="link-btn" type="button" id="rm-back">← All hosts</button>` : ""}${right}</div>` : `<div class="tab3-main">${left}</div>`;
+  v.root.classList.toggle("wide", wide);
   if (v.menu) { v.root.insertAdjacentHTML("beforeend", menuHtml()); placeMenu(); }
   if (v.hostId) v.root.querySelector(`[data-host="${CSS.escape(v.hostId)}"]`)?.classList.add("sel");
 }
@@ -351,7 +352,7 @@ function dialog(html, wire) {
 export function trustDialog(h, key, onTrust) {
   return dialog(`<form method="dialog" class="dlg" id="trust-dialog"><h2>${ic("shield")} First connection to ${esc(h.name)}</h2>
     <p class="mt-8">This app has not seen <span class="mono">${esc(h.address)}</span> before. Check that this fingerprint is the host's own before you trust it.</p>
-    <dl class="kv small mt-12"><dt>Key type</dt><dd>${esc(key.type)}</dd><dt>Fingerprint</dt><dd class="mono rm-fp">${esc(key.sha256)}</dd></dl>
+    <dl class="kv small mt-12 rm-fpkv"><dt>Key type</dt><dd>${esc(key.type)}</dd><dt>Fingerprint</dt><dd class="mono rm-fp">${esc(key.sha256)}</dd></dl>
     <p class="note mt-8">On the host, this shows its fingerprint:</p><pre class="rm-pub mono">ssh-keygen -lf /etc/ssh/ssh_host_${esc(key.type.toLowerCase())}_key.pub</pre>
     <div class="buttons mt-12"><button class="btn primary" type="button" id="tr-ok">Trust and connect</button><button class="btn" type="button" id="tr-cancel">Cancel</button></div></form>`, (d) => {
     d.querySelector("#tr-cancel").onclick = () => d.close();
@@ -364,7 +365,7 @@ export function changedDialog(h, key) {
   return dialog(`<form method="dialog" class="dlg danger-dlg" id="changed-dialog"><h2 class="bad">${ic("warn")} Warning: ${esc(h.name)}'s host key changed</h2>
     <p class="mt-8"><strong>The connection was stopped.</strong> The host at <span class="mono">${esc(h.address)}</span> answered with a different key from the one you trusted.</p>
     <p class="mt-8">This happens when the host was reinstalled or its SSH server was set up again. It can also mean another device is pretending to be it. Nothing was sent: no password and no key.</p>
-    <dl class="kv small mt-12"><dt>Trusted</dt><dd class="mono rm-fp">${esc(h.hostKey?.type)} ${esc(h.hostKey?.sha256)}<small>since ${esc(when(h.hostKey?.trustedAt))}</small></dd>
+    <dl class="kv small mt-12 rm-fpkv"><dt>Trusted</dt><dd class="mono rm-fp">${esc(h.hostKey?.type)} ${esc(h.hostKey?.sha256)}<small>since ${esc(when(h.hostKey?.trustedAt))}</small></dd>
       <dt>Now</dt><dd class="mono rm-fp bad">${esc(key.type)} ${esc(key.sha256)}</dd></dl>
     <div class="buttons mt-12"><button class="btn primary" type="button" id="ch-stop" autofocus>Do not connect</button><button class="btn danger" type="button" id="ch-replace">Replace the saved key…</button></div></form>`, (d) => {
     d.querySelector("#ch-stop").onclick = () => d.close();
@@ -394,6 +395,7 @@ export function passwordDialog(h, w) {
 // ---------------------------------------------------------------- actions
 
 function openHost(id) {
+  scrollTo(0, 0);
   v.hostId = id;
   v.form = null;
   v.menu = null;
@@ -417,11 +419,11 @@ function onClick(e) {
   if (b.id?.startsWith("tab-")) { v.tab = b.id.slice(4); v.menu = null; return render(); }
   const toggle = (m) => { v.menu = v.menu === m ? null : m; render(); };
   switch (b.id) {
-    case "rm-add": v.form = newForm(w); v.hostId = null; return render();
+    case "rm-add": v.form = newForm(w); v.hostId = null; scrollTo(0, 0); return render();
     case "rm-sort": return toggle("sort");
     case "rm-export": return toggle("exp");
     case "rm-host-menu": return toggle("host");
-    case "rm-back": v.hostId = null; return render();
+    case "rm-back": v.hostId = null; render(); return scrollTo(0, 0);
     case "fm-close": case "fm-cancel": v.form = null; return render();
     case "rm-smaller": v.textSize = Math.max(11, v.textSize - 1); return render();
     case "rm-bigger": v.textSize = Math.min(24, v.textSize + 1); return render();
@@ -491,6 +493,7 @@ export function mountRemote(main) {
 
 export function unmountRemote() {
   if (!v.root) return;
+  v.root.classList.remove("wide");
   document.removeEventListener("keydown", onKey);
   removeEventListener("resize", onResize);
   document.querySelector("#rm-dialog")?.remove();

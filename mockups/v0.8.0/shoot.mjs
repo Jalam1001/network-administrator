@@ -100,10 +100,8 @@ const TERM = [
   [["admin@nas", "p"], [":", ""], ["~", "d"], ["$ ", ""], ["df -h /srv", ""]],
   [["Filesystem      Size  Used Avail Use% Mounted on", ""]],
   [["/dev/sda1       3.6T  2.1T  1.4T  61% /srv", ""]],
-  [["admin@nas", "p"], [":", ""], ["~", "d"], ["$ ", ""], ["systemctl status smbd --no-pager | head -3", ""]],
-  [["● ", "p"], ["smbd.service - Samba SMB Daemon", ""]],
-  [["     Loaded: loaded (/lib/systemd/system/smbd.service; enabled)", ""]],
-  [["     Active: ", ""], ["active (running)", "p"], [" since Wed 2026-12-18 05:21:30 EST", ""]],
+  [["admin@nas", "p"], [":", ""], ["~", "d"], ["$ ", ""], ["systemctl is-active smbd", ""]],
+  [["active", "p"]],
   [["admin@nas", "p"], [":", ""], ["~", "d"], ["$ ", ""]],
 ];
 const FILES = { path: "/home/admin", items: [
@@ -121,7 +119,7 @@ const SYS = { at: H(2), sections: [
   { title: "Memory", rows: [{ label: "Used", value: "3.1 GB of 7.6 GB (41%)", pct: 41, source: "/proc/meminfo" }, { label: "Swap", value: "0 B of 1.0 GB", pct: 0, source: "/proc/meminfo" }] },
   { title: "Disks", rows: [{ label: "/", value: "18 GB of 58 GB (31%)", pct: 31, source: "df -P" }, { label: "/srv", value: "2.1 TB of 3.6 TB (61%)", pct: 61, source: "df -P" },
     { label: "/backup", value: "1.7 TB of 1.8 TB (94%)", pct: 94, source: "df -P" }] },
-  { title: "Temperature", rows: [{ label: "CPU", value: null, source: "not reported by this host" }] },
+  { title: "Temperature", rows: [{ label: "CPU", value: null, note: "This host does not report it (no sensor readings under /sys/class/thermal)" }] },
 ] };
 const OUT_DF = "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2   58G   18G   38G  31% /\n/dev/sda1       3.6T  2.1T  1.4T  61% /srv\n/dev/sdb1       1.8T  1.7T  110G  94% /backup\ntmpfs           3.8G     0  3.8G   0% /dev/shm";
 
@@ -148,7 +146,7 @@ async function page(viewport, hostKind, dark = false) {
   return p;
 }
 
-const go = async (p, hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await new Promise((r) => setTimeout(r, 300)); };
+const go = async (p, hash) => { await p.evaluate((h) => { location.hash = h; scrollTo(0, 0); }, hash); await new Promise((r) => setTimeout(r, 300)); };
 const wide = (p, name) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".pop"))
   .slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)).then((l) => l.length && console.log(`WIDE in ${name}: ${l.join(" | ")}`));
 const shot = async (p, name, full = false) => { await wide(p, name); await new Promise((r) => setTimeout(r, 150)); return p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`)); };
