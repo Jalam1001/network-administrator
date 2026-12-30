@@ -10,7 +10,7 @@ Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 Dec
 
 Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). 
 
-Phase 4 (Network Diagnostics, v0.7.0): built on branch v0.7.0 (docs/VERIFICATION-0.7.0.md). Exact next task: mock-ups and a test APK for Javed, his try on his phone, then his tap on the short publish link and a check of the release files.
+Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 67 of 67, JavaScript 33 of 33, browser 159 of 159, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Exact next task: mock-ups and a test APK for Javed, his try on his phone, then his tap on the short publish link and a check of the release files.
 
 ## Audit of the existing project (28 December 2026)
 
