@@ -70,10 +70,10 @@ class WebAppTest {
         assertEquals(info.getJSONObject("test").getInt("total"), info.getJSONObject("test").getInt("passed"))
         assertTrue(info.getJSONArray("nets").length() >= 1)
 
-        // Dashboard: nine modules, Discovery, Topology, Inventory and Diagnostics work, the other five are planned.
+        // Dashboard: nine modules, Discovery, Topology, Inventory, Diagnostics and Remote Administration work, the other four are planned.
         val dash = JSONObject(js("return {cards: document.querySelectorAll('.module-card').length, planned: document.querySelectorAll('.module-card.planned').length}"))
         assertEquals(9, dash.getInt("cards"))
-        assertEquals(5, dash.getInt("planned"))
+        assertEquals(4, dash.getInt("planned"))
 
         js("location.hash = '#/m/discovery'; return true")
         waitFor("the Discovery screen", 5000, "return !!document.getElementById('start-scan') || null")
