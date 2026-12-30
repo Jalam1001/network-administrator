@@ -359,8 +359,8 @@ button.lrow.dg-row small { overflow-wrap: anywhere; }
 .rm-addr { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .rm-port { flex: 0 0 96px !important; }
 #inv-forget { grid-column: 1 / -1; }
-.rm-tabs { display: flex; gap: 2px; overflow-x: auto; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-.rm-tabs button { flex: 1 0 auto; display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 6px 6px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; min-width: 0; }
+.rm-tabs { display: flex; gap: 0; overflow-x: auto; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.rm-tabs button { flex: 1 0 auto; display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 6px 4px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; min-width: 0; }
 .rm-tabs button .ic { color: var(--primary); }
 .rm-tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
 .rm-tabs button[aria-selected="true"] .ic { color: var(--on-primary); }
@@ -388,7 +388,8 @@ h2.bad, .bad { color: var(--bad); }
 @media (max-width: 839px) { .rm-split { grid-template-columns: 1fr; } }
 #rm-host .card-head .buttons { align-items: center; flex-wrap: nowrap; }
 #rm-host .rm-addr { font-size: 17px; }
-#rm-screen { min-height: 220px; max-height: 40vh; }
+#rm-screen { min-height: 200px; max-height: 38vh; }
+@media (max-width: 839px) { #rm-host.on-term .rm-keyline { display: none; } }
 #rm-host .card-head { margin-bottom: 0; }
 #rm-host p { margin: 4px 0; }
 .rm-fpkv { grid-template-columns: 1fr; }
