@@ -47,7 +47,7 @@ class ActionRunner(context: Context) : AgentHandler {
                     val steps = (0 until st.length()).mapNotNull { j ->
                         st.optJSONObject(j)?.let { s -> Probes.Step(s.optBoolean("icmp"), s.optInt("tcp"), s.optInt("timeoutMs")) }
                     }
-                    val why = Rules.checkReach(ip, steps)
+                    val why = Rules.checkReach(ip, steps, a.optString("purpose"))
                     if (why != null) {
                         onResult(refused(id, why))
                         continue

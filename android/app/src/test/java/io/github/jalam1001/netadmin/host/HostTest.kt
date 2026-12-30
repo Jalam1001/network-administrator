@@ -88,6 +88,19 @@ class HostTest {
     }
 
     @Test
+    fun internetCheckIsOneTcpConnectionToPort443() {
+        val https = listOf(Probes.Step(false, 443, 3000))
+        assertNull(Rules.checkReach("93.184.215.14", https, "internet"))
+        assertNotNull(Rules.checkReach("93.184.215.14", https)) // without the purpose: refused as before
+        assertNotNull(Rules.checkReach("93.184.215.14", listOf(Probes.Step(false, 80, 3000)), "internet"))
+        assertNotNull(Rules.checkReach("93.184.215.14", listOf(Probes.Step(true, 0, 3000)), "internet"))
+        assertNotNull(Rules.checkReach("93.184.215.14", https + https, "internet"))
+        assertNotNull(Rules.checkReach("192.168.1.1", https, "internet"))
+        assertNotNull(Rules.checkReach("100.64.0.1", https, "internet"))
+        assertNotNull(Rules.checkReach("224.0.0.1", https, "internet"))
+    }
+
+    @Test
     fun rulesLimitUdp() {
         val d = byteArrayOf(0)
         val dns = setOf("1.1.1.1")

@@ -1,9 +1,11 @@
 // Module 4, Network Diagnostics: the screen. The WASM core plans each test
-// (diag.plan: the probes to send, all to addresses on the local network),
-// reads the answers (diag.result: verdict, lines, loss, latency, jitter) and
-// writes the reports (diag.report). This file runs the planned probes one at
-// a time through the host, keeps the history and saves files. Strictly local:
-// the internet line is only inferred from a local DNS server's answer.
+// (diag.plan, then diag.next for steps that depend on earlier answers), reads
+// the answers (diag.result: verdict, lines, loss, latency, jitter) and writes
+// the reports (diag.report). This file runs the planned probes one at a time
+// through the host, keeps the history and saves files. Ping, Port check and
+// Traceroute stay on the local network. The Quick check's internet checks (on
+// unless turned off) ask the device's own DNS servers and make one connection
+// to port 443; the screen says so before they run.
 import { app, esc } from "./app.js";
 import { svgIcon } from "./icons.js";
 import { store } from "./store.js";
@@ -45,7 +47,7 @@ const v = {
   target: "gateway", // "gateway" | an address from the list | "typed"
   typed: "",
   test: "quick",
-  opts: { count: 10, ports: "22, 80, 443", name: "", server: "", megabytes: 10 },
+  opts: { count: 10, ports: "22, 80, 443", name: "", server: "", megabytes: 10, internet: true },
   run: null, // the test running now
   shown: null, // id of the result shown
   menu: null,
@@ -129,20 +131,28 @@ function settingsHtml(net, av) {
       <div class="buttons dg-presets">${[["Web", "80, 443, 8080, 8443"], ["Remote", "22, 23, 3389, 5900"], ["Files", "21, 139, 445, 2049"], ["Printer", "515, 631, 9100"]].map(([n, p]) => `<button type="button" class="btn" data-ports="${p}"${dis}>${n}</button>`).join("")}</div>`;
   }
   if (v.test === "dns") {
-    const servers = av.localDns ?? [];
-    const opts = servers.map((s) => `<option value="${esc(s)}"${v.opts.server === s ? " selected" : ""}>${esc(s)}, this network's DNS server</option>`).join("")
+    const local = av.localDns ?? [];
+    const other = av.otherDns ?? [];
+    const servers = [...local, ...other];
+    const opts = local.map((s) => `<option value="${esc(s)}"${v.opts.server === s ? " selected" : ""}>${esc(s)}, this device's DNS server</option>`).join("")
+      + other.map((s) => `<option value="${esc(s)}"${v.opts.server === s ? " selected" : ""}>${esc(s)}, this device's DNS server, on the internet</option>`).join("")
       + (net?.gateway && !servers.includes(net.gateway) ? `<option value="${esc(net.gateway)}"${v.opts.server === net.gateway ? " selected" : ""}>${esc(net.gateway)}, the default gateway</option>` : "");
     if (!servers.includes(v.opts.server) && v.opts.server !== net?.gateway) v.opts.server = servers[0] ?? net?.gateway ?? "";
     fields += `<div class="field"><label for="dg-name">Name, or an address for a reverse lookup</label><input id="dg-name" autocomplete="off" autocapitalize="off" placeholder="printer.lan" value="${esc(v.opts.name)}"${dis}></div>
       <div class="field"><label for="dg-server">DNS server</label><select id="dg-server"${dis}>${opts || "<option value=\"\">None on this network</option>"}</select></div>`;
-    if ((av.otherDns ?? []).length) fields += `<p class="note">This network also lists ${esc(av.otherDns.join(", "))}, on the internet. Diagnostics does not ask it: strictly local.</p>`;
+    if (other.includes(v.opts.server)) fields += `<p class="note warn" id="dg-leaves">This question goes to ${esc(v.opts.server)}, on the internet: it leaves your local network.</p>`;
   }
   if (v.test === "speed") {
     fields += `<p class="small">From the phone server this page is paired with, <span class="mono">${esc((app.host.base ?? "").replace(/^https?:\/\//, ""))}</span>.</p>
       <div class="field"><label for="dg-mb">Download size</label><select id="dg-mb"${dis}>${[5, 10, 25, 50].map((n) => `<option value="${n}"${v.opts.megabytes === n ? " selected" : ""}>${n} MB</option>`).join("")}</select></div>`;
   }
   if (v.test === "quick") {
-    fields += `<p class="small">Checks this device's address, the default gateway${net?.gateway ? ` <span class="mono">${esc(net.gateway)}</span>` : ""} and this network's DNS server. Nothing is sent to the internet.</p>`;
+    const dns = [...(av.localDns ?? []), ...(av.otherDns ?? [])].slice(0, 2);
+    fields += `<p class="small">Checks this device's address and the default gateway${net?.gateway ? ` <span class="mono">${esc(net.gateway)}</span>` : ""}.</p>
+      <label class="check" for="dg-inet"><input type="checkbox" id="dg-inet"${v.opts.internet ? " checked" : ""}${dis}><span>Also check DNS and the internet</span></label>
+      <p class="note${v.opts.internet ? " warn" : ""}" id="dg-inet-note">${v.opts.internet
+        ? `Asks the DNS server this device uses${dns.length ? ` (${esc(dns.join(", "))})` : ""} for example.com, then connects once to it on port 443. These two leave your local network; nothing is sent over the connection.`
+        : `Only the local network is checked${(av.localDns ?? []).length ? ", with this network's own DNS server" : ""}.`}</p>`;
   }
   const ok = isAuthorized();
   const progress = v.run ? `<div class="dg-progress" id="dg-progress" role="status"><span class="spinner" aria-hidden="true"></span><span>${esc(v.run.status)}</span></div>` : "";
@@ -292,12 +302,21 @@ async function runTest() {
     run.abort = new AbortController();
     speed = await app.host.speed(plan.speedBytes, run.abort.signal);
   } else {
-    for (let i = 0; i < plan.actions.length && !run.cancelled; i++) {
-      const a = plan.actions[i];
-      setStatus(progressText(plan, i + 1, run.results));
-      run.results.push(await one(a));
-      setStatus(progressText(plan, i + 1, run.results));
-      if (a.gapMs && i < plan.actions.length - 1 && !run.cancelled) await sleep(a.gapMs, run);
+    for (let round = 0; round < 3 && !run.cancelled; round++) {
+      const start = run.results.length;
+      for (let i = start; i < plan.actions.length && !run.cancelled; i++) {
+        const a = plan.actions[i];
+        setStatus(a.label === "internet" ? "Connecting to example.com on port 443…" : progressText(plan, i + 1, run.results));
+        run.results.push(await one(a));
+        setStatus(progressText(plan, i + 1, run.results));
+        if (a.gapMs && i < plan.actions.length - 1 && !run.cancelled) await sleep(a.gapMs, run);
+      }
+      // Steps that depend on these answers (the internet connection after a DNS answer).
+      const more = app.core.call("diag.next", { plan, results: run.results });
+      if (!more.actions?.length) break;
+      plan.actions.push(...more.actions);
+      plan.nextId = more.nextId;
+      v.nextId = Math.max(v.nextId, more.nextId);
     }
   }
   const r = app.core.call("diag.result", { plan, results: run.results, network: net ?? {}, host, cancelled: run.cancelled, startedAt, finishedAt: Date.now(), speed });
@@ -429,7 +448,8 @@ function onChange(e) {
   if (id === "dg-target") { v.target = e.target.value; render(); if (v.target === "typed") $("dg-typed")?.focus(); return; }
   if (id === "dg-count") v.opts.count = Number(e.target.value);
   if (id === "dg-mb") v.opts.megabytes = Number(e.target.value);
-  if (id === "dg-server") v.opts.server = e.target.value;
+  if (id === "dg-server") { v.opts.server = e.target.value; return render(); }
+  if (id === "dg-inet") { v.opts.internet = e.target.checked; return render(); }
   if (id === "dg-auth") { setAuthorized(e.target.checked); const r = $("dg-run"); if (r) r.disabled = !e.target.checked; }
   if (id === "dg-file") importFile(e.target.files?.[0]);
 }

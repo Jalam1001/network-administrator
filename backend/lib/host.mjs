@@ -175,6 +175,15 @@ const UDP_PORTS = new Set([53, 137, 5353]);
 /** Same rules as the Android host: local targets only, a few UDP services. */
 export function checkAction(a, info) {
   const dns = new Set((info?.networks ?? []).flatMap((n) => n.dns ?? []));
+  if (a.kind === "reach" && a.purpose === "internet") {
+    // Diagnostics internet check (v0.7.0): one TCP connection to port 443 of a public address; nothing is sent over it.
+    const ip = parseIpv4(a.ip);
+    if (ip === null || isLocal(ip) || ip >>> 24 === 0 || ip >>> 24 >= 224 || ip >>> 22 === 0x191) return "not a public address";
+    const s = Array.isArray(a.steps) && a.steps.length === 1 ? a.steps[0] : null;
+    if (!s || s.icmp || s.tcp !== 443) return "the internet check only connects to TCP port 443";
+    if (!(Number(s.timeoutMs) > 0 && Number(s.timeoutMs) <= 5000)) return "bad timeout";
+    return null;
+  }
   if (a.kind === "reach") {
     const ip = parseIpv4(a.ip);
     if (!isLocal(ip)) return "target is not a private, link-local or loopback address";

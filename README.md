@@ -26,11 +26,11 @@ Project plan: MASTER_PRD.md. Where things stand: PROJECT_STATUS.md.
 
 The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery, Network Topology, Device Inventory and Network Diagnostics work. The other five are marked Planned with the release they are planned for; Remote Administration is next, in v0.8.0.
 
-Network Diagnostics (new in v0.7.0) troubleshoots your local network, strictly local: every probe goes to a private, link-local or loopback address, and nothing is sent to the internet.
+Network Diagnostics (new in v0.7.0) troubleshoots your local network. Ping, Port check and Traceroute go only to private, link-local or loopback addresses. The Quick check can also check DNS and the internet (a box, on by default): it asks the DNS server this device uses and connects once to example.com on port 443, and the screen says so before it runs.
 
 1. Six tests: Quick check (this device, the gateway and the DNS server on your network), Ping (5 to 50 probes: loss, fastest, average, slowest, jitter, one bar per probe), Port check (up to 20 TCP ports, with presets), DNS lookup (a name or a reverse lookup, asked of a DNS server on your network), Traceroute (through the local agent on a computer; Android apps cannot set the hop limit without root) and Local speed (a timed download from a phone server this page is paired with).
 2. Pick the device from a drop-down (the gateway, that network's devices in Device Inventory) or type an address. A public address is refused before anything is sent.
-3. A permission tick, a progress line and Stop. Each result says Passed, Partly passed, Failed or Stopped; the Quick check's internet line is marked Inferred, since it only comes from a local DNS server's answer.
+3. A permission tick, a progress line and Stop. Each result says Passed, Partly passed, Failed or Stopped; the Quick check's internet line says Works, No connection or Not known.
 4. History on the device; Run again, Delete, Delete all; reports as HTML, JSON (can be imported) or CSV. Diagnose in an Inventory record or a Topology device's details opens Ping for that device.
 
 Device Inventory (since v0.6.0) keeps a lasting record of every device Network Discovery found:

@@ -138,7 +138,7 @@ class WebAppTest {
         assertEquals("10.0.2.2", pr.getString("target"))
         assertEquals(5, pr.getJSONArray("samples").length())
         assertTrue(pr.getString("verdict") in listOf("pass", "partial", "fail"))
-        // Quick check: gateway and the emulator's DNS server (a local address); the internet line is only inferred.
+        // Quick check with its internet checks: gateway, the emulator's DNS server, then one connection to port 443.
         js("document.getElementById('dg-test-quick').click(); return true")
         js("document.getElementById('dg-run').click(); return true")
         val quick = waitFor("the quick check", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length > 1 && !document.getElementById('dg-stop') ? h[0] : null")
@@ -146,10 +146,8 @@ class WebAppTest {
         val q = JSONObject(quick)
         assertEquals("quick", q.getString("test"))
         val lines = q.getJSONArray("lines")
-        for (i in 0 until lines.length()) {
-            val l = lines.getJSONObject(i)
-            if (l.getString("label") == "Internet") assertTrue(l.toString(), l.getString("tag") != "verified")
-        }
+        val labels = (0 until lines.length()).map { lines.getJSONObject(it).getString("label") }
+        assertTrue(labels.toString(), labels.containsAll(listOf("This device's network", "Gateway", "DNS server", "Internet")))
         scenario.close()
     }
 

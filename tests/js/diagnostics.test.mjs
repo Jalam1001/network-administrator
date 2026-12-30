@@ -59,16 +59,19 @@ test("plans stay on the local network", () => {
   const many = Array.from({ length: 21 }, (_, i) => i + 1).join(",");
   assert.match(p("port", { target: "192.168.1.20", ports: many }).message, /At most 20/);
   assert.equal(p("port", { target: "192.168.1.20", ports: "http" }).ok, false);
-  // DNS: the network's local server only; a public one is never asked.
+  // DNS lookup: the local server first; a DNS server this device is set to use may be on the internet; no other public one.
   const dns = p("dns", { name: "printer.lan" });
   assert.equal(dns.actions[0].sends[0].ip, "192.168.1.1");
   assert.equal(dns.actions[0].sends[0].port, 53);
-  assert.equal(p("dns", { name: "printer.lan", server: "8.8.8.8" }).ok, false);
+  assert.equal(p("dns", { name: "printer.lan", server: "8.8.8.8" }).ok, true, "this device uses 8.8.8.8");
+  assert.equal(p("dns", { name: "printer.lan", server: "1.1.1.1" }).ok, false, "this device does not use 1.1.1.1");
+  // Quick check: internet checks off = gateway and local DNS only; on (default) = also the device's own public DNS server.
+  const local = p("quick", { internet: false });
+  assert.ok(local.actions.every((a) => (a.ip ?? a.sends[0].ip) === "192.168.1.1"), "quick check, internet off: gateway and local DNS only");
   const quick = p("quick", {});
-  assert.ok(quick.actions.every((a) => (a.ip ?? a.sends[0].ip) === "192.168.1.1"), "quick check: gateway and local DNS only");
-  const pub = core.call("diag.plan", { test: "dns", network: { ...LAN, dns: ["1.1.1.1"] }, host, options: { name: "a.lan" } });
-  assert.equal(pub.ok, false);
-  assert.match(pub.message, /strictly local/);
+  assert.equal(quick.internet, true);
+  assert.deepEqual(quick.actions.filter((a) => a.kind === "udp").map((a) => a.dnsServer), ["192.168.1.1", "8.8.8.8"]);
+  assert.ok(quick.actions.every((a) => a.kind !== "reach" || a.ip === "192.168.1.1"), "no internet connection is planned before a DNS answer");
 });
 
 const hasPing = (() => { try { execFileSync("ping", ["-c", "1", "-W", "1", "127.0.0.1"], { stdio: "ignore" }); return true; } catch { return false; } })();
@@ -120,6 +123,19 @@ test("traceroute through the agent: runs, or says the tool is missing", async ()
   assert.match(bad.error, /refused/);
 });
 
+test("the internet connection is planned only after a DNS answer, to port 443, once; the hosts allow nothing more", async () => {
+  const host = new NodeHost();
+  await host.hostInfo();
+  const plan = core.call("diag.plan", { test: "quick", network: LAN, host: { kind: "agent", server: "node" }, options: {}, firstId: 1000000 });
+  assert.equal(core.call("diag.next", { plan, results: [] }).actions.length, 0, "no DNS answer: no connection");
+  // The agent's rules: a public address only with purpose "internet", one TCP step to port 443.
+  const ask = (a) => new Promise((ok) => host.run([{ id: 7, kind: "reach", ip: "93.184.215.14", steps: [{ tcp: 443, timeoutMs: 100 }], ...a }], ok));
+  assert.match((await ask({})).error ?? "", /refused/, "public address without the purpose");
+  assert.match((await ask({ purpose: "internet", steps: [{ tcp: 80, timeoutMs: 100 }] })).error ?? "", /refused/, "only port 443");
+  assert.match((await ask({ purpose: "internet", ip: "192.168.1.1" })).error ?? "", /refused/, "not for a local address");
+  assert.match((await ask({ purpose: "internet", steps: [{ icmp: true, timeoutMs: 100 }] })).error ?? "", /refused/, "no ICMP");
+});
+
 test("a stopped test says so; reports in three formats; import", () => {
   const h = { kind: "android" };
   const plan = core.call("diag.plan", { test: "ping", network: LAN, host: h, options: { target: "192.168.1.20", count: 4 }, firstId: 1000000 });
@@ -139,5 +155,5 @@ test("a stopped test says so; reports in three formats; import", () => {
   const csv = core.call("diag.report", { runs, format: "csv", tzOffsetMin: 0 }).text;
   assert.ok(csv.startsWith("\ufeff") || csv.split("\n").length >= 3);
   const html = core.call("diag.report", { runs, format: "html", tzOffsetMin: 0, generated: "now" }).text;
-  assert.match(html, /Strictly local/);
+  assert.match(html, /Only the Quick check.s internet checks/);
 });
