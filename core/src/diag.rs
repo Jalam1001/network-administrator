@@ -303,7 +303,12 @@ fn rtts(actions: &[Value], results: &[Value]) -> (Vec<Option<f64>>, usize) {
     let mut out = Vec::new();
     for a in actions {
         let id = a.get("id").as_u32().unwrap_or(0);
-        out.push(result_for(results, id).filter(|r| r.get("ok").truthy()).map(|r| r.get("rttMs").as_f64().unwrap_or(0.0)));
+        // A probe that never ran (the test was stopped first) is not counted as sent or lost.
+        match result_for(results, id) {
+            None => continue,
+            Some(r) if !r.get("ok").truthy() && r.get("error").as_str() == Some("stopped") => continue,
+            Some(r) => out.push(if r.get("ok").truthy() { Some(r.get("rttMs").as_f64().unwrap_or(0.0)) } else { None }),
+        }
     }
     let n = out.len();
     (out, n)
@@ -504,6 +509,9 @@ pub fn result(v: &Value) -> Value {
             for a in actions {
                 let port = a.get("steps").as_arr().first().and_then(|s| s.get("tcp").as_u32()).unwrap_or(0);
                 let r = result_for(results, a.get("id").as_u32().unwrap_or(0));
+                if cancelled && r.map_or(true, |r| r.get("error").as_str() == Some("stopped")) {
+                    continue; // never checked: the test was stopped first
+                }
                 let (word, tone, note) = match r {
                     Some(r) if r.get("ok").truthy() && r.get("detail").as_str() == Some("open") => {
                         open += 1;
@@ -812,6 +820,20 @@ mod tests {
         ]);
         let r = result(&obj(vec![("plan", p), ("results", res), ("network", net("[]")), ("host", agent())]));
         assert_eq!(r.get("summary").as_str(), Some("1 open, 1 closed, 1 no answer."));
+    }
+
+    #[test]
+    fn stopped_ping_counts_only_probes_sent() {
+        let net = parse(r#"{"label":"Wi-Fi","ipv4":"192.168.1.10","gateway":"192.168.1.1","dns":[]}"#).unwrap();
+        let host = parse(r#"{"kind":"android"}"#).unwrap();
+        let plan = plan(&parse(&format!(r#"{{"test":"ping","network":{},"host":{},"options":{{"target":"192.168.1.20","count":20}},"firstId":100}}"#, net.to_json(), host.to_json())).unwrap());
+        let res = parse(r#"[{"id":100,"ok":true,"rttMs":2},{"id":101,"ok":true,"rttMs":4},{"id":102,"ok":false,"error":"stopped"}]"#).unwrap();
+        let v = obj(vec![("plan", plan), ("results", res), ("network", net), ("host", host), ("cancelled", true.into())]);
+        let r = result(&v);
+        assert_eq!(r.get("verdict").as_str(), Some("stopped"));
+        assert_eq!(r.get("stats").get("sent").as_u32(), Some(2));
+        assert_eq!(r.get("stats").get("lossPercent").as_f64(), Some(0.0));
+        assert_eq!(r.get("samples").as_arr().len(), 2);
     }
 
     #[test]

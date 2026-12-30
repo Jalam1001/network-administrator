@@ -228,7 +228,7 @@ async function diagnosticsChecks(p) {
   await p.click("#dg-test-quick");
   r = await runTo(30000);
   const inet = r?.lines.find((l) => l.label === "Internet");
-  check("Diagnostics: Quick check covers this device, the gateway and DNS", r?.lines.some((l) => l.label === "This device"), r?.lines.map((l) => l.label).join(", "));
+  check("Diagnostics: Quick check covers this device, the gateway and DNS", ["This device's network", "Gateway", "DNS server on this network", "Internet"].every((x) => r?.lines.some((l) => l.label === x)), r?.lines.map((l) => l.label).join(", "));
   check("Diagnostics: the internet line is inferred or unavailable, never verified (nothing probes the internet)", !inet || inet.tag !== "verified", inet ? `${inet.value} (${inet.tag})` : "no internet line");
   await p.screenshot({ path: `${OUT}/web-33-diagnostics-quick.png`, fullPage: true });
   // Stop
@@ -286,7 +286,7 @@ async function diagnosticsChecks(p) {
   await p.locator("#map-view [data-node]").nth(1).click();
   await p.waitForSelector("#open-diagnostics", { timeout: 10000 });
   const href = await p.getAttribute("#open-diagnostics", "href");
-  check("Topology: a device's details have a Diagnose link to that device", /^#\/m\/diagnostics\?net=.+&ip=127\.0\.0\.\d+$/.test(href ?? ""), href);
+  check("Topology: a device's details have a Diagnose link to that device", /^#\/m\/diagnostics\?net=.+&ip=\d+\.\d+\.\d+\.\d+$/.test(href ?? ""), href);
   // Clear all
   await p.goto(`${BASE}#/m/diagnostics`);
   await p.waitForSelector("#dg-history");
