@@ -118,7 +118,9 @@ async function page(viewport, hostKind, dark = false) {
 }
 
 const go = async (p, hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await new Promise((r) => setTimeout(r, 300)); };
-const shot = (p, name, full = false) => p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`));
+const wide = (p, name) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".pop"))
+  .slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)).then((l) => l.length && console.log(`WIDE in ${name}: ${l.join(" | ")}`));
+const shot = async (p, name, full = false) => { await wide(p, name); return p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`)); };
 const runAndWait = async (p, timeout = 60000) => {
   const n = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics") ?? "[]").length);
   await p.click("#dg-run");
