@@ -433,12 +433,13 @@ async function remoteChecks(p) {
   await until(p, () => /Connected and logged in|refused|did not/.test(document.getElementById("fm-result")?.textContent ?? ""), 20000);
   check("Remote: logging in with this computer's own SSH keys", (await p.textContent("#fm-result")).includes("Connected and logged in"), await p.textContent("#fm-result"));
   await p.click("#fm-save");
+  await p.waitForSelector("#rm-back", { timeout: 10000 });
+  await p.click("#rm-back");
+  check("Remote: the same host can be saved again with another login", (await p.locator("[data-host]").count()) === 2 && (await p.textContent("body")).includes("Fixture by key"));
   // Exports never hold a password.
-  const dl = p.waitForEvent("download");
-  await p.click("#rm-back").catch(() => {});
   await p.click("#rm-export");
-  await p.click("#exp-hosts");
-  const file = await (await dl).path();
+  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click("#exp-hosts")]);
+  const file = await dl.path();
   const text = readFileSync(file, "utf8");
   check("Remote: hosts export has the hosts and trusted keys, no password", text.includes("netadmin-remote-hosts") && text.includes("SHA256:") && !text.includes(FIXTURE_PW));
   check("Remote: the password was never saved by the browser", !JSON.stringify(await p.evaluate(() => ({ ...localStorage }))).includes(FIXTURE_PW));

@@ -931,8 +931,8 @@ async function saveForm() {
   if (!h) return;
   const d = data();
   const old = d.hosts.find((x) => x.id === h.id);
-  if (d.hosts.some((x) => x.id !== h.id && x.address === h.address && Number(x.port) === Number(h.port) && x.user === h.user)) {
-    f.result = { text: `${h.user}@${h.address}:${h.port} is already saved.`, tone: "bad" };
+  if (d.hosts.some((x) => x.id !== h.id && x.address === h.address && Number(x.port) === Number(h.port) && x.user === h.user && x.login === h.login)) {
+    f.result = { text: `${h.user}@${h.address}:${h.port} is already saved with this login.`, tone: "bad" };
     return render();
   }
   const moved = old && (old.address !== h.address || Number(old.port) !== Number(h.port));
