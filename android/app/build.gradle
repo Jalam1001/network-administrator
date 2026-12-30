@@ -104,6 +104,11 @@ dependencies {
     // addWebMessageListener (a message channel limited to that origin).
     implementation "androidx.webkit:webkit:1.12.1"
 
+    // Remote Administration (v0.8.0): SSH, SFTP and key handling (JSch, BSD licence), with Bouncy Castle
+    // (MIT licence) for Ed25519 and Curve25519, which Android's own crypto lacks.
+    implementation "com.github.mwiede:jsch:2.28.10"
+    implementation "org.bouncycastle:bcprov-jdk18on:1.87"
+
     // JVM unit tests: the host's probes and limits against loopback.
     testImplementation "junit:junit:4.13.2"
     // A real org.json for the JVM tests (the Android one is a stub there).

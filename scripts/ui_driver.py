@@ -182,6 +182,87 @@ def count_text(root, text):
     return sum(1 for n in root.iter("node") if n.get("text", "") == text)
 
 
+def type_text(t):
+    """adb input text: a space is %s."""
+    adb("shell", "input", "text", t.replace(" ", "%s"))
+    time.sleep(0.6)
+
+
+def field(placeholder, value, clear=0):
+    tap(text=placeholder)
+    for _ in range(clear):
+        adb("shell", "input", "keyevent", "KEYCODE_DEL")
+    type_text(value)
+
+
+def remote_run():
+    """Remote Administration (v0.8.0) in the release APK: add the runner's test
+    SSH server (scripts/ssh-fixture.sh, reached from the emulator at 10.0.2.2),
+    trust its key, log in with the password, and run a command in the terminal.
+    Only when REMOTE_FIXTURE is set (CI); it never connects anywhere else."""
+    target = os.environ.get("REMOTE_FIXTURE")
+    if not target or "--carried-over" in sys.argv:
+        log("Remote Administration run: skipped (no REMOTE_FIXTURE)")
+        return
+    host, port = target.split(":")
+    tap(text="Remote Administration")
+    wait_for(text="Add host", timeout=20)
+    shot("11-remote-hosts.png")
+    tap(text="Add host")
+    wait_for(text="For example: NAS", timeout=10)
+    field("For example: NAS", "Test server")
+    field("192.168.1.31", host)
+    tap(text="22")
+    adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+    for _ in range(3):
+        adb("shell", "input", "keyevent", "KEYCODE_DEL")
+    type_text(port)
+    field("admin", "netadmin-test")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")  # hide the keyboard
+    time.sleep(1)
+    tap(text="Save")
+    wait_for(text="Connect", timeout=15)
+    log("host saved")
+    tap(text="Connect")
+    wait_for(text="Trust and connect", timeout=30)
+    log("first connection: " + text_of(find(dump(), text="SHA256:"))[:120])
+    shot("12-remote-trust.png")
+    tap(text="Trust and connect")
+    wait_for(text="Password for", timeout=30)
+    tap(text="Used for this visit only")  # the note under the box; then the box itself
+    n = find(dump(), text="Password for")
+    # The password box is the only empty text field in the dialog.
+    root = dump()
+    boxes = [x for x in root.iter("node") if x.get("class", "").endswith("EditText")]
+    if boxes:
+        x, y, _, _ = center(boxes[0])
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(0.6)
+    type_text(os.environ.get("FIXTURE_PASSWORD", "fixture-Pass-2026"))
+    tap(text="Connect")
+    wait_for(text="Disconnect", timeout=40)
+    log("terminal connected")
+    time.sleep(2)
+    boxes = [x for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
+    if boxes:
+        x, y, _, _ = center(boxes[-1])
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(0.8)
+    type_text("echo emulator-$((40+2))")
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    wait_for(text="emulator-42", timeout=30)
+    log("terminal ran a command: emulator-42 shown")
+    shot("13-remote-terminal.png")
+    tap(text="System")
+    wait_for(text="Operating system", timeout=40)
+    log("System tab read from the host: " + text_of(find(dump(), text="Operating system"))[:120])
+    shot("14-remote-system.png")
+    tap(text="Disconnect") if find(dump(), text="Disconnect") is not None else None
+    tap_bar("Back to the dashboard")
+    wait_for(text="Ready")
+    log("Remote Administration run: PASS")
+
+
 def main():
     global H
     H = screen_height()
@@ -331,6 +412,8 @@ def main():
     shot("10-diagnostics.png")
     tap_bar("Back to the dashboard")
     wait_for(text="Ready")
+
+    remote_run()
 
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:

@@ -394,3 +394,21 @@ h2.bad, .bad { color: var(--bad); }
 #rm-host p { margin: 4px 0; }
 .rm-fpkv { grid-template-columns: 1fr; }
 .rm-fpkv dt { padding-top: 6px; }
+/* Remote terminal: the core wraps lines at the terminal width, so the screen keeps them as they are. */
+.rm-screenwrap { position: relative; }
+#rm-screen { white-space: pre; overflow-wrap: normal; cursor: text; }
+#rm-screen:focus-visible, .rm-screenwrap:focus-within #rm-screen { outline: 3px solid var(--primary); outline-offset: 2px; }
+.rm-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; pointer-events: none; }
+.rm-keys .key.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+/* Sixteen terminal colours, brightened where needed so every one reads on black. */
+.term .f0 { color: #9ca3af; } .term .f1 { color: #f87171; } .term .f2 { color: #4ade80; } .term .f3 { color: #facc15; }
+.term .f4 { color: #93c5fd; } .term .f5 { color: #f0abfc; } .term .f6 { color: #67e8f9; } .term .f7 { color: #e5e7eb; }
+.term .f8 { color: #d1d5db; } .term .f9 { color: #fca5a5; } .term .f10 { color: #86efac; } .term .f11 { color: #fef08a; }
+.term .f12 { color: #bfdbfe; } .term .f13 { color: #f5d0fe; } .term .f14 { color: #a5f3fc; } .term .f15 { color: #ffffff; }
+.term .b0 { background: #000; } .term .b1 { background: #991b1b; } .term .b2 { background: #166534; } .term .b3 { background: #854d0e; }
+.term .b4 { background: #1e3a8a; } .term .b5 { background: #6b21a8; } .term .b6 { background: #155e75; } .term .b7 { background: #e5e7eb; }
+.term .b8 { background: #4b5563; } .term .b9 { background: #dc2626; } .term .b10 { background: #16a34a; } .term .b11 { background: #ca8a04; }
+.term .b12 { background: #2563eb; } .term .b13 { background: #9333ea; } .term .b14 { background: #0891b2; } .term .b15 { background: #fff; }
+.term :is(.b3, .b7, .b11, .b15):not([class^="f"]):not([class*=" f"]) { color: #000; }
+.term .fi { color: #000; } .term .bi { background: #f8fafc; }
+.term .bold { font-weight: 700; } .term .ul { text-decoration: underline; }

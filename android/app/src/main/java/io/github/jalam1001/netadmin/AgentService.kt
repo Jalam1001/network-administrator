@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import org.json.JSONObject
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
@@ -22,6 +23,8 @@ import io.github.jalam1001.netadmin.host.ActionRunner
 import io.github.jalam1001.netadmin.host.AgentServer
 import io.github.jalam1001.netadmin.host.CertMaker
 import io.github.jalam1001.netadmin.host.Pairing
+import io.github.jalam1001.netadmin.host.SshRemote
+import io.github.jalam1001.netadmin.host.Vaults
 import io.github.jalam1001.netadmin.host.TokenStore
 import java.io.File
 import java.io.IOException
@@ -74,6 +77,13 @@ class AgentService : Service() {
 
         fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         fun lanAllowed(ctx: Context) = prefs(ctx).getBoolean("lan", false)
+        /** The user's switch "Allow remote administration (SSH) through this server": off until turned on. */
+        fun sshAllowed(ctx: Context) = prefs(ctx).getBoolean("ssh", false)
+
+        fun setSshAllowed(ctx: Context, on: Boolean) {
+            prefs(ctx).edit().putBoolean("ssh", on).apply()
+            if (!on) live?.serverRemote?.closeAll()
+        }
 
         fun start(ctx: Context) {
             val i = Intent(ctx, AgentService::class.java)
@@ -132,6 +142,8 @@ class AgentService : Service() {
     private var server: AgentServer? = null
     private var lanServer: AgentServer? = null
     @Volatile private var pairing: Pairing? = null
+    /** SSH for paired browsers, sharing the app's vault (passwords and keys stay on this phone). */
+    internal val serverRemote by lazy { SshRemote(Vaults.get(this), "phone") }
     private var cert: X509Certificate? = null
     private var netCallback: ConnectivityManager.NetworkCallback? = null
     private var wake: PowerManager.WakeLock? = null
@@ -199,7 +211,8 @@ class AgentService : Service() {
             val p = pairing ?: Pairing(tokenStore).also { pairing = it }
             p.onCodeChanged = { code -> lanCode = code; refreshNote() }
             val ls = AgentServer(runner!!, BuildConfig.VERSION_NAME, AgentServer.LAN_PORT,
-                lan = AgentServer.Lan(ssl, p) { path -> try { assets.open(path).use { it.readBytes() } } catch (_: IOException) { null } })
+                lan = AgentServer.Lan(ssl, p, { path -> try { assets.open(path).use { it.readBytes() } } catch (_: IOException) { null } },
+                    { req -> if (sshAllowed(this)) serverRemote.call(req) else JSONObject().put("ok", false).put("error", "remote_off") }))
             ls.start()
             lanServer = ls
             lanAddress = "https://${addrs[0]}:${AgentServer.LAN_PORT}"
@@ -339,6 +352,7 @@ class AgentService : Service() {
     }
 
     private fun shutdown() {
+        try { serverRemote.closeAll() } catch (_: Exception) {}
         stopLan()
         server?.stop()
         server = null

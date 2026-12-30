@@ -58,7 +58,7 @@ class AgentServer(
     private val lan: Lan? = null,
 ) {
     /** Settings for the network (other devices) server. [files] reads one of the web app's files, or null. */
-    class Lan(val ssl: SSLContext, val pairing: Pairing, val files: ((String) -> ByteArray?)? = null)
+    class Lan(val ssl: SSLContext, val pairing: Pairing, val files: ((String) -> ByteArray?)? = null, val remote: ((JSONObject) -> JSONObject)? = null)
 
     companion object {
         const val DEFAULT_PORT = 47123
@@ -66,6 +66,8 @@ class AgentServer(
         const val BRIDGE_VERSION = 2
         const val MAX_CONNECTIONS = 32
         const val MAX_BODY = 1_000_000
+        /** Remote Administration uploads (16 MB at most, in base64). */
+        const val MAX_REMOTE_BODY = 23_000_000
         const val MAX_HEAD = 16_384
         const val RUN_TIMEOUT_S = 300L
         val DEFAULT_ORIGINS = setOf("https://jalam1001.github.io")
@@ -156,7 +158,8 @@ class AgentServer(
             if (parts.size < 2) return
             if (headers["transfer-encoding"]?.contains("chunked", true) == true) return respond(out, 411, cors(headers), err("length_required"))
             val len = headers["content-length"]?.toIntOrNull() ?: 0
-            if (len < 0 || len > MAX_BODY) return respond(out, 413, cors(headers), JSONObject().put("ok", false).put("error", "too_large"))
+            val limit = if (parts[1].substringBefore('?') == "/api/remote") MAX_REMOTE_BODY else MAX_BODY
+            if (len < 0 || len > limit) return respond(out, 413, cors(headers), JSONObject().put("ok", false).put("error", "too_large"))
             val body = ByteArray(len)
             var got = 0
             while (got < len) {
@@ -231,6 +234,13 @@ class AgentServer(
                 })
             "GET /api/host" -> respond(out, 200, cors, handler.hostInfo())
             "POST /api/run" -> run(out, cors, json.optJSONArray("actions") ?: JSONArray())
+            // Remote Administration (v0.8.0): only on the network server, so only for paired browsers (the
+            // token was checked above), and only while the user's switch for it is on. The local server on
+            // 127.0.0.1 never does SSH: any app on this phone could reach it without pairing.
+            "POST /api/remote" -> {
+                val rm = lan?.remote ?: return respond(out, 403, cors, err("remote_needs_pairing"))
+                respond(out, 200, cors, rm(json))
+            }
             "POST /api/cancel" -> {
                 handler.cancel(json.optJSONArray("ids") ?: JSONArray())
                 respond(out, 200, cors, JSONObject().put("ok", true))

@@ -90,7 +90,7 @@ function phoneServerHtml(st) {
     <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle">${on ? "Stop the server" : "Start the server"}</button>
     <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>
     <label class="menu-check"><input type="checkbox" id="ps-ssh"${st.sshAllowed ? " checked" : ""}> Allow remote administration (SSH) through this server</label>
-    <p class="small menu-note">${st.sshAllowed ? "On. Every browser must pair first, also on this phone. Passwords and keys stay in this app." : "Off. Pages can scan through the server but cannot open SSH connections."}</p>`;
+    <p class="small menu-note">${st.sshAllowed ? "On. Only browsers paired with this phone (Allow other devices, then the pairing code) can use it, also a browser on this phone. Passwords and keys stay in this app." : "Off. Paired pages can scan through the server but cannot open SSH connections."}</p>`;
   if (st.lanAddress) {
     h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
       <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
@@ -435,6 +435,7 @@ async function start() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { showOverflow(false); openDrawer(false); } });
   $("#overflow").onchange = async (e) => {
     if (e.target.id === "ps-lan") { e.target.disabled = true; await refreshPhoneServer("lan", { on: e.target.checked }); }
+    if (e.target.id === "ps-ssh") { e.target.disabled = true; await refreshPhoneServer("ssh", { on: e.target.checked }); }
   };
   $("#overflow").onclick = async (e) => {
     if (e.target.closest("label")) { e.stopPropagation(); return; }

@@ -26,7 +26,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * Requests: hostInfo, run {actions}, cancel {ids}, saveFile {name, mime, text},
  * legacy (v0.3.0 saved result), appInfo, server {cmd: status | start |
  * stop | lan (on) | newcode | forget}: the phone server and its switch for other
- * devices, answered with the server's state.
+ * devices, answered with the server's state. remote {req}: Remote
+ * Administration (v0.8.0), the calls of [SshRemote.call]; a terminal's output
+ * comes as messages {remote: {sid, type, ...}}.
  */
 class HostBridge(private val activity: MainActivity, private val main: Handler) : WebViewCompat.WebMessageListener {
     private val ctx: Context = activity.applicationContext
@@ -34,7 +36,8 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
     private val networks = runner.networks
     private val io: ExecutorService = Executors.newCachedThreadPool { r -> Thread(r, "netadmin-bridge").apply { isDaemon = true } }
     @Volatile private var proxy: JavaScriptReplyProxy? = null
-    private val saves = HashMap<Int, Pair<Int, String>>()
+    private val saves = HashMap<Int, Pair<Int, ByteArray>>()
+    private val remote by lazy { SshRemote(Vaults.get(ctx), "direct") }
     private val saveSeq = AtomicInteger(MainActivity.REQ_SAVE_BASE)
 
     override fun onPostMessage(view: WebView, message: WebMessageCompat, sourceOrigin: Uri, isMainFrame: Boolean, reply: JavaScriptReplyProxy) {
@@ -51,7 +54,30 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
             "appInfo" -> send(JSONObject().put("n", n).put("version", BuildConfig.VERSION_NAME).put("platform", networks.platform()))
             "run" -> runner.run(req.optJSONArray("actions") ?: JSONArray()) { r -> send(JSONObject().put("n", n).put("result", r)) }
             "cancel" -> runner.cancel(req.optJSONArray("ids") ?: JSONArray())
-            "saveFile" -> main.post { save(n, req.optString("name", "export.txt"), req.optString("mime", "text/plain"), req.optString("text")) }
+            "saveFile" -> main.post {
+                // Text exports, or a file downloaded from a host (base64).
+                val bytes = if (req.has("data64")) try { android.util.Base64.decode(req.optString("data64"), android.util.Base64.NO_WRAP) } catch (_: Exception) { ByteArray(0) }
+                    else req.optString("text").toByteArray(Charsets.UTF_8)
+                save(n, req.optString("name", "export.txt"), req.optString("mime", "text/plain"), bytes)
+            }
+            "remote" -> bg {
+                val r = req.optJSONObject("req") ?: JSONObject()
+                val answer = if (r.optString("op") == "shellOpen") {
+                    var sid = ""
+                    val pending = ArrayList<JSONObject>()
+                    val o = remote.shellOpen(r.optJSONObject("host"), r.optJSONObject("auth"), r.optInt("cols", 80), r.optInt("rows", 24)) { e ->
+                        synchronized(pending) { if (sid.isEmpty()) { pending.add(e); return@shellOpen } }
+                        send(JSONObject().put("remote", JSONObject(e.toString()).put("sid", sid)))
+                    }
+                    synchronized(pending) {
+                        sid = o.optString("sid")
+                        send(JSONObject().put("n", n).put("result", o))
+                        for (e in pending) send(JSONObject().put("remote", JSONObject(e.toString()).put("sid", sid)))
+                    }
+                    null
+                } else remote.call(r)
+                if (answer != null) send(JSONObject().put("n", n).put("result", answer))
+            }
             "server" -> server(n, req)
             "legacy" -> bg { send(JSONObject().put("n", n).put("saved", LegacyStore.read(ctx) ?: JSONObject.NULL)) }
         }
@@ -61,6 +87,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
         .put("running", AgentService.running)
         .put("error", AgentService.lastError ?: JSONObject.NULL)
         .put("lanAllowed", AgentService.lanAllowed(ctx))
+        .put("sshAllowed", AgentService.sshAllowed(ctx))
         .put("lanAddress", AgentService.lanAddress ?: JSONObject.NULL)
         .put("lanCode", AgentService.lanCode ?: JSONObject.NULL)
         .put("lanFingerprint", AgentService.lanFingerprint ?: JSONObject.NULL)
@@ -72,6 +99,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
             "start" -> AgentService.start(ctx)
             "stop" -> AgentService.stop(ctx)
             "lan" -> AgentService.setLanAllowed(ctx, req.optBoolean("on", false))
+            "ssh" -> AgentService.setSshAllowed(ctx, req.optBoolean("on", false))
             "forget" -> AgentService.forgetPaired(ctx)
             "newcode" -> AgentService.newCode(ctx)
         }
@@ -87,9 +115,9 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
         main.post { try { proxy?.postMessage(text) } catch (_: IllegalStateException) {} }
     }
 
-    private fun save(n: Int, name: String, mime: String, text: String) {
+    private fun save(n: Int, name: String, mime: String, data: ByteArray) {
         val code = saveSeq.incrementAndGet()
-        saves[code] = n to text
+        saves[code] = n to data
         try {
             activity.saveDocument(name, mime, code)
         } catch (e: android.content.ActivityNotFoundException) {
@@ -100,11 +128,11 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
 
     /** Write a file the user picked in the system's save dialog. */
     fun onSaved(code: Int, uri: Uri?) {
-        val (n, text) = saves.remove(code) ?: return
+        val (n, data) = saves.remove(code) ?: return
         if (uri == null) return send(JSONObject().put("n", n).put("ok", false).put("cancelled", true))
         bg {
             try {
-                ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(data) }
                 send(JSONObject().put("n", n).put("ok", true))
             } catch (e: Exception) {
                 send(JSONObject().put("n", n).put("ok", false).put("error", Probes.short(e)))
@@ -127,6 +155,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
     fun close() {
         closed = true
         runner.close()
+        try { remote.closeAll() } catch (_: Exception) {}
         io.shutdownNow()
     }
 }

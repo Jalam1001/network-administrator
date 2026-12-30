@@ -71,7 +71,7 @@ export async function loopbackPermission(names = ["loopback-network", "local-net
 export const localPermission = () => loopbackPermission(["local-network"]);
 
 function download(name, mime, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const url = URL.createObjectURL(new Blob([typeof text === "string" ? text : text], { type: mime }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -82,6 +82,23 @@ function download(name, mime, text) {
   return { ok: true };
 }
 
+const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+/**
+ * Remote Administration (v0.8.0) through a host: call(req) for one SSH call
+ * ({op, ...}: where, probe, trust, exec, sftp, keys, ...), and shell(req,
+ * onEvent) for a terminal, whose output comes as events {type: "data" |
+ * "closed", ...}. The host connects; the page never sees a saved password or key.
+ */
+class Remote {
+  constructor(call, shell) { this.call = call; this.shellImpl = shell; this.cached = null; }
+  async where(fresh = false) {
+    if (!this.cached || fresh) this.cached = await this.call({ op: "where" }).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+    return this.cached;
+  }
+  shell(req, onEvent) { return this.shellImpl(req, onEvent); }
+}
+
 export class BrowserHost {
   kind = "browser";
   label = "Web browser";
@@ -90,6 +107,7 @@ export class BrowserHost {
   run(actions, onResult) { for (const a of actions) onResult({ id: a.id, ok: false, error: "This browser cannot open network sockets" }); }
   cancel() {}
   async saveFile(name, mime, text) { return download(name, mime, text); }
+  async saveBytes(name, mime, data64) { return download(name, mime, fromB64(data64)); }
   async legacy() { return null; }
   onNetworksChanged() {}
 }
@@ -103,10 +121,22 @@ export class AndroidHost {
     this.n = 0;
     this.waiting = new Map();
     this.listeners = [];
+    this.shells = new Map();
+    this.early = {};
+    this.remote = new Remote(async (req) => (await this.ask("remote", { req })).result, async (req, onEvent) => {
+      const r = (await this.ask("remote", { req: { ...req, op: "shellOpen" } })).result;
+      if (r?.ok) {
+        this.shells.set(r.sid, (e) => { if (e.type === "closed") this.shells.delete(r.sid); onEvent(e); });
+        for (const e of this.early[r.sid] ?? []) this.shells.get(r.sid)?.(e);
+        delete this.early[r.sid];
+      }
+      return r;
+    });
     channel.addEventListener("message", (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (m.event === "networksChanged") { for (const f of this.listeners) f(); return; }
+      if (m.remote) { const f = this.shells.get(m.remote.sid); if (f) f(m.remote); else (this.early[m.remote.sid] ??= []).push(m.remote); return; }
       const w = this.waiting.get(m.n);
       if (w) w(m);
     });
@@ -139,6 +169,8 @@ export class AndroidHost {
   }
   cancel(ids) { if (ids?.length) this.send("cancel", { ids }); }
   async saveFile(name, mime, text) { return this.ask("saveFile", { name, mime, text }); }
+  /** A file downloaded from a host (base64), through the system's save dialog. */
+  async saveBytes(name, mime, data64) { return this.ask("saveFile", { name, mime, data64 }); }
   async legacy() { return (await this.ask("legacy")).saved; }
   onNetworksChanged(f) { this.listeners.push(f); }
 }
@@ -235,8 +267,39 @@ export class AgentHost {
     fetch(this.base + "/api/cancel", { ...this.opts, method: "POST", headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify({ ids }) }).catch(() => {});
   }
   async saveFile(name, mime, text) { return download(name, mime, text); }
+  async saveBytes(name, mime, data64) { return download(name, mime, fromB64(data64)); }
   async legacy() { return null; }
   onNetworksChanged() {}
+  /** Remote Administration: POST /api/remote; a terminal's output is read by asking for new events (long polling). */
+  get remote() {
+    if (this._remote) return this._remote;
+    const call = async (req, signal) => {
+      const r = await fetch(this.base + "/api/remote", { ...this.opts, method: "POST", cache: "no-store", signal, headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify(req) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok && !j.error) return { ok: false, error: `http_${r.status}` };
+      return j;
+    };
+    const shell = async (req, onEvent) => {
+      const r = await call({ ...req, op: "shellOpen" });
+      if (!r?.ok) return r;
+      (async () => {
+        let from = 0;
+        for (let fails = 0; fails < 5;) {
+          let e;
+          try { e = await call({ op: "shellEvents", sid: r.sid, from, waitMs: 20000 }); } catch { fails++; await new Promise((x) => setTimeout(x, 1000)); continue; }
+          if (!e?.ok) { onEvent({ type: "closed", error: e?.error ?? "closed" }); return; }
+          fails = 0;
+          from = e.next;
+          for (const x of e.events) onEvent(x);
+          if (e.closed || e.events.some((x) => x.type === "closed")) return;
+        }
+        onEvent({ type: "closed", error: "no_answer" });
+      })();
+      return r;
+    };
+    this._remote = new Remote(call, shell);
+    return this._remote;
+  }
 }
 
 /** The Android app's channel, or a plain browser. A local server is found by app.js, which looks for one every few seconds. */

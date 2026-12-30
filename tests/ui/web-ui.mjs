@@ -7,14 +7,18 @@
 // to NEXT_DIST, the same app stamped with another build id.
 // Usage: node web-ui.mjs OUT_DIR DIST NEXT_DIST
 import { chromium } from "playwright";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import net from "node:net";
 import { spawn } from "node:child_process";
 
 // The local agent, started and stopped by the test to check that the page
 // finds it by itself and notices when it goes away.
 let agent = null;
+// The agent's trusted host keys for these tests (not the user's own).
+const AGENT_HOME = mkdtempSync(`${tmpdir()}/netadmin-agent-ui-`);
 async function startAgent() {
-  agent = spawn(process.execPath, ["backend/netadmin-agent.mjs", "serve"], { stdio: "ignore" });
+  agent = spawn(process.execPath, ["backend/netadmin-agent.mjs", "serve"], { stdio: "ignore", env: { ...process.env, NETADMIN_AGENT_HOME: AGENT_HOME } });
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch("http://127.0.0.1:47123/api/health")).ok) return; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 100));
@@ -305,6 +309,140 @@ async function diagnosticsChecks(p) {
 }
 // Module 2: the map from the saved scan, details, zoom, list, snapshots,
 // exports, import, comparison with marks, Refresh, themes and tablet layout.
+// Module 5: Remote Administration through the local agent, against the test
+// SSH server (scripts/ssh-fixture.sh on 127.0.0.1:2222). No other machine is reached.
+const FIXTURE_PW = process.env.FIXTURE_PASSWORD ?? "fixture-Pass-2026";
+async function remoteChecks(p) {
+  const up = await new Promise((r) => { const s = net.connect(2222, "127.0.0.1"); s.on("connect", () => { s.destroy(); r(true); }); s.on("error", () => r(false)); });
+  if (!up) { check("Remote Administration: test SSH server running (sh scripts/ssh-fixture.sh start)", !process.env.CI, "not running, remote checks skipped"); return; }
+  await p.goto(`${BASE}#/m/remote`);
+  await p.waitForSelector("#rm-hosts", { timeout: 10000 });
+  check("Remote: through the agent, says so and that it keeps no passwords", (await p.textContent("#rm-via")).includes("Computer agent") && (await p.textContent("#rm-secrets")).includes("keeps no passwords"));
+  check("Remote: no hosts yet", (await p.textContent("#rm-hosts")).includes("No hosts saved yet"));
+  await p.click("#rm-add");
+  check("Remote: agent logins are this computer's keys or a password asked each time",
+    JSON.stringify(await p.$$eval("#fm-login option", (o) => o.map((x) => x.value))) === JSON.stringify(["agentKeys", "password"]));
+  await p.fill("#fm-name", "Fixture");
+  await p.fill("#fm-address", "8.8.8.8");
+  await p.fill("#fm-user", "netadmin-test");
+  await p.selectOption("#fm-login", "password");
+  await p.click("#fm-save");
+  check("Remote: an address on the internet is refused", (await p.textContent("#fe-address")).includes("local network"));
+  await p.fill("#fm-address", "127.0.0.1");
+  await p.fill("#fm-port", "2222");
+  await p.click("#fm-save");
+  await p.waitForSelector("#rm-host");
+  check("Remote: host saved, no password field for the agent", (await p.textContent("#host-title")) === "Fixture" && !(await p.evaluate(() => localStorage.getItem("netadmin.v1.remote"))).includes("password\":\""));
+  // First connection: the host key is shown, then the password is asked.
+  await p.click("#rm-connect");
+  await p.waitForSelector("#trust-dialog", { timeout: 15000 });
+  const fp = await p.textContent("#trust-dialog .rm-fp");
+  check("Remote: first connection shows the host key fingerprint", /^SHA256:/.test(fp) && (!process.env.FIXTURE_FP || fp === process.env.FIXTURE_FP), fp);
+  await p.screenshot({ path: `${OUT}/web-40-remote-trust.png` });
+  await p.click("#tr-ok");
+  await p.waitForSelector("#password-dialog", { timeout: 15000 });
+  check("Remote: the agent asks for the password each time, no Remember box", (await p.locator("#pw-remember").count()) === 0);
+  await p.fill("#pw-pass", "wrong-password");
+  await p.click("#pw-ok");
+  await p.waitForSelector("#password-dialog .bad", { timeout: 20000 });
+  check("Remote: a wrong password is refused and asked again", true);
+  await p.fill("#pw-pass", FIXTURE_PW);
+  await p.click("#pw-ok");
+  await p.waitForSelector("#rm-screen", { timeout: 20000 });
+  await until(p, () => /\$\s*$/m.test(document.getElementById("rm-screen")?.textContent ?? ""), 15000).catch(() => {});
+  await p.focus("#rm-input");
+  await p.keyboard.type("echo $((6*7))-from-the-page");
+  await p.keyboard.press("Enter");
+  const got = await until(p, () => /42-from-the-page/.test(document.getElementById("rm-screen")?.textContent ?? ""), 15000).then(() => true).catch(() => false);
+  check("Remote: terminal runs what is typed and shows the answer", got, (await p.textContent("#rm-screen")).slice(-120));
+  await p.click('[data-key="Tab"]');
+  check("Remote: extra keys row (Esc, Tab, Ctrl, arrows)", (await p.locator(".rm-keys .key").count()) === 10);
+  await p.screenshot({ path: `${OUT}/web-41-remote-terminal.png`, fullPage: true });
+  // Files
+  await p.click("#tab-files");
+  await until(p, () => !!document.querySelector(".rm-file") || /bad/.test(document.getElementById("fl-message")?.className ?? ""), 20000);
+  check("Remote Files: opens in the user's home folder", (await p.textContent("#fl-path")) === "/home/netadmin-test", await p.textContent("#fl-path"));
+  await p.click('.rm-open:text-is("files")');
+  await until(p, () => document.getElementById("fl-path")?.textContent.endsWith("/files") && !!document.querySelector(".rm-file"), 15000);
+  check("Remote Files: folders open, files listed with size and date", (await p.textContent("#rm-files")).includes("hello.txt") && (await p.textContent("#rm-files")).includes("sub dir"));
+  await p.setInputFiles("#fl-file", { name: "from-page.txt", mimeType: "text/plain", buffer: Buffer.from("uploaded by the page\n") });
+  await until(p, () => /Uploaded/.test(document.getElementById("fl-message")?.textContent ?? ""), 20000);
+  check("Remote Files: upload", (await p.textContent("#rm-files")).includes("from-page.txt"));
+  const idx = await p.$$eval(".rm-file", (rows) => rows.findIndex((r) => r.textContent.includes("from-page.txt")));
+  await p.click(`[data-file="${idx}"]`);
+  await p.click("#fl-delete");
+  await p.waitForSelector("#confirm-dialog");
+  check("Remote Files: Delete asks first", (await p.textContent("#confirm-dialog")).includes("cannot be undone"));
+  await p.screenshot({ path: `${OUT}/web-42-remote-delete.png` });
+  await p.click("#cf-ok");
+  await until(p, () => /deleted/.test(document.getElementById("fl-message")?.textContent ?? ""), 20000);
+  check("Remote Files: deleted after the yes", !(await p.textContent("#rm-files")).includes("from-page.txt"));
+  // System
+  await p.click("#tab-system");
+  await until(p, () => !!document.querySelector("#rm-system dl"), 25000);
+  const sys = await p.textContent("#rm-system");
+  check("Remote System: operating system, CPU, memory and disks from the host's own commands", /Operating system/.test(sys) && /Cores/.test(sys) && /of .* \(\d+%\)/.test(sys) && sys.includes("/etc/os-release"), sys.slice(0, 160));
+  await p.screenshot({ path: `${OUT}/web-43-remote-system.png`, fullPage: true });
+  // Commands
+  await p.click("#tab-commands");
+  await p.click('[data-run="c-disk"]');
+  await until(p, () => !!document.getElementById("rm-out"), 25000);
+  check("Remote Commands: a read-only command runs at once and shows its output", (await p.textContent("#rm-out")).includes("Filesystem"));
+  await p.click("#cm-add");
+  await p.fill("#cd-name", "Remove a test file");
+  await p.fill("#cd-command", "rm -f /tmp/netadmin-ui-test");
+  check("Remote Commands: the form says a changing command will ask first", (await p.textContent("#cd-risk")).includes("ask before it runs"));
+  await p.click("#cd-ok");
+  const runId = await p.$$eval("[data-run]", (b) => b.find((x) => x.closest(".rm-cmd").textContent.includes("Remove a test file")).dataset.run);
+  await p.click(`[data-run="${runId}"]`);
+  await p.waitForSelector("#confirm-dialog");
+  check("Remote Commands: a command that deletes asks before it runs", (await p.textContent("#confirm-dialog")).includes("deletes files"));
+  await p.click("#cf-cancel");
+  check("Remote Commands: Cancel runs nothing", (await p.textContent("#rm-output h2")) === "Disk use");
+  // History
+  await p.click("#tab-history");
+  const hist = await p.textContent("#rm-history");
+  check("Remote History: connections, files, system and commands recorded", ["Host key", "Files", "System", "Command: Disk use"].every((x) => hist.includes(x)), hist.slice(0, 200));
+  // A changed host key stops the connection before any login.
+  const store = JSON.parse(readFileSync(`${AGENT_HOME}/known-hosts.json`, "utf8"));
+  const id = Object.keys(store)[0];
+  const real = { ...store[id] };
+  store[id].sha256 = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  writeFileSync(`${AGENT_HOME}/known-hosts.json`, JSON.stringify(store));
+  await p.click("#rm-back").catch(() => {});
+  await p.click('[data-host]');
+  await p.click("#rm-connect");
+  await p.waitForSelector("#changed-dialog", { timeout: 15000 });
+  check("Remote: a changed host key shows the red warning, Do not connect first", (await p.textContent("#changed-dialog")).includes("connection was stopped") && (await p.evaluate(() => document.activeElement?.id)) === "ch-stop");
+  await p.screenshot({ path: `${OUT}/web-44-remote-key-changed.png` });
+  await p.click("#ch-stop");
+  check("Remote: Do not connect leaves it off", (await p.textContent("#rm-state")) === "Not connected");
+  store[id] = real;
+  writeFileSync(`${AGENT_HOME}/known-hosts.json`, JSON.stringify(store));
+  // This computer's own SSH keys.
+  await p.click("#rm-back").catch(() => {});
+  await p.click("#rm-add");
+  await p.fill("#fm-name", "Fixture by key");
+  await p.fill("#fm-address", "127.0.0.1");
+  await p.fill("#fm-port", "2222");
+  await p.fill("#fm-user", "netadmin-test");
+  await p.selectOption("#fm-login", "agentKeys");
+  await p.click("#fm-test");
+  if (await p.waitForSelector("#trust-dialog", { timeout: 15000 }).then(() => true).catch(() => false)) await p.click("#tr-ok");
+  await until(p, () => /Connected and logged in|refused|did not/.test(document.getElementById("fm-result")?.textContent ?? ""), 20000);
+  check("Remote: logging in with this computer's own SSH keys", (await p.textContent("#fm-result")).includes("Connected and logged in"), await p.textContent("#fm-result"));
+  await p.click("#fm-save");
+  // Exports never hold a password.
+  const dl = p.waitForEvent("download");
+  await p.click("#rm-back").catch(() => {});
+  await p.click("#rm-export");
+  await p.click("#exp-hosts");
+  const file = await (await dl).path();
+  const text = readFileSync(file, "utf8");
+  check("Remote: hosts export has the hosts and trusted keys, no password", text.includes("netadmin-remote-hosts") && text.includes("SHA256:") && !text.includes(FIXTURE_PW));
+  check("Remote: the password was never saved by the browser", !JSON.stringify(await p.evaluate(() => ({ ...localStorage }))).includes(FIXTURE_PW));
+}
+
 async function topologyChecks(p) {
   check("Discovery results have a Show in Topology button", (await p.locator("#show-topology").count()) === 1);
   await p.click("#show-topology");
@@ -583,7 +721,8 @@ try {
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
-  check("Discovery, Topology, Inventory and Diagnostics work, the other five are Planned", (await p.locator(".module-card.planned").count()) === 5);
+  check("Discovery, Topology, Inventory, Diagnostics and Remote Administration work, the other four are Planned", (await p.locator(".module-card.planned").count()) === 4);
+  check("Remote Administration card says Works", (await p.locator("#module-remote.planned").count()) === 0 && (await p.textContent("#module-remote")).includes("Works"));
   check("Diagnostics card says Works", (await p.locator("#module-diagnostics.planned").count()) === 0 && (await p.textContent("#module-diagnostics")).includes("Works"));
   check("Inventory card says Works", (await p.locator("#module-inventory.planned").count()) === 0 && (await p.textContent("#module-inventory")).includes("Works"));
   check("Topology card says Works", (await p.locator("#module-topology.planned").count()) === 0 && (await p.textContent("#module-topology")).includes("Works"));
@@ -593,9 +732,13 @@ try {
   await p.click("#menu-button");
   check("menu drawer opens", await p.isVisible("#drawer"));
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
-  await p.click("#drawer a[href='#/m/remote']");
-  check("placeholder page from the drawer", (await p.locator("#placeholder-remote").count()) === 1 && (await p.textContent("#placeholder-remote")).includes("Planned for v0.8.0"));
-  for (const id of ["remote", "services", "resources", "vpn", "settings"]) {
+  await p.click("#drawer a[href='#/m/services']");
+  check("placeholder page from the drawer", (await p.locator("#placeholder-services").count()) === 1 && (await p.textContent("#placeholder-services")).includes("Planned for v0.9.0"));
+  await p.goto(`${BASE}#/m/remote`);
+  await p.waitForSelector("#rm-nossh");
+  check("Remote Administration in a plain browser: says SSH needs the app or a server, and offers pairing and the agent",
+    (await p.textContent("#rm-nossh")).includes("cannot open SSH connections") && (await p.locator("#rm-pair, #rm-agent").count()) === 2);
+  for (const id of ["services", "resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();
     await p.click("#back-button");
@@ -688,6 +831,7 @@ try {
   await topologyChecks(p);
   await inventoryChecks(p);
   await diagnosticsChecks(p);
+  await remoteChecks(p);
   await p.goto(`${BASE}#/m/discovery`);
   await p.waitForSelector("#clear-saved:not([hidden])", { timeout: 10000 });
   await p.click("#clear-saved");
