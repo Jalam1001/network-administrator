@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn version_matches_cargo() {
-        assert_eq!(VERSION_PACKED, 6 << 8);
+        assert_eq!(VERSION_PACKED, 7 << 8);
         assert_eq!(na_version(), VERSION_PACKED);
         assert_eq!(VERSION, "0.7.0");
     }
