@@ -41,6 +41,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 - The agent's terminal answered before the host had signed in, so a wrong password showed only as a closed terminal. It now answers after sign-in, and the page asks for the password again.
 - The agent's terminal did not tell the host its terminal type when the computer had none set (a service or CI), so programs such as tput failed. It now always says xterm-256color, the screen the page draws.
 - The terminal's text size and the disk bars used style attributes, which the page's Content Security Policy refuses; they are now set through the style object.
+- Through a server (the computer agent or the phone server), each key typed in the terminal was its own request, so fast typing could reach the host out of order (the browser test on main saw `echo ($(6*7))` for `echo $((6*7))`). Keys now go one request at a time, in order, and keys typed meanwhile are sent together.
 - A host could not be saved twice with different logins (password and key); now it can.
 - Typing into the app's form with adb in the emulator run proved unreliable (WebView focus and IME), so the SSH run through the Android screen became an instrumented test that drives the page itself, with the same host code.
 

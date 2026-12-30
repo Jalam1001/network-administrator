@@ -693,10 +693,25 @@ function onShellEvent(h, e) {
   }
 }
 
+/**
+ * Keys go to the host one request at a time, in order: fast typing or a paste
+ * would otherwise race (each key is its own request through a server) and
+ * arrive mixed up. Keys typed while a request is out are sent together next.
+ */
 function sendBytes(h, b64) {
   const c = v.conn[h.id];
   if (c?.state !== "connected" || !b64) return;
-  remote().call({ op: "shellInput", sid: c.sid, data: b64 }).then((r) => { if (r && !r.ok && r.error === "closed") onShellEvent(h, { type: "closed" }); }).catch(() => {});
+  (c.pending ??= []).push(b64);
+  if (c.sending) return;
+  c.sending = true;
+  const next = () => {
+    if (!c.pending.length || v.conn[h.id] !== c || c.state !== "connected") { c.sending = false; return; }
+    const bytes = c.pending.splice(0).map((x) => atob(x)).join("");
+    remote().call({ op: "shellInput", sid: c.sid, data: btoa(bytes) })
+      .then((r) => { if (r && !r.ok && r.error === "closed") { c.sending = false; return onShellEvent(h, { type: "closed" }); } next(); })
+      .catch(() => { c.sending = false; });
+  };
+  next();
 }
 
 function sendKey(key, text = "", ctrl = false) {
