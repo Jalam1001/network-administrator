@@ -506,6 +506,9 @@ pub fn result(v: &Value) -> Value {
         }
         "port" => {
             let (mut open, mut refused, mut silent) = (0, 0, 0);
+            // Each kind of answer is explained once, on its first port.
+            let mut told = [false; 3];
+            let mut once = |k: usize, n: &str| if told[k] { None } else { told[k] = true; Some(n.to_string()) };
             for a in actions {
                 let port = a.get("steps").as_arr().first().and_then(|s| s.get("tcp").as_u32()).unwrap_or(0);
                 let r = result_for(results, a.get("id").as_u32().unwrap_or(0));
@@ -515,20 +518,21 @@ pub fn result(v: &Value) -> Value {
                 let (word, tone, note) = match r {
                     Some(r) if r.get("ok").truthy() && r.get("detail").as_str() == Some("open") => {
                         open += 1;
-                        (format!("Open, {}", ms(r.get("rttMs").as_f64().unwrap_or(0.0))), "good", Some("A program accepted the connection.".to_string()))
+                        (format!("Open, {}", ms(r.get("rttMs").as_f64().unwrap_or(0.0))), "good", once(0, "Open: a program accepted the connection."))
                     }
                     Some(r) if r.get("ok").truthy() => {
                         refused += 1;
-                        (format!("Closed, {}", ms(r.get("rttMs").as_f64().unwrap_or(0.0))), "warn", Some("The device answered and refused the connection: it is up, nothing listens on this port.".to_string()))
+                        (format!("Closed, {}", ms(r.get("rttMs").as_f64().unwrap_or(0.0))), "plain", once(1, "Closed: the device answered and refused the connection. It is up; nothing listens on this port."))
                     }
                     _ => {
                         silent += 1;
-                        ("No answer".to_string(), "bad", Some("Nothing came back within 2 seconds: a firewall, or no device at this address.".to_string()))
+                        ("No answer".to_string(), "warn", once(2, "No answer: nothing came back within 2 seconds. A firewall, or no device at this address."))
                     }
                 };
                 lines.push(line(&format!("Port {port}"), word, tone, note, "verified"));
             }
-            verdict = if open > 0 && silent == 0 && refused == 0 { "pass" } else if open + refused > 0 { "partial" } else { "fail" };
+            // Open and Closed are both answers: the check passed when every port answered.
+            verdict = if open + refused > 0 && silent == 0 { "pass" } else if open + refused > 0 { "partial" } else { "fail" };
             summary = format!("{open} open, {refused} closed, {silent} no answer.");
         }
         "dns" => {
