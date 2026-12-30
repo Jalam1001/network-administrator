@@ -212,29 +212,32 @@ def remote_run():
     shot("11-remote-hosts.png")
     tap(text="Add host")
     wait_for(text="User name", timeout=10)
-    # The WebView does not list placeholders, so the boxes are found in order:
-    # Name, Address, Port, User name (the password box comes after them).
-    def box(i):
-        for _ in range(3):
-            boxes = [x for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
-            if len(boxes) <= i:
-                raise RuntimeError(f"form box {i} not found ({len(boxes)} boxes)")
-            x, y, _, _ = center(boxes[i])
-            if y < H * 0.45:
-                break
-            # Keep the box above the on-screen keyboard.
-            adb("shell", "input", "swipe", "540", str(int(H * 0.42)), "540", str(int(H * 0.22)), "300")
-            time.sleep(0.8)
-        adb("shell", "input", "tap", str(x), str(y))
-        time.sleep(0.6)
-    box(0); type_text("Test server")
-    box(1); type_text(host)
-    box(2)
-    adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-    for _ in range(4):
-        adb("shell", "input", "keyevent", "KEYCODE_DEL")
+    # The WebView does not list placeholders: tap the first box (Name), then
+    # move with Tab, as a keyboard user would: Name, the inventory drop-down,
+    # Address, Port, User name. Taps lower down can land on the keyboard.
+    def values():
+        return [x.get("text", "") for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
+    boxes = [x for x in dump().iter("node") if x.get("class", "").endswith("EditText")]
+    if not boxes:
+        raise RuntimeError("no boxes in the host form")
+    x, y, _, _ = center(boxes[0])
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1)
+    def key(k, n=1):
+        for _ in range(n):
+            adb("shell", "input", "keyevent", k)
+            time.sleep(0.3)
+    type_text("Fixture")
+    log("after Name: " + " | ".join(values()))
+    key("KEYCODE_TAB", 2)
+    type_text(host)
+    log("after Address: " + " | ".join(values()))
+    key("KEYCODE_TAB")
+    key("KEYCODE_MOVE_END")
+    key("KEYCODE_DEL", 4)
     type_text(port)
-    box(3); type_text("netadmin-test")
+    key("KEYCODE_TAB")
+    type_text("netadmin-test")
     log("host form filled: " + " | ".join(x.get("text", "") for x in dump().iter("node") if x.get("class", "").endswith("EditText")))
     # No Back key here: with the keyboard already hidden it would leave the screen.
     tap(text="Save")
