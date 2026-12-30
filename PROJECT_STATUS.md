@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 30 December 2026, Phase 4 (v0.7.0, Network Diagnostics) built on branch v0.7.0, in CI; not published.
+Last updated: 30 December 2026, Phase 4 (v0.7.0, Network Diagnostics) passed on his phone; waiting for his tap on Publish.
 
 ## Current status
 
@@ -10,7 +10,7 @@ Phase 2 (v0.5.0, Network Topology) was approved and published by Javed on 29 Dec
 
 Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 22:08 UTC ("Go ahead do the next 2 one after another": Inventory, then Diagnostics) and the mock-ups at 22:30 UTC ("Good"). Built on branch v0.6.0 and verified on CI (docs/VERIFICATION-0.6.0.md): core 58 of 58, JavaScript 27 of 27, browser 126 of 126, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.5.0 with the saved result in Topology and Inventory. Includes the fix for the rare crash found in v0.5.0's release run. Javed tried the test APK (build a21b029) on 29 December, 23:43 UTC: "Ok this wirked". Javed published v0.6.0 on 30 December, 00:51 UTC; release files checked (docs/VERIFICATION-0.6.0.md, Release). 
 
-Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 67 of 67, JavaScript 33 of 33, browser 159 of 159, JVM 24 of 24, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Exact next task: mock-ups and a test APK for Javed, his try on his phone, then his tap on the short publish link and a check of the release files.
+Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 69 of 69, JavaScript 34 of 34, browser 162 of 162, JVM 25 of 25, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Javed tried the first test APK (30 December 10:48 UTC) and asked for real DNS and internet checks; the second test APK (build 73b4d27) passed his Quick check ("Passed, Everything checked works"), and he asked for the publish link at 13:03 UTC ("Yes, send the link"). Exact next task: his tap on releases/new?tag=v0.7.0&target=main, then a check of the release files.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -138,7 +138,7 @@ Phase 2 mock-ups (ten pictures): approved 29 December 2026 ("No netbird here. It
 Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
-Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC), then on 30 December 10:48 UTC, after his first try of the test APK: "We need to add those checks that fail since it's only local" (DNS and internet checks added). Phase 4 release: waiting.
+Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC), then on 30 December 10:48 UTC, after his first try of the test APK: "We need to add those checks that fail since it's only local" (DNS and internet checks added). Second test APK passed his Quick check; release link sent 30 December.
 
 ## Architectural decisions
 
