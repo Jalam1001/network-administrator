@@ -301,7 +301,7 @@ function terminalHtml(h) {
   return `<section class="card rm-termcard" id="rm-term">
     <div class="rm-termbar"><span class="small">Text size</span><button class="btn sq" type="button" id="rm-smaller" aria-label="Smaller text">−</button><button class="btn sq" type="button" id="rm-bigger" aria-label="Bigger text">+</button>
       <button class="btn danger" type="button" id="rm-disconnect">Disconnect</button></div>
-    <div class="rm-screenwrap"><pre class="term" id="rm-screen" tabindex="0" aria-label="Terminal for ${esc(h.name)}. Tap to type." style="font-size:${v.textSize}px">${screenHtml(h)}</pre>
+    <div class="rm-screenwrap"><pre class="term" id="rm-screen" tabindex="0" aria-label="Terminal for ${esc(h.name)}. Tap to type.">${screenHtml(h)}</pre>
       <textarea id="rm-input" class="rm-input" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type into the terminal"></textarea></div>
     <div class="rm-keys" aria-label="Extra keys">${keys.map((k) => `<button type="button" class="key${k === "Ctrl" && v.ctrl ? " on" : ""}" data-key="${esc(k)}"${k === "Ctrl" ? ` aria-pressed="${v.ctrl}"` : ""}>${esc(k)}</button>`).join("")}</div>
   </section>`;
@@ -328,7 +328,7 @@ function systemHtml(h) {
       <div class="buttons"><button class="btn primary" type="button" id="sy-refresh"${s?.busy ? " disabled" : ""}>${ic("refresh")}${s?.busy ? "Reading…" : "Read now"}</button></div></section>`;
   }
   const val = (r) => (r.value == null ? '<span class="badge plan tag">Unavailable</span>' : esc(r.value));
-  const bar = (r) => (r.pct != null ? `<span class="rm-bar" role="img" aria-label="${r.pct} percent used"><span style="width:${r.pct}%" class="${r.pct >= 90 ? "hi" : ""}"></span></span>` : "");
+  const bar = (r) => (r.pct != null ? `<span class="rm-bar" role="img" aria-label="${r.pct} percent used"><span data-pct="${Math.max(0, Math.min(100, Number(r.pct) || 0))}" class="${r.pct >= 90 ? "hi" : ""}"></span></span>` : "");
   const sect = (x) => `<h3>${esc(x.title)}</h3><dl class="kv small inv-kv">${x.rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${val(r)}${bar(r)}${r.source ? `<small>from <span class="mono">${esc(r.source)}</span></small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</dd>`).join("")}</dl>`;
   return `<section class="card" id="rm-system"><div class="card-head"><h2>System</h2><button class="btn" type="button" id="sy-refresh"${s.busy ? " disabled" : ""}>${ic("refresh")}Refresh</button></div>
     <p class="note">Read from ${esc(h.name)}'s own commands at ${esc(when(s.at))}. Nothing is shown that the host did not report.</p>
@@ -429,6 +429,10 @@ function render() {
     ? `<div class="rm-split"><div class="tab3-main">${left}</div><div class="tab3-main" id="rm-right">${right || '<section class="card"><p class="note">Pick a host, or add one.</p></section>'}</div></div>`
     : right ? `<div class="tab3-main">${h && !v.form ? `<button class="link-btn" type="button" id="rm-back">← All hosts</button>` : ""}${right}</div>` : `<div class="tab3-main">${left}</div>`;
   v.root.classList.toggle("wide", wide);
+  // Sizes go through the style object: the page's Content Security Policy refuses style attributes.
+  const scr = $("rm-screen");
+  if (scr) scr.style.fontSize = `${v.textSize}px`;
+  for (const b of v.root.querySelectorAll(".rm-bar [data-pct]")) b.style.width = `${b.dataset.pct}%`;
   v.root.insertAdjacentHTML("beforeend", `<input type="file" id="rm-file" accept=".json,application/json" hidden><input type="file" id="rm-keyfile" hidden>`);
   if (v.menu) { v.root.insertAdjacentHTML("beforeend", menuHtml()); placeMenu(); }
   if (v.hostId) v.root.querySelector(`[data-host="${CSS.escape(v.hostId)}"]`)?.classList.add("sel");
