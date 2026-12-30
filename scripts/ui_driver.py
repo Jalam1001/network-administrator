@@ -235,8 +235,8 @@ def remote_run():
         adb("shell", "input", "keyevent", "KEYCODE_DEL")
     type_text(port)
     box(3); type_text("netadmin-test")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")  # hide the keyboard
-    time.sleep(1)
+    log("host form filled: " + " | ".join(x.get("text", "") for x in dump().iter("node") if x.get("class", "").endswith("EditText")))
+    # No Back key here: with the keyboard already hidden it would leave the screen.
     tap(text="Save")
     wait_for(text="Connect", timeout=15)
     log("host saved")
