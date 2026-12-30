@@ -226,9 +226,16 @@ function placeMenu() {
   const m = v.root.querySelector(".pop");
   if (!btn || !m) return;
   const r = btn.getBoundingClientRect();
-  m.style.top = `${r.bottom + 6}px`;
   m.style.right = `${Math.max(8, innerWidth - r.right)}px`;
-  m.style.maxHeight = `${Math.max(240, innerHeight - r.bottom - 16)}px`;
+  const below = innerHeight - r.bottom - 16;
+  if (below >= Math.min(m.scrollHeight, 360) || below >= r.top) {
+    m.style.top = `${r.bottom + 6}px`;
+    m.style.maxHeight = `${Math.max(160, below)}px`;
+  } else {
+    // Not enough room under the button (it is low on the screen): open upwards.
+    m.style.bottom = `${innerHeight - r.top + 6}px`;
+    m.style.maxHeight = `${Math.max(160, r.top - 16)}px`;
+  }
 }
 
 function setStatus(text) {
