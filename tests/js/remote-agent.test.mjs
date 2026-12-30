@@ -94,8 +94,10 @@ test("files: list, upload, download, rename, folder, delete", opts, async () => 
 });
 
 test("terminal: open, type, read, close", opts, async (t) => {
-  const o = remote.shellOpen(host, auth, 80, 24);
-  assert.equal(o.ok, true);
+  const bad = await remote.shellOpen(host, { password: "wrong" }, 80, 24);
+  assert.equal(bad.error, "auth_failed", "a wrong password is answered as such, so the page can ask again");
+  const o = await remote.shellOpen(host, auth, 80, 24);
+  assert.equal(o.ok, true, JSON.stringify(o));
   t.after(() => remote.shellClose(o.sid));
   let from = 0, text = "";
   const read = async (until) => {

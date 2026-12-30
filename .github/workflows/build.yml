@@ -529,7 +529,7 @@ jobs:
             echo "    Browser tests: $(tail -n 1 out/web-ui-report.txt)"
             echo "    JVM unit tests: $(tail -n 1 out/android-unit-test-report.txt)"
             for n in 33 35; do
-              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.6.0 and UI run (scan, Topology, Inventory, Diagnostics): $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
+              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.7.0 and UI run (scan, Topology, Inventory, Diagnostics, Remote Administration over SSH): $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
             done
             echo
             echo "Emulator results are from Android emulators, not physical phones. Physical-device steps: docs/ACCEPTANCE-TEST.md."

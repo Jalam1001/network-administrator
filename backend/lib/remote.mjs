@@ -265,8 +265,27 @@ export class Remote {
     } finally { rmSync(dir, { recursive: true, force: true }); c.cleanup(); }
   }
 
-  /** A terminal: ssh -tt, so the host gives it a terminal of its own. Events go to onEvent({type, ...}). */
-  shellOpen(h, auth, cols, rows, onEvent) {
+  /**
+   * A terminal: ssh -tt, so the host gives it a terminal of its own. Events go to onEvent({type, ...}).
+   * Answers once the host has signed us in (its first output) or refused, so a wrong password is
+   * reported like any other call and the page can ask again.
+   */
+  async shellOpen(h, auth, cols, rows, onEvent, waitMs = 20000) {
+    const r = this.shellStart(h, auth, cols, rows, onEvent);
+    if (!r.ok) return r;
+    const s = this.shells.get(r.sid);
+    const end = Date.now() + waitMs;
+    while (!s.sent && !s.closed && Date.now() < end) await new Promise((res) => { s.ready = res; setTimeout(res, 250); });
+    s.ready = null;
+    if (s.closed && !s.sent) {
+      const last = s.events[s.events.length - 1];
+      this.shells.delete(r.sid);
+      return { ok: false, error: last?.error ?? "failed", detail: last?.detail };
+    }
+    return r;
+  }
+
+  shellStart(h, auth, cols, rows, onEvent) {
     const bad = checkHost(h);
     if (bad) return { ok: false, error: bad };
     const c = connection(this.store, h, auth);
@@ -282,7 +301,7 @@ export class Remote {
     const sid = `s${this.next++}${randomBytes(6).toString("hex")}`;
     let err = "";
     const s = { p, events: [], wake: null, closed: false, started: Date.now(), sent: false };
-    const push = (e) => { s.events.push(e); if (s.events.length > 4000) s.events.splice(0, s.events.length - 4000); onEvent?.(e); s.wake?.(); };
+    const push = (e) => { s.events.push(e); if (s.events.length > 4000) s.events.splice(0, s.events.length - 4000); onEvent?.(e); s.wake?.(); s.ready?.(); };
     p.stdout.on("data", (b) => { s.sent = true; push({ type: "data", data: b.toString("base64") }); });
     p.stderr.on("data", (b) => { err += b.toString(); if (err.length > 4000) err = err.slice(-4000); if (s.sent) push({ type: "data", data: b.toString("base64") }); });
     p.on("error", () => {});

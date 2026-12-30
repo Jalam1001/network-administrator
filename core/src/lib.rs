@@ -133,6 +133,8 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             ("topology", cfg!(feature = "topology").into()),
             ("inventory", true.into()),
             ("diagnostics", true.into()),
+            ("remote", true.into()),
+            ("terminal", true.into()),
         ]),
         "core.selftest" => selftest(),
         "range.check" => {

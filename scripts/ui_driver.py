@@ -289,7 +289,7 @@ def main():
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(2)
     root = dump()
-    log("dashboard shown: " + ("v0.7.0" if find(root, text="v0.7.0") is not None else "version text missing")
+    log("dashboard shown: " + ("v0.8.0" if find(root, text="v0.8.0") is not None else "version text missing")
         + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {sum(1 for n in root.iter('node') if n.get('text', '').startswith('Planned for v'))}")
     shot("01-dashboard.png")
 

@@ -715,9 +715,9 @@ try {
   await ready(p);
   const startMs = Date.now() - t0;
   const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
-  check("app starts and the WASM core loads", info.core?.version === "0.7.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("app starts and the WASM core loads", info.core?.version === "0.8.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
   check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
-  check("v0.7.0 core includes Topology, Inventory and Diagnostics", info.core?.topology === true && info.core?.inventory === true && info.core?.diagnostics === true);
+  check("v0.8.0 core includes Topology, Inventory, Diagnostics, Remote Administration and the terminal", info.core?.topology === true && info.core?.inventory === true && info.core?.diagnostics === true && info.core?.remote === true && info.core?.terminal === true);
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
