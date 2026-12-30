@@ -1,7 +1,7 @@
 // Mock-up pictures for v0.7.0 Network Diagnostics, taken from the real web app
 // (dist/) and the real WASM core. The network answers are MADE-UP sample data:
 // a stand-in host in the page answers the probes the core planned, as a phone
-// on a home Wi-Fi would (router 192.168.1.1, DNS on the router). Nothing is sent.
+// on a home Wi-Fi would (router 192.168.1.1, DNS servers 9.9.9.9 and 1.1.1.1). Nothing is sent.
 // Usage: node mockups/v0.7.0/shoot.mjs OUT_DIR
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
@@ -54,6 +54,7 @@ function installHost({ kind, lan }) {
     return new Uint8Array([...head, ...question, ...ans]);
   }
   const answer = (x) => {
+    if (x.kind === "reach" && x.purpose === "internet") return { id: x.id, ok: true, step: 0, rttMs: 18.4, detail: "open" };
     if (x.kind === "reach") {
       const s = x.steps[0];
       const base = up[x.ip];
@@ -65,7 +66,7 @@ function installHost({ kind, lan }) {
     }
     if (x.kind === "udp") {
       const s = x.sends[0];
-      if (s.ip !== "192.168.1.1") return { id: x.id, ok: true, sent: 1, packets: [] };
+      if (!["192.168.1.1", "9.9.9.9", "1.1.1.1"].includes(s.ip)) return { id: x.id, ok: true, sent: 1, packets: [] };
       return { id: x.id, ok: true, sent: 1, packets: [{ ip: s.ip, port: 53, data: b64(dnsAnswer(unb64(s.data))) }] };
     }
     if (x.kind === "trace") {
@@ -82,7 +83,7 @@ function installHost({ kind, lan }) {
     async connect() { return host; },
     async hostInfo() {
       return { kind, platform: kind === "android" ? "Android 16 (sample)" : "Windows 10 (sample, local agent)", networks: [
-        { interface: "wlan0", ipv4: kind === "android" ? "192.168.1.37" : "192.168.1.20", prefixLength: 24, gateway: "192.168.1.1", transport: "Wi-Fi", dns: ["192.168.1.1"], isDefault: true }] };
+        { interface: "wlan0", ipv4: kind === "android" ? "192.168.1.37" : "192.168.1.20", prefixLength: 24, gateway: "192.168.1.1", transport: "Wi-Fi", dns: ["9.9.9.9", "1.1.1.1"], isDefault: true }] };
     },
     run(actions, cb) { for (const x of actions) setTimeout(() => cb(answer(x)), x.kind === "trace" ? 1500 : 60); },
     cancel() {},
@@ -168,6 +169,7 @@ try {
   // DNS lookup
   await p.click("#dg-test-dns");
   await p.fill("#dg-name", "printer.lan");
+  await p.selectOption("#dg-server", "192.168.1.1");
   await shot(p, "09-dns-setup.png");
   await runAndWait(p);
   await p.locator("#dg-result").scrollIntoViewIfNeeded();
