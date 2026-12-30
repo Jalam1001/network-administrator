@@ -73,6 +73,10 @@ class CustomTabTest {
             // The page redraws while it loads, so a found element can go stale before the tap: look again.
             try {
                 // Chrome's own screens that can cover the page on a fresh emulator: decline each.
+                // A slow emulator can show "Pixel Launcher isn't responding" over everything: let it wait.
+                if (dev.findObject(By.textContains("isn't responding")) != null) {
+                    dev.findObject(By.text("Wait"))?.let { it.click(); Log.i(tag, "an app-not-responding box covered the screen: tapped Wait") }
+                }
                 for (w in listOf("No thanks", "Not now", "Don\u2019t allow", "Don't allow", "Got it", "No, thanks")) {
                     dev.findObject(By.text(w))?.let { it.click(); Log.i(tag, "declined a Chrome screen ($w)") }
                 }

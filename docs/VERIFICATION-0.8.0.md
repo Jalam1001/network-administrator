@@ -43,6 +43,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 - The terminal's text size and the disk bars used style attributes, which the page's Content Security Policy refuses; they are now set through the style object.
 - Through a server (the computer agent or the phone server), each key typed in the terminal was its own request, so fast typing could reach the host out of order (the browser test on main saw `echo ($(6*7))` for `echo $((6*7))`). Keys now go one request at a time, in order, and keys typed meanwhile are sent together.
 - A host could not be saved twice with different logins (password and key); now it can.
+- The Chrome Custom Tab instrumented test (unchanged since v0.4.0) failed on some runs on both emulators from 30 December 19:00 UTC, on unchanged code. Its new log showed why: the emulator's own "Pixel Launcher isn't responding" box covered the screen. The test now taps Wait on that box and declines Chrome's own screens.
 - Typing into the app's form with adb in the emulator run proved unreliable (WebView focus and IME), so the SSH run through the Android screen became an instrumented test that drives the page itself, with the same host code.
 
 ## APK and core
