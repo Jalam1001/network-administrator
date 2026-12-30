@@ -1,0 +1,123 @@
+package io.github.jalam1001.netadmin
+
+import android.util.Log
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONTokener
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Remote Administration (v0.8.0) through the app's own screen and its Android
+ * host (JSch, the Keystore vault), against the CI runner's throwaway SSH server
+ * (scripts/ssh-fixture.sh) at the address in the "remote" instrumentation
+ * argument (10.0.2.2:2222 on the emulator). Skipped without it, so it never
+ * connects anywhere else.
+ */
+@RunWith(AndroidJUnit4::class)
+class RemoteSshTest {
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    private fun js(code: String): String {
+        val latch = CountDownLatch(1)
+        var out = "null"
+        scenario.onActivity { a -> a.webView.evaluateJavascript("(function(){try{return JSON.stringify((function(){$code})())}catch(e){return JSON.stringify({error:String(e)})}})()") { r -> out = r; latch.countDown() } }
+        latch.await(10, TimeUnit.SECONDS)
+        val text = JSONTokener(out).nextValue()
+        return if (text is String) text else "null"
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long, code: String): String {
+        val end = System.currentTimeMillis() + timeoutMs
+        var last = ""
+        while (System.currentTimeMillis() < end) {
+            last = js(code)
+            if (last != "null" && last != "false" && !last.contains("\"error\"")) return last
+            Thread.sleep(250)
+        }
+        fail("timed out waiting for $what; last: $last; page: " + js("return document.querySelector('main')?.innerText.slice(0, 400)"))
+        return last
+    }
+
+    private fun click(id: String) = js("const b = document.getElementById('$id'); if (!b) return {error: 'no $id'}; b.click(); return true")
+
+    private fun fill(id: String, value: String) = js("const i = document.getElementById('$id'); i.value = ${JSONTokenerQuote(value)}; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return true")
+
+    @Suppress("FunctionName")
+    private fun JSONTokenerQuote(s: String) = org.json.JSONObject.quote(s)
+
+    /** A picture of the screen for the website and the report, saved where adb can fetch it. */
+    private fun screenshot(name: String) {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /data/local/tmp/$name")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+    }
+
+    @Test
+    fun sshThroughTheScreen() {
+        val target = InstrumentationRegistry.getArguments().getString("remote")
+        assumeTrue("no test SSH server given (instrumentation argument remote)", !target.isNullOrBlank())
+        val (host, port) = target!!.split(":").let { it[0] to it[1] }
+        InstrumentationRegistry.getInstrumentation().targetContext.let { ctx ->
+            java.io.File(ctx.applicationInfo.dataDir, "app_webview").deleteRecursively()
+        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("the app to start", 20000, "return document.documentElement.dataset.ready === '1' || null")
+        js("location.hash = '#/m/remote'; return true")
+        waitFor("the hosts list", 10000, "return !!document.getElementById('rm-add') || null")
+
+        // A public address is refused before anything is sent.
+        click("rm-add")
+        waitFor("the host form", 5000, "return !!document.getElementById('fm-address') || null")
+        fill("fm-name", "Test server"); fill("fm-address", "8.8.8.8"); fill("fm-user", "netadmin-test")
+        click("fm-save")
+        waitFor("the address refused", 5000, "return document.getElementById('fm-address')?.getAttribute('aria-invalid') === 'true' || null")
+
+        fill("fm-address", host); fill("fm-port", port)
+        click("fm-save")
+        waitFor("the host saved", 10000, "return !!document.getElementById('rm-connect') || null")
+
+        // First connection: the key's fingerprint, then the password.
+        click("rm-connect")
+        val fp = waitFor("the trust dialog", 30000, "const d = document.getElementById('trust-dialog'); return d ? d.innerText : null")
+        Log.i("NetAdminTest", "Remote: first connection shows " + fp.replace("\n", " ").take(200))
+        assertTrue("fingerprint shown", fp.contains("SHA256:"))
+        click("tr-ok")
+        waitFor("the password dialog", 30000, "return !!document.getElementById('pw-pass') || null")
+        fill("pw-pass", "wrong-password"); click("pw-ok")
+        waitFor("the wrong password asked again", 30000, "return !!document.querySelector('#password-dialog .bad') || null")
+        fill("pw-pass", "fixture-Pass-2026"); click("pw-ok")
+        waitFor("the terminal connected", 40000, "return document.getElementById('rm-state')?.textContent === 'Connected' || null")
+
+        // The terminal: typed text goes to the host, the host's answer is drawn by the core.
+        Thread.sleep(1500)
+        js("""const i = document.getElementById('rm-input'); i.focus(); i.value = 'echo emulator-$((40+2))'; i.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertText'}));
+            i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); return true""")
+        val screen = waitFor("the command's answer", 30000, "const t = document.getElementById('rm-screen')?.textContent ?? ''; return /^emulator-42\\s*$/m.test(t) ? t.slice(-200) : null")
+        Log.i("NetAdminTest", "Remote: terminal ran a command: " + screen.replace("\n", " | ").takeLast(160))
+        js("document.activeElement?.blur(); return true")
+        Thread.sleep(500)
+        screenshot("13-remote-terminal.png")
+
+        // System information from the host's own commands.
+        click("tab-system")
+        val sys = waitFor("the System tab", 40000, "const s = document.getElementById('rm-system'); return s && s.querySelector('dl') ? s.innerText : null")
+        Log.i("NetAdminTest", "Remote: System tab: " + sys.replace("\n", " ").take(200))
+        assertTrue("operating system shown", sys.contains("Operating system"))
+        screenshot("14-remote-system.png")
+
+        // The password was used once and kept nowhere in the page.
+        val stored = js("return JSON.stringify({...localStorage}).includes('fixture-Pass-2026')")
+        assertTrue("no password in the page's storage", stored == "false")
+        click("tab-terminal")
+        waitFor("the terminal tab", 5000, "return !!document.getElementById('rm-disconnect') || null")
+        click("rm-disconnect")
+        waitFor("disconnected", 10000, "return document.getElementById('rm-state')?.textContent === 'Not connected' || null")
+        Log.i("NetAdminTest", "Remote Administration through the screen: PASS")
+    }
+}
