@@ -16,6 +16,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname, join } from "node:path";
 import { NodeHost, hostInfo } from "./lib/host.mjs";
+import { Remote } from "./lib/remote.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const firstExisting = (...paths) => paths.find((p) => existsSync(p));
@@ -60,7 +61,7 @@ export function hostAllowed(h) {
   return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(String(h ?? ""));
 }
 
-export function createServer(host, { allowOrigin = [] } = {}) {
+export function createServer(host, { allowOrigin = [], remote = new Remote() } = {}) {
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin;
     const cors = {};
@@ -87,10 +88,12 @@ export function createServer(host, { allowOrigin = [] } = {}) {
     if (req.method === "POST") {
       // JSON only, so a cross-site page cannot send a "simple" request without a preflight.
       if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return send(415, { ok: false, error: "json_required" });
+      // Remote Administration uploads files (16 MB at most, base64); everything else is small.
+      const limit = url.pathname === "/api/remote" ? 23_000_000 : 1_000_000;
       let raw = "";
       for await (const c of req) {
         raw += c;
-        if (raw.length > 1_000_000) return send(413, { ok: false, error: "too_large" });
+        if (raw.length > limit) return send(413, { ok: false, error: "too_large" });
       }
       try { body = raw ? JSON.parse(raw) : {}; } catch { return send(400, { ok: false, error: "bad_json" }); }
     }
@@ -113,7 +116,7 @@ export function createServer(host, { allowOrigin = [] } = {}) {
     }
     switch (`${req.method} ${url.pathname}`) {
       case "GET /api/health":
-        return send(200, { ok: true, agent: "netadmin-agent", server: "node", version: VERSION, bridgeVersion: BRIDGE_VERSION });
+        return send(200, { ok: true, agent: "netadmin-agent", server: "node", version: VERSION, bridgeVersion: BRIDGE_VERSION, remote: true });
       case "GET /api/host":
         return send(200, await host.hostInfo());
       case "POST /api/run": {
@@ -129,6 +132,9 @@ export function createServer(host, { allowOrigin = [] } = {}) {
         });
         return;
       }
+      case "POST /api/remote":
+        // Remote Administration (v0.8.0): SSH with this computer's own ssh and sftp programs. No passwords are kept.
+        return send(200, await remote.call(body));
       case "POST /api/cancel":
         host.cancel(Array.isArray(body.ids) ? body.ids : []);
         return send(200, { ok: true });

@@ -25,6 +25,8 @@ pub mod topo;
 #[cfg(feature = "topology")]
 pub mod compare;
 pub mod wire;
+pub mod remote;
+pub mod term;
 
 use std::cell::RefCell;
 
@@ -223,6 +225,14 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             Some(x) => x,
             None => return Err(format!("unknown operation {op}")),
         },
+        _ if op.starts_with("rm.") => match remote::call(op, &v) {
+            Some(x) => x,
+            None => return Err(format!("unknown operation {op}")),
+        },
+        _ if op.starts_with("term.") => match term::call(op, &v) {
+            Some(x) => x,
+            None => return Err(format!("unknown operation {op}")),
+        },
         _ if op.starts_with("inv.") => match inventory::call(op, &v, now_of(&v), VERSION) {
             Some(x) => x,
             None => return Err(format!("unknown operation {op}")),
@@ -303,9 +313,9 @@ mod tests {
 
     #[test]
     fn version_matches_cargo() {
-        assert_eq!(VERSION_PACKED, 7 << 8);
+        assert_eq!(VERSION_PACKED, 8 << 8);
         assert_eq!(na_version(), VERSION_PACKED);
-        assert_eq!(VERSION, "0.7.0");
+        assert_eq!(VERSION, "0.8.0");
     }
 
     #[test]

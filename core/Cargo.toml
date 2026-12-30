@@ -1,8 +1,8 @@
 [package]
 name = "netadmin-core"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
-description = "Network Administrator shared core, compiled to WebAssembly (Discovery engine, Topology, Inventory)"
+description = "Network Administrator shared core, compiled to WebAssembly (Discovery engine, Topology, Inventory, Diagnostics, Remote Administration)"
 license = "MIT"
 publish = false
 
