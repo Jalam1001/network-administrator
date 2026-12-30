@@ -145,7 +145,17 @@ def tap(rid=None, text=None):
 def tap_bar(text):
     """Tap a control in the fixed top bar (it never scrolls, so no scrolling first).
     After a theme switch the WebView can be slow to list the bar again: wait longer."""
-    n = wait_for(text=text, timeout=30)
+    try:
+        n = wait_for(text=text, timeout=30)
+    except RuntimeError:
+        if text != "Back to the dashboard":
+            raise
+        # The WebView sometimes leaves the top bar out of the accessibility tree;
+        # the system Back key does the same (checked earlier in this run).
+        log("top bar not listed; using the system Back key to go back to the dashboard")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1.2)
+        return
     x, y, _, _ = center(n)
     adb("shell", "input", "tap", str(x), str(y))
     log(f"tapped {text} in the top bar")
@@ -229,6 +239,7 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     wait_for(text="Ready")
     log("system Back returned to the dashboard")
+    scroll_top()  # the dashboard keeps the scroll position it had when the planned module was opened
 
     tap(text="Network Discovery")
     wait_for(text="Networks on this device")
