@@ -137,7 +137,7 @@ function settingsHtml(net, av) {
     if ((av.otherDns ?? []).length) fields += `<p class="note">This network also lists ${esc(av.otherDns.join(", "))}, on the internet. Diagnostics does not ask it: strictly local.</p>`;
   }
   if (v.test === "speed") {
-    fields += `<p class="small">From <span class="mono">${esc(app.host.base ?? "")}</span>, the phone server this page is paired with.</p>
+    fields += `<p class="small">From the phone server this page is paired with, <span class="mono">${esc((app.host.base ?? "").replace(/^https?:\/\//, ""))}</span>.</p>
       <div class="field"><label for="dg-mb">Download size</label><select id="dg-mb"${dis}>${[5, 10, 25, 50].map((n) => `<option value="${n}"${v.opts.megabytes === n ? " selected" : ""}>${n} MB</option>`).join("")}</select></div>`;
   }
   if (v.test === "quick") {
@@ -154,7 +154,7 @@ function settingsHtml(net, av) {
 }
 
 function sparkline(r) {
-  const s = r.samples ?? [];
+  const s = (r.samples ?? []).map((x) => (x && typeof x === "object" ? x.rttMs : x) ?? null);
   if (r.test !== "ping" || s.length < 2) return "";
   const max = Math.max(1, ...s.filter((x) => x != null));
   const w = 8, gap = 3, h = 48;
@@ -269,7 +269,7 @@ async function runTest() {
   const net = network();
   const host = hostDesc();
   const options = { ...v.opts, target: targetIp(net) };
-  const plan = app.core.call("diag.plan", { test: v.test, network: net ?? {}, host, options, firstId: v.nextId, server: app.host.base ?? "" });
+  const plan = app.core.call("diag.plan", { test: v.test, network: net ?? {}, host, options, firstId: v.nextId, server: (app.host.base ?? "").replace(/^https?:\/\//, "") });
   if (!plan.ok) { v.message = { text: plan.message, tone: "bad" }; return render(); }
   v.nextId = plan.nextId ?? v.nextId + 1000;
   if (v.nextId > 2_000_000_000) v.nextId = FIRST_ID;
