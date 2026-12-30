@@ -129,7 +129,7 @@ Export, Export as CSV. Expected: Android asks where to save; the file opens in a
 
 ### D1. Upgrade and Quick check
 
-Install network-administrator-v0.7.0.apk over v0.6.0. Expected: it installs as an update, the header says v0.7.0, Discovery, Topology and Inventory still show your devices, and 4 Network Diagnostics says Works. In Diagnostics, tick the permission box and Run Quick check. Expected: this device's address, the gateway answered, the DNS server on your network answered, and Internet: Likely, marked Inferred (or Not checked if your DNS server is on the internet).
+Install network-administrator-v0.7.0.apk over v0.6.0. Expected: it installs as an update, the header says v0.7.0, Discovery, Topology and Inventory still show your devices, and 4 Network Diagnostics says Works. In Diagnostics, tick the permission box and Run Quick check. Expected: the box "Also check DNS and the internet" is ticked and the note under it names your DNS servers; this device's address, the gateway answered, the DNS server answered (marked on the internet if it is), and Internet: Works, with the time of the connection to example.com on port 443. Untick the box and run it again: only the local network is checked.
 
 ### D2. Ping and Stop
 

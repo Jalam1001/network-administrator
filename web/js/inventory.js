@@ -446,7 +446,7 @@ function onAppChange() { if (v.root && !v.busy && !document.querySelector("#inv-
 /** Open with a device or a network picked, from links in Discovery and Topology: #/m/inventory?net=…&ip=…&mac=… */
 function readLink() {
   const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
-  if (!q.size || !app.core) return;
+  if (![...q.keys()].length || !app.core) return;
   const net = q.get("net");
   if (net && !q.get("ip")) { v.network = net; v.selected = null; return; }
   const r = app.core.call("inv.find", { inventory: ensureInventory(), network: net ?? "", ip: q.get("ip"), mac: q.get("mac") });

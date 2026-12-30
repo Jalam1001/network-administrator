@@ -4,7 +4,9 @@ package io.github.jalam1001.netadmin.host
  * Limits every action is checked against before anything is sent, whatever
  * the page asks for. The same rules as the local agent (backend/lib/host.mjs):
  * only private, link-local and loopback targets, and UDP only to DNS (the
- * network's own DNS servers), NetBIOS and mDNS.
+ * network's own DNS servers), NetBIOS and mDNS. One exception, for the
+ * Diagnostics internet check (v0.7.0): a single TCP connection to port 443
+ * of a public address, marked purpose "internet"; nothing is sent over it.
  */
 object Rules {
     const val MAX_STEPS = 20
@@ -36,13 +38,24 @@ object Rules {
     private fun isLoopback(a: Long?) = a != null && (a shr 24) == 127L
 
     /** Null when allowed, otherwise the reason. */
-    fun checkReach(ip: String, steps: List<Probes.Step>): String? {
+    fun checkReach(ip: String, steps: List<Probes.Step>, purpose: String = ""): String? {
+        if (purpose == "internet") return checkInternet(ip, steps)
         if (!isLocal(parseIpv4(ip))) return "target is not a private, link-local or loopback address"
         if (steps.isEmpty() || steps.size > MAX_STEPS) return "bad steps"
         for (s in steps) {
             if (s.timeoutMs <= 0 || s.timeoutMs > MAX_TIMEOUT_MS) return "bad timeout"
             if (!s.icmp && s.tcpPort !in 1..65535) return "bad step"
         }
+        return null
+    }
+
+    /** The internet check: one TCP connection to port 443 of a public unicast address. */
+    fun checkInternet(ip: String, steps: List<Probes.Step>): String? {
+        val a = parseIpv4(ip) ?: return "bad address"
+        val first = a shr 24
+        if (isLocal(a) || first == 0L || first >= 224L || (a shr 22) == 0x191L /* 100.64/10 */) return "not a public address"
+        if (steps.size != 1 || steps[0].icmp || steps[0].tcpPort != 443) return "the internet check only connects to TCP port 443"
+        if (steps[0].timeoutMs <= 0 || steps[0].timeoutMs > 5000) return "bad timeout"
         return null
     }
 

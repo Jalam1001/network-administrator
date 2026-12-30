@@ -317,7 +317,13 @@ def main():
     tap(text="Diagnose")
     wait_for(text="Run Ping", timeout=20)
     log("Diagnostics opened from the record with Ping picked")
+    run = find(dump(), text="Run Ping")
+    if run is not None and run.get("enabled") == "false":
+        log("permission box not ticked here yet: ticking it")
+        tap(text="I administer this network")
     tap(text="Run Ping")
+    time.sleep(3)
+    log("after Run Ping: " + text_of(dump())[-300:])
     wait_for(text="Run again", timeout=60)
     n = find(dump(), text="lost")
     log("Ping result: " + (text_of(n)[:200] if n is not None else "(summary not found)"))

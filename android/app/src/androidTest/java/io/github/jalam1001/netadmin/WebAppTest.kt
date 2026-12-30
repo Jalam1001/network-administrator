@@ -121,7 +121,7 @@ class WebAppTest {
 
         // Network Diagnostics from the gateway's record: Ping picked with the gateway, five probes through the app.
         js("document.getElementById('inv-diagnose').click(); return true")
-        waitFor("the Diagnostics screen", 10000, "return !!document.getElementById('dg-setup') || null")
+        waitFor("Diagnostics with Ping picked", 10000, "const t = document.getElementById('dg-test-ping'); return t && t.getAttribute('aria-pressed') === 'true' && document.getElementById('dg-target') ? true : null")
         val tiles = JSONObject(js("""return {ping: document.getElementById('dg-test-ping').getAttribute('aria-pressed'), target: document.getElementById('dg-target').value,
             trace: document.getElementById('dg-test-trace').disabled, speed: document.getElementById('dg-test-speed').disabled}"""))
         Log.i("NetAdminTest", "diagnostics opened: $tiles")
@@ -131,25 +131,23 @@ class WebAppTest {
         assertTrue("speed needs a second device", tiles.getBoolean("speed"))
         js("const c = document.getElementById('dg-count'); c.value = '5'; c.dispatchEvent(new Event('change', {bubbles: true})); return true")
         js("const a = document.getElementById('dg-auth'); if (!a.checked) a.click(); document.getElementById('dg-run').click(); return true")
-        val ping = waitFor("the ping result", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length && !document.getElementById('dg-stop') ? JSON.stringify(h[0]) : null")
+        val ping = waitFor("the ping result", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length && !document.getElementById('dg-stop') ? h[0] : null")
         Log.i("NetAdminTest", "ping result $ping")
         val pr = JSONObject(ping)
         assertEquals("ping", pr.getString("test"))
         assertEquals("10.0.2.2", pr.getString("target"))
         assertEquals(5, pr.getJSONArray("samples").length())
         assertTrue(pr.getString("verdict") in listOf("pass", "partial", "fail"))
-        // Quick check: gateway and the emulator's DNS server (a local address); the internet line is only inferred.
+        // Quick check with its internet checks: gateway, the emulator's DNS server, then one connection to port 443.
         js("document.getElementById('dg-test-quick').click(); return true")
         js("document.getElementById('dg-run').click(); return true")
-        val quick = waitFor("the quick check", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length > 1 && !document.getElementById('dg-stop') ? JSON.stringify(h[0]) : null")
+        val quick = waitFor("the quick check", 30000, "const h = JSON.parse(localStorage.getItem('netadmin.v1.diagnostics') || '[]'); return h.length > 1 && !document.getElementById('dg-stop') ? h[0] : null")
         Log.i("NetAdminTest", "quick check $quick")
         val q = JSONObject(quick)
         assertEquals("quick", q.getString("test"))
         val lines = q.getJSONArray("lines")
-        for (i in 0 until lines.length()) {
-            val l = lines.getJSONObject(i)
-            if (l.getString("label") == "Internet") assertTrue(l.toString(), l.getString("tag") != "verified")
-        }
+        val labels = (0 until lines.length()).map { lines.getJSONObject(it).getString("label") }
+        assertTrue(labels.toString(), labels.containsAll(listOf("This device's network", "Gateway", "DNS server", "Internet")))
         scenario.close()
     }
 

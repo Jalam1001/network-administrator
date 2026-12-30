@@ -205,13 +205,13 @@ async function diagnosticsChecks(p) {
   await p.screenshot({ path: `${OUT}/web-32-diagnostics-ports.png`, fullPage: true });
   // DNS lookup: asks only a local DNS server.
   await p.click("#dg-test-dns");
-  const servers = await p.$$eval("#dg-server option", (o) => o.map((x) => x.value).filter(Boolean));
+  const servers = await p.$$eval("#dg-server option", (o) => o.map((x) => [x.value, x.textContent]).filter((x) => x[0]));
   const local = (ip) => /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  check("Diagnostics: the DNS server list holds only local addresses", servers.every(local), servers.join(", ") || "none on this machine");
+  check("Diagnostics: the DNS server list holds this device's DNS servers, any on the internet marked so", servers.every(([ip, t]) => local(ip) || /on the internet/.test(t)), servers.map((x) => x[1]).join("; ") || "none on this machine");
   if (servers.length) {
     await p.fill("#dg-name", "localhost");
     r = await runTo(20000);
-    check("Diagnostics: DNS lookup gives a result from a local server", !!r && r.lines.some((l) => l.label === "DNS server" && local(l.value)), r?.summary);
+    check("Diagnostics: DNS lookup gives a result from this device's DNS server", !!r && r.lines.some((l) => l.label === "DNS server"), r?.summary);
   } else {
     await p.fill("#dg-name", "localhost");
     await p.click("#dg-run");
@@ -224,12 +224,20 @@ async function diagnosticsChecks(p) {
   await p.fill("#dg-typed", "127.0.0.1");
   r = await runTo(90000);
   check("Diagnostics: Traceroute runs on the computer, or says the tool is missing", r?.verdict === "pass" || /not installed/.test(JSON.stringify(r?.lines ?? [])), r?.summary);
-  // Quick check: the internet line is only ever inferred from a local DNS server.
+  // Quick check with its internet checks (the default): the screen says what leaves the network.
   await p.click("#dg-test-quick");
+  check("Diagnostics: Quick check says the DNS and internet checks leave the local network", await p.isChecked("#dg-inet") && /leave your local network/.test(await p.textContent("#dg-inet-note")));
   r = await runTo(30000);
-  const inet = r?.lines.find((l) => l.label === "Internet");
-  check("Diagnostics: Quick check covers this device, the gateway and DNS", ["This device's network", "Gateway", "DNS server on this network", "Internet"].every((x) => r?.lines.some((l) => l.label === x)), r?.lines.map((l) => l.label).join(", "));
-  check("Diagnostics: the internet line is inferred or unavailable, never verified (nothing probes the internet)", !inet || inet.tag !== "verified", inet ? `${inet.value} (${inet.tag})` : "no internet line");
+  let inet = r?.lines.find((l) => l.label === "Internet");
+  check("Diagnostics: Quick check covers this device, the gateway, DNS and the internet", ["This device's network", "Gateway", "DNS server", "Internet"].every((x) => r?.lines.some((l) => l.label === x)), r?.lines.map((l) => `${l.label}: ${l.value}`).join("; "));
+  check("Diagnostics: the internet line comes from a real connection or says why not", !!inet && (["Works", "No connection", "Reachable", "Partly reachable"].includes(inet.value) ? inet.tag === "verified" : inet.tag !== "verified"), inet ? `${inet.value} (${inet.tag}): ${inet.note}` : "no internet line");
+  // Internet checks off: local only, the internet line is never verified.
+  await p.uncheck("#dg-inet");
+  check("Diagnostics: with the internet checks off the screen says only the local network is checked", /Only the local network/.test(await p.textContent("#dg-inet-note")));
+  r = await runTo(30000);
+  inet = r?.lines.find((l) => l.label === "Internet");
+  check("Diagnostics: internet checks off: no connection to the internet, the line not verified", r?.lines.every((l) => !/port 443/.test(l.note ?? "")) && (!inet || inet.tag !== "verified"), inet ? `${inet.value} (${inet.tag})` : "no internet line");
+  await p.check("#dg-inet");
   await p.screenshot({ path: `${OUT}/web-33-diagnostics-quick.png`, fullPage: true });
   // Stop
   await p.click("#dg-test-ping");
@@ -245,7 +253,7 @@ async function diagnosticsChecks(p) {
   check("Diagnostics: Stop ends a test at once and keeps what it had", r?.verdict === "stopped" && r.stats.sent < 20 && Date.now() - s0 < 2000, `${r?.summary}, ${Date.now() - s0} ms`);
   // History, reports, import, delete
   const kept = await p.locator(".dg-row").count();
-  check("Diagnostics: every finished test is in the history", kept >= 5, `${kept} results`);
+  check("Diagnostics: every finished test is in the history", kept >= 6, `${kept} results`);
   await p.locator(".dg-row").nth(kept - 1).click();
   check("Diagnostics: tapping a history row shows that result", (await p.textContent("#dg-result")).includes("Ping"));
   const rep = {};
@@ -257,7 +265,7 @@ async function diagnosticsChecks(p) {
     rep[k] = readFileSync(path, "utf8");
     check(`Diagnostics: report as ${k.toUpperCase()} saves a file`, dl.suggestedFilename().startsWith("network-diagnostics-") && rep[k].includes("127.0.0.1"), `${dl.suggestedFilename()}, ${rep[k].length} bytes`);
   }
-  check("Diagnostics: the HTML report has no scripts and says strictly local", !/<script/i.test(rep.html) && /Strictly local/.test(rep.html));
+  check("Diagnostics: the HTML report has no scripts and says what leaves the local network", !/<script/i.test(rep.html) && /leave it/.test(rep.html));
   await p.click("#dg-delete");
   check("Diagnostics: Delete removes one result", (await p.locator(".dg-row").count()) === kept - 1);
   await p.setInputFiles("#dg-file", { name: "diag.json", mimeType: "application/json", buffer: Buffer.from(rep.json) });
