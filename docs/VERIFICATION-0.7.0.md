@@ -72,6 +72,10 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile,
 
 The release is built from main after this report was added; it differs from the tested build 73b4d27 only in this file and PROJECT_STATUS.md (no code, web or Android change). The build id in the header will be the release commit.
 
+## Release
+
+Javed published v0.7.0 on 30 December 2026, 13:45 UTC, at main 3a19ef6 (since the tested build 73b4d27: this report and PROJECT_STATUS.md; no app change). The release build (run 52762754119) ran every check again and passed on both emulators. Checked afterwards: 16 files attached; the APK (616,063 bytes, SHA-256 a0b6b583b7e82f488d88f5d37e9d911d4143144c340bf24af41afded4e28e15a) matches its .sha256 file; the WASM core, web zip and agent zip match checksums-other.sha256; app id io.github.jalam1001.netadmin, versionCode 700, permissions unchanged; signed with the same key as v0.6.0 (certificate SHA-256 2e6dbc48...cc27); inside the APK, every file is the same as in the test APK Javed tried except the three files that carry the build id (build.json, js/version.js, sw.js); latest release = v0.7.0, and the website's download link answers.
+
 ## Open defects
 
 None known. Limits by design: no traceroute or speed test on the phone by itself; the internet check uses example.com on port 443 only.
