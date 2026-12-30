@@ -11,6 +11,8 @@
 //! `na_call`, and reads the JSON answer from `na_result_ptr`/`na_result_len`.
 
 pub mod engine;
+/// Network Diagnostics (Phase 4, v0.7.0).
+pub mod diag;
 /// Device Inventory (Phase 3, v0.6.0).
 pub mod inventory;
 pub mod ipv4;
@@ -128,6 +130,7 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             ("maxScanAddresses", ipv4::MAX_SCAN_ADDRESSES.into()),
             ("topology", cfg!(feature = "topology").into()),
             ("inventory", true.into()),
+            ("diagnostics", true.into()),
         ]),
         "core.selftest" => selftest(),
         "range.check" => {
@@ -215,6 +218,10 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
         "topo.import" => match topo::read_snapshot(v.get("text").str_or("")) {
             Ok(s) => obj(vec![("ok", true.into()), ("snapshot", s)]),
             Err(msg) => obj(vec![("ok", false.into()), ("message", msg.into())]),
+        },
+        _ if op.starts_with("diag.") => match diag::call(op, &v) {
+            Some(x) => x,
+            None => return Err(format!("unknown operation {op}")),
         },
         _ if op.starts_with("inv.") => match inventory::call(op, &v, now_of(&v), VERSION) {
             Some(x) => x,

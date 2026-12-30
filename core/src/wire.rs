@@ -29,6 +29,11 @@ fn u16be(out: &mut Vec<u8>, v: u16) {
 /// A query with one PTR question. `unicast_response` sets the mDNS QU bit.
 /// `recursion` sets RD, which a normal DNS server needs; mDNS leaves it off.
 pub fn ptr_query(id: u16, name: &str, unicast_response: bool, recursion: bool) -> Option<Vec<u8>> {
+    query(id, name, TYPE_PTR, unicast_response, recursion)
+}
+
+/// A query with one question of any type (A for a name lookup, PTR for a reverse one).
+pub fn query(id: u16, name: &str, qtype: u16, unicast_response: bool, recursion: bool) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(64);
     u16be(&mut out, id);
     u16be(&mut out, if recursion { 0x0100 } else { 0 });
@@ -45,7 +50,7 @@ pub fn ptr_query(id: u16, name: &str, unicast_response: bool, recursion: bool) -
         out.extend_from_slice(b);
     }
     out.push(0);
-    u16be(&mut out, TYPE_PTR);
+    u16be(&mut out, qtype);
     u16be(&mut out, if unicast_response { 0x8001 } else { 0x0001 });
     Some(out)
 }
@@ -146,6 +151,11 @@ fn parse_into(m: &[u8], out: &mut Vec<Record>) -> Option<()> {
         pos = rd + rdlen;
     }
     Some(())
+}
+
+/// The response code (0 = no error, 3 = no such name), or None if too short.
+pub fn rcode(m: &[u8]) -> Option<u8> {
+    (m.len() >= 4).then(|| m[3] & 0x0f)
 }
 
 /// True when the message has the QR (response) bit set.
