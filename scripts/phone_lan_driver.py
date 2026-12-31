@@ -198,7 +198,7 @@ def main():
     u.shot("lan-06-phone-page-scan.png")
 
     # 4. Another page pairs with the same code.
-    m = re.search(r"Pairing code: (\d{6})", note_text())
+    m = re.search(r"[Pp]airing code:? (\d{6})", note_text())
     new_code = m.group(1) if m else None
     log(f"the code stayed the same after a pairing: {new_code == code}")
     if new_code != code:

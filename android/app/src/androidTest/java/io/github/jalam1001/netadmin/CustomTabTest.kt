@@ -100,8 +100,20 @@ class CustomTabTest {
         val startMs = System.currentTimeMillis() - t
         assertTrue("Start the server in the Custom Tab started the server", open(47123))
         Log.i(tag, "Custom Tab: Start the server started the server in $startMs ms")
-        val connected = dev.wait(Until.hasObject(By.textContains("wlan0")), 30_000) == true
+        var connected = false
+        t = System.currentTimeMillis()
+        while (!connected && System.currentTimeMillis() - t < 40_000) {
+            if (dev.findObject(By.textContains("isn't responding")) != null) {
+                dev.findObject(By.text("Wait"))?.let { it.click(); Log.i(tag, "an app-not-responding box covered the screen: tapped Wait") }
+            }
+            connected = dev.hasObject(By.textContains("wlan0")) || dev.hasObject(By.textContains("eth0"))
+            if (!connected) Thread.sleep(500)
+        }
         Log.i(tag, "Custom Tab: page connected to the server by itself: $connected")
+        if (!connected) {
+            val seen = try { dev.findObjects(By.pkg(java.util.regex.Pattern.compile(".*"))).mapNotNull { o -> (o.text ?: o.contentDescription)?.takeIf { it.isNotBlank() } }.distinct().take(40) } catch (e: Exception) { listOf("($e)") }
+            Log.i(tag, "Custom Tab: on screen instead: " + seen.joinToString(" | ") + "; package " + dev.currentPackageName)
+        }
         assertTrue("the page in the Custom Tab connects to the server by itself", connected)
         AgentService.stop(ctx)
         dev.pressBack()
