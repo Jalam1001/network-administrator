@@ -400,7 +400,9 @@ function route() {
 }
 
 function subtitle() {
-  return `v${APP_VERSION} · build ${APP_BUILD} · ${app.host.kind === "android" ? "Android app" : app.host.label}`;
+  // One short line under the title; the dashboard's Status card says the rest in full.
+  const where = app.host.kind === "android" ? "Android app" : app.host.lan ? "Browser, phone server" : app.host.kind === "agent" ? "Browser, local server" : "Web browser";
+  return `v${APP_VERSION} · build ${APP_BUILD} · ${where}`;
 }
 
 /** A browser may still run a copy it kept from an older build. build.json is

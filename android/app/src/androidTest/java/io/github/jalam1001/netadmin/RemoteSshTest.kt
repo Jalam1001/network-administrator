@@ -1,5 +1,6 @@
 package io.github.jalam1001.netadmin
 
+import android.os.Build
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,6 +75,27 @@ class RemoteSshTest {
         // A public address is refused before anything is sent.
         click("rm-add")
         waitFor("the host form", 5000, "return !!document.getElementById('fm-address') || null")
+
+        // Typing with the keyboard open, with the phone server running (Javed, 31 Dec: "The keyboard
+        // comes up but goes out again"). The keyboard makes the WebView shorter; real key events go to
+        // each box in turn, and each must keep the focus and what was typed.
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        if (Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS")
+        AgentService.start(ctx)
+        val tall = IntArray(1)
+        for (id in listOf("fm-name", "fm-address", "fm-port", "fm-user")) {
+            js("const i = document.getElementById('$id'); i.focus(); i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})); return true")
+            scenario.onActivity { a -> if (tall[0] == 0) tall[0] = a.webView.height; a.webView.layoutParams = a.webView.layoutParams.apply { height = tall[0] * 55 / 100 } }
+            Thread.sleep(600)
+            InstrumentationRegistry.getInstrumentation().sendStringSync("42")
+            Thread.sleep(300)
+            val r = js("return {active: document.activeElement?.id, value: document.getElementById('$id').value}")
+            scenario.onActivity { a -> a.webView.layoutParams = a.webView.layoutParams.apply { height = android.view.ViewGroup.LayoutParams.MATCH_PARENT } }
+            Thread.sleep(600)
+            Log.i("NetAdminTest", "Remote: typed into $id with the keyboard open: $r")
+            assertTrue("$id keeps the focus and the typing while the keyboard is open ($r)", r.contains("\"active\":\"$id\"") && r.contains("42"))
+        }
+        AgentService.stop(ctx)
         fill("fm-name", "Test server"); fill("fm-address", "8.8.8.8"); fill("fm-user", "netadmin-test")
         click("fm-save")
         waitFor("the address refused", 5000, "return document.getElementById('fm-address')?.getAttribute('aria-invalid') === 'true' || null")

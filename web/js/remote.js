@@ -1240,7 +1240,17 @@ function onKey(e) {
 }
 
 let resizeTimer = null;
-function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => (v.term[v.hostId] ? resizeTerm() : render()), 200); }
+let lastWidth = innerWidth;
+function onResize() {
+  // Only a change of width changes the layout. A phone's keyboard changes only the height,
+  // and a redraw then would take the focus from the box being typed in and close the keyboard.
+  // The open terminal is the exception: it fits its rows to the space left (its own box keeps the focus).
+  const widthChanged = innerWidth !== lastWidth;
+  lastWidth = innerWidth;
+  const term = v.term[v.hostId] && v.conn[v.hostId]?.state === "connected" && v.tab === "terminal" && !v.form;
+  if (!widthChanged && !term) return;
+  clearTimeout(resizeTimer); resizeTimer = setTimeout(() => (term ? resizeTerm() : render()), 200);
+}
 function onAppChange() {
   // The host changed (paired, agent found or lost): read what it can do again.
   if (!v.root || document.querySelector("#rm-dialog") || v.form || document.activeElement?.id === "rm-input" || document.activeElement?.id === "rm-search") return;
@@ -1259,6 +1269,7 @@ function readLink() {
 }
 
 export async function mountRemote(main) {
+  lastWidth = innerWidth;
   v.root = main;
   v.menu = null;
   main.onclick = onClick;

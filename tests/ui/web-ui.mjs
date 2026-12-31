@@ -177,6 +177,7 @@ async function diagnosticsChecks(p) {
   // Ping 127.0.0.1, five probes
   await p.click("#dg-test-ping");
   await p.selectOption("#dg-target", "typed");
+  check("Diagnostics: typing an address survives the keyboard making the page shorter", await keyboardSafe(p, ["dg-typed"]));
   await p.fill("#dg-typed", "127.0.0.1");
   await p.selectOption("#dg-count", "5");
   await auth();
@@ -322,6 +323,9 @@ async function remoteChecks(p) {
   await p.click("#rm-add");
   check("Remote: agent logins are this computer's keys or a password asked each time",
     JSON.stringify(await p.$$eval("#fm-login option", (o) => o.map((x) => x.value))) === JSON.stringify(["agentKeys", "password"]));
+  // A phone's keyboard makes the page shorter while you type. That must not redraw the
+  // form and take the focus away (Javed, 31 Dec: "The keyboard comes up but goes out again").
+  check("Remote: typing in every Add host box survives the keyboard making the page shorter", await keyboardSafe(p, ["fm-name", "fm-address", "fm-port", "fm-user"]));
   await p.fill("#fm-name", "Fixture");
   await p.fill("#fm-address", "8.8.8.8");
   await p.fill("#fm-user", "netadmin-test");
@@ -584,6 +588,7 @@ async function inventoryChecks(p) {
   await p.screenshot({ path: `${OUT}/web-20-inventory.png`, fullPage: true });
   // Search
   // The stopped wide scan above may have found 127.0.0.30 and up too, so every match must contain the text.
+  check("Inventory: typing in Search survives the keyboard making the page shorter", await keyboardSafe(p, ["inv-search"]));
   await p.fill("#inv-search", "127.0.0.3");
   await until(p, (n) => { const r = [...document.querySelectorAll(".inv-row")]; return r.length >= 1 && r.length < n && r.every((e) => e.textContent.includes("127.0.0.3")); }, 15000, rows);
   check("Inventory: Search finds a device by IP", true, `${await p.locator(".inv-row").count()} of ${rows} rows`);
@@ -689,6 +694,25 @@ async function inventoryChecks(p) {
 }
 
 const cspErrors = [];
+/** Each box keeps the focus and what is typed while the page height changes, as when a phone's keyboard opens. */
+async function keyboardSafe(p, ids) {
+  const size = p.viewportSize();
+  let ok = true;
+  for (const id of ids) {
+    await p.focus(`#${id}`);
+    await p.setViewportSize({ width: size.width, height: Math.round(size.height * 0.55) });
+    await p.waitForTimeout(450);
+    await p.keyboard.type("7");
+    const r = await p.evaluate((id) => ({ active: document.activeElement?.id, value: document.getElementById(id)?.value ?? "" }), id);
+    await p.setViewportSize(size);
+    await p.waitForTimeout(450);
+    const after = await p.evaluate((id) => document.getElementById(id)?.value ?? "", id);
+    if (r.active !== id || !r.value.endsWith("7") || !after.endsWith("7")) { ok = false; console.log(`keyboard check: ${id} lost (${JSON.stringify(r)}, after ${after})`); }
+    await p.fill(`#${id}`, "");
+  }
+  return ok;
+}
+
 async function page(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const p = await ctx.newPage();

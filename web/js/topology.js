@@ -528,7 +528,14 @@ function onKey(e) {
 }
 
 let resizeTimer = null;
-function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); }
+let lastWidth = innerWidth;
+function onResize() {
+  // Only a change of width changes the layout. A phone's keyboard changes only the height,
+  // and a redraw then would take the focus from the box being typed in and close the keyboard.
+  if (innerWidth === lastWidth) return;
+  lastWidth = innerWidth;
+  clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150);
+}
 function onAppChange() { if (t.root && !t.busy && !document.querySelector("#topo-dialog")) render(); }
 
 /** Open with a device picked, from Device Inventory: #/m/topology?net=<subnet>&ip=<address> */
@@ -547,6 +554,7 @@ function readLink() {
 }
 
 export function mountTopology(main) {
+  lastWidth = innerWidth;
   t.root = main;
   t.menu = null;
   readLink();

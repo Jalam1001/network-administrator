@@ -468,7 +468,14 @@ function onKey(e) {
 }
 
 let resizeTimer = null;
-function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); }
+let lastWidth = innerWidth;
+function onResize() {
+  // Only a change of width changes the layout. A phone's keyboard changes only the height,
+  // and a redraw then would take the focus from the box being typed in and close the keyboard.
+  if (innerWidth === lastWidth) return;
+  lastWidth = innerWidth;
+  clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150);
+}
 function onAppChange() {
   const typing = ["dg-typed", "dg-ports", "dg-name"].includes(document.activeElement?.id);
   if (v.root && !v.run && !typing && !document.querySelector("#dg-dialog")) render();
@@ -486,6 +493,7 @@ function readLink() {
 }
 
 export function mountDiagnostics(main) {
+  lastWidth = innerWidth;
   v.root = main;
   v.menu = null;
   main.onclick = onClick;
