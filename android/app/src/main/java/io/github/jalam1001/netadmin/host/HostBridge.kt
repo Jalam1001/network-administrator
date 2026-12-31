@@ -112,7 +112,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
 
     private fun send(o: JSONObject) {
         val text = o.toString()
-        main.post { try { proxy?.postMessage(text) } catch (_: IllegalStateException) {} }
+        main.post { try { proxy?.postMessage(text) } catch (_: Exception) {} }
     }
 
     private fun save(n: Int, name: String, mime: String, data: ByteArray) {
@@ -146,7 +146,8 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
     private fun bg(task: () -> Unit) {
         if (closed) return
         try {
-            io.execute(task)
+            // A throw on a pool thread would end the whole app, so every task is guarded.
+            io.execute { try { task() } catch (t: Throwable) { android.util.Log.w("NetAdmin", "background task failed", t) } }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             // the bridge was closed between the check and the call
         }

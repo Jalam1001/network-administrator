@@ -304,7 +304,7 @@ class SshRemote(private val vault: RemoteVault, private val via: String = "direc
             if (sh.events.size > 4000) { sh.events.subList(0, 1000).clear(); sh.first += 1000 }
             sh.lock.notifyAll()
         }
-        sh.listener?.invoke(e)
+        try { sh.listener?.invoke(e) } catch (t: Throwable) { System.err.println("NetAdmin: terminal event not delivered: $t") }
     }
 
     /** Open a terminal. [listener] gets each event (the app's own screen); paired browsers read them with [shellEvents]. */
@@ -333,10 +333,12 @@ class SshRemote(private val vault: RemoteVault, private val via: String = "direc
                     }
                 } catch (_: Exception) {
                 } finally {
-                    val code = ch.exitStatus
-                    ch.disconnect(); s.disconnect()
+                    // Nothing here may throw: this thread's end must never end the app.
+                    val code = try { ch.exitStatus } catch (_: Throwable) { -1 }
+                    try { ch.disconnect() } catch (_: Throwable) {}
+                    try { s.disconnect() } catch (_: Throwable) {}
                     sh.closed = true
-                    push(sh, JSONObject().put("type", "closed").put("code", code))
+                    try { push(sh, JSONObject().put("type", "closed").put("code", code)) } catch (_: Throwable) {}
                 }
             }, "netadmin-ssh-$sid").apply { isDaemon = true }.start()
             ok().put("sid", sid)

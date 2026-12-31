@@ -45,6 +45,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 - A host could not be saved twice with different logins (password and key); now it can.
 - The Chrome Custom Tab instrumented test (unchanged since v0.4.0) failed on some runs on both emulators from 30 December 19:00 UTC, on unchanged code. Its new log showed why: the emulator's own "Pixel Launcher isn't responding" box covered the screen. The test now taps Wait on that box and declines Chrome's own screens.
 - One browser check from v0.7.0 (Diagnostics: 8.8.8.8 refused, waits 5 s for the message) timed out once on main and passed when the job ran again; it passed on every other run.
+- Once, on the Android 13 emulator, the app's process ended as the SSH test disconnected (after the terminal and System checks had passed). The log kept no stack. A throw on a background thread (the SSH reader's clean-up, a terminal event, any bridge task) would end the app, so all of them are now guarded, and the emulator log now keeps crash reports.
 - Typing into the app's form with adb in the emulator run proved unreliable (WebView focus and IME), so the SSH run through the Android screen became an instrumented test that drives the page itself, with the same host code.
 
 ## APK and core
