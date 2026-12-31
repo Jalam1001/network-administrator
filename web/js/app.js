@@ -88,20 +88,23 @@ function phoneServerHtml(st) {
   const on = st.running;
   let h = `<p class="small menu-note" id="ps-state">${on ? "Running on this phone. A browser on this phone connects by itself." : esc(st.error ?? "Off.")}</p>
     <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle" class="menu-btn${on ? " stop" : ""}">${on ? "Stop the server" : "Start the server"}</button>
-    <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>
-    <label class="menu-check"><input type="checkbox" id="ps-ssh"${st.sshAllowed ? " checked" : ""}> Allow remote administration (SSH) through this server</label>
-    <p class="small menu-note">${st.sshAllowed ? "On. Only browsers paired with this phone (Allow other devices, then the pairing code) can use it, also a browser on this phone. Passwords and keys stay in this app." : "Off. Paired pages can scan through the server but cannot open SSH connections."}</p>`;
+    <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>`;
+  // What another device needs comes first, in large type, right under its switch (Javed, 31 Dec: "No port no 6 digit").
   if (st.lanAddress) {
-    h += `<p class="small menu-note">On another device, open the web app, then enter:</p>
+    h += `<div class="menu-pair"><p class="small menu-note">On another device, open the web app, then enter this address and code:</p>
       <p class="menu-big mono" id="ps-address">${esc(st.lanAddress)}</p>
-      <p class="small menu-note">Pairing code (stays the same until you ask for a new one)</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p>
-      <button type="button" role="menuitem" data-action="ps-newcode">New pairing code</button>
-      <p class="small menu-note">While other devices are allowed, the phone stays awake so they can reach it. Turn this off when you are done.</p>
+      <p class="small menu-note">Pairing code</p><p class="menu-code mono" id="ps-code">${esc(st.lanCode ?? "")}</p></div>`;
+  } else if (st.lanAllowed && on && st.lanError) h += `<p class="small menu-note bad">${esc(st.lanError)}</p>`;
+  else if (st.lanAllowed && !on) h += `<p class="small menu-note">Other devices can connect while the server runs.</p>`;
+  h += `<label class="menu-check"><input type="checkbox" id="ps-ssh"${st.sshAllowed ? " checked" : ""}> Allow remote administration (SSH) through this server</label>
+    <p class="small menu-note">${st.sshAllowed ? "On. Only browsers paired with this phone can use it. Passwords and keys stay in this app." : "Off. Paired pages can scan through the server but cannot open SSH connections."}</p>`;
+  if (st.lanAddress) {
+    h += `<button type="button" role="menuitem" data-action="ps-newcode">New pairing code</button>
+      <p class="small menu-note">The code stays the same until you ask for a new one. While other devices are allowed, the phone stays awake so they can reach it. Turn this off when you are done.</p>
       <p class="small menu-note">The first time, the browser warns that it does not know this phone's certificate. That is expected: the certificate was made on this phone. Choose Advanced, then Proceed. To be sure it is this phone, its certificate's SHA-256 fingerprint is:</p>
       <p class="small menu-note mono menu-fp" id="ps-fingerprint">${esc(st.lanFingerprint ?? "")}</p>
       <button type="button" role="menuitem" data-action="ps-forget">Forget paired devices (${st.paired ?? 0})</button>`;
-  } else if (st.lanAllowed && on && st.lanError) h += `<p class="small menu-note bad">${esc(st.lanError)}</p>`;
-  else if (st.lanAllowed && !on) h += `<p class="small menu-note">Other devices can connect while the server runs.</p>`;
+  }
   return h;
 }
 

@@ -314,8 +314,9 @@ class AgentService : Service() {
 
     private fun text(withCode: Boolean): String = when {
         !running -> lastError ?: "Stopped."
-        lanAddress != null -> "Running on this phone and on your network at $lanAddress." + (if (withCode) " Pairing code: $lanCode." else "") +
-            " The phone stays awake while other devices are allowed."
+        // What another device needs comes first, so it shows even when the notification is folded.
+        lanAddress != null -> (if (withCode) "Address $lanAddress · pairing code $lanCode. " else "Address $lanAddress. ") +
+            "On another device, open the web app and enter them. The phone stays awake while other devices are allowed."
         lanError != null -> "Running on this phone. ${lanError}"
         else -> "Running on this phone. Open the web app in your browser; it connects by itself."
     }

@@ -141,6 +141,18 @@ def main():
     if not addr or not code:
         raise RuntimeError("the app did not show an address and pairing code; " + u.describe(u.dump()))
     log(f"the app shows the address {addr}, pairing code {code}, certificate fingerprint {fp}")
+    # They must be on the screen, not only in the page below it (Javed's OnePlus, 31 Dec:
+    # "No port no 6 digit" while both were in the page, out of sight).
+    root = u.dump()
+    for rid, value in (("ps-address", addr), ("ps-code", code)):
+        n = u.find(root, rid=rid) or u.find(root, text=value)
+        if n is None:
+            raise RuntimeError(f"{rid} not found in the UI tree")
+        else:
+            _, y, _, _ = u.center(n)
+            log(f"{rid} on screen at y={y} of {u.H}: " + ("PASS" if 0 < y < u.H * 0.92 else "FAIL"))
+            if not 0 < y < u.H * 0.92:
+                raise RuntimeError(f"{rid} is not on the screen when the menu opens (y={y}, screen {u.H})")
     u.shot("lan-02-menu-on.png")
     n = note_text()
     log("the notification shows the same address and code: " + str(addr in n and code in n))

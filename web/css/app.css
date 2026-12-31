@@ -416,3 +416,7 @@ h2.bad, .bad { color: var(--bad); }
 .menu button.menu-btn { justify-content: center; width: calc(100% - 20px); margin: 6px 10px 8px; min-height: 52px; border: 2px solid var(--primary); background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: 800; text-align: center; }
 .menu button.menu-btn:hover { background: var(--primary); filter: brightness(1.08); }
 .menu button.menu-btn.stop { background: var(--card); color: var(--bad); border-color: var(--bad); }
+/* The menu scrolls when it is taller than the screen (the phone server part grew in v0.8.0). */
+.menu { max-height: calc(100vh - 72px); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+.menu-pair { margin: 4px 0 6px; padding: 6px 0 2px; border: 2px solid var(--primary); border-radius: 10px; }
+.menu-pair .menu-big { font-size: 24px; }

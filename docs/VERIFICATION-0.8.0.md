@@ -74,6 +74,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 ## Found by Javed on the test APK
 
 - 31 December 00:19 UTC, his screenshot of the menu on Network Discovery: "I can't find the place to start the server?" Start the server looked like a plain line of text, like the theme choices above it. Fixed on branch v0.8-remote for the next test APK: it is now a filled button (and Stop the server an outlined red one). Also, the open menu redrew the phone server part every 2 seconds, replacing the button, so a tap that landed during a redraw could be lost; it now redraws only when something changed. Both fixes are in the second test APK.
+- 31 December 00:27 UTC, on his OnePlus 8 Pro (which runs the APK and the phone server): with the server running and Allow other devices ticked, "No port no 6 digit". The address and pairing code were in the menu, but v0.8.0's new SSH switch and its note pushed them below the bottom of the screen, and the menu could not scroll (it is fixed to the screen with no scroll). CI did not catch it because its driver read them from the page whether or not they were on the screen. Fixed in the second test APK: the menu scrolls; the address and code sit in a framed box right under Allow other devices, in large type; the server's notification starts with them; and the LAN driver now fails if either is off the screen.
 
 ## Open defects
 

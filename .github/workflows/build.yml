@@ -427,6 +427,11 @@ jobs:
           name: apk
           path: apk/
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-api35
+          path: shots/
+
       - name: Push the tested APK to the apk-drop branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -436,6 +441,10 @@ jobs:
           v=$(basename "$src" .apk | sed 's/^network-administrator-v//')
           name="network-administrator-v$v-test.apk"
           mkdir drop && cp "$src" "drop/$name"
+          # Pictures of this APK on the Android 15 emulator, to check the screens that changed.
+          mkdir -p drop/screens
+          for f in 01-dashboard 11-remote-hosts 13-remote-terminal 14-remote-system; do [ -s "shots/$f.png" ] && cp "shots/$f.png" drop/screens/ || true; done
+          find shots -name 'lan-0[12]-*.png' -exec cp {} drop/screens/ \; || true
           (cd drop && sha256sum "$name" > "$name.sha256")
           {
             echo "Test APK, not a release."
