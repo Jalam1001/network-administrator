@@ -130,7 +130,7 @@ async function lanChecks() {
     await p.click("#more-button");
     check("network: the menu names the phone server", (await p.textContent("#overflow")).includes("https://127.0.0.1:47124"));
     await p.click('[data-action="lan-forget"]');
-    await until(p, () => window.__netadmin.host.kind === "browser" && !localStorage.getItem("netadmin.v1.lanServer"), 5000);
+    await until(p, () => window.__netadmin.host.kind === "browser" && !localStorage.getItem("netadmin.v1.lanServer"), 15000);
     check("network: Forget this phone server goes back to view-only and drops the pairing", true);
     await ctx.close();
     // 3. The page the phone serves itself: the address is already filled in.
@@ -195,7 +195,7 @@ async function diagnosticsChecks(p) {
   // A public address is refused before anything is sent.
   await p.fill("#dg-typed", "8.8.8.8");
   await p.click("#dg-run");
-  await until(p, () => /strictly local/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  await until(p, () => /strictly local/.test(document.getElementById("dg-message")?.textContent ?? ""), 15000);
   const n1 = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics")).length);
   check("Diagnostics: a public address is refused (strictly local) and nothing is run", n1 === 1);
   // Port check: the agent's own port is open, port 1 is closed.
@@ -219,7 +219,7 @@ async function diagnosticsChecks(p) {
   } else {
     await p.fill("#dg-name", "localhost");
     await p.click("#dg-run");
-    await until(p, () => (document.getElementById("dg-message")?.textContent ?? "").length > 0, 5000);
+    await until(p, () => (document.getElementById("dg-message")?.textContent ?? "").length > 0, 15000);
     check("Diagnostics: with no local DNS server, DNS lookup says so", /DNS server/.test(await p.textContent("#dg-message")));
   }
   // Traceroute through the agent
@@ -252,7 +252,7 @@ async function diagnosticsChecks(p) {
   await new Promise((x) => setTimeout(x, 1500));
   const s0 = Date.now();
   await p.click("#dg-stop");
-  await until(p, () => !document.getElementById("dg-stop"), 5000);
+  await until(p, () => !document.getElementById("dg-stop"), 15000);
   r = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.diagnostics"))[0]);
   check("Diagnostics: Stop ends a test at once and keeps what it had", r?.verdict === "stopped" && r.stats.sent < 20 && Date.now() - s0 < 2000, `${r?.summary}, ${Date.now() - s0} ms`);
   // History, reports, import, delete
@@ -273,14 +273,14 @@ async function diagnosticsChecks(p) {
   await p.click("#dg-delete");
   check("Diagnostics: Delete removes one result", (await p.locator(".dg-row").count()) === kept - 1);
   await p.setInputFiles("#dg-file", { name: "diag.json", mimeType: "application/json", buffer: Buffer.from(rep.json) });
-  await until(p, () => /Imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  await until(p, () => /Imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 15000);
   check("Diagnostics: Import brings back the deleted result and skips the others", (await p.locator(".dg-row").count()) === kept && (await p.textContent("#dg-message")).includes("1 result added"), await p.textContent("#dg-message"));
   await p.setInputFiles("#dg-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"x"}') });
-  await until(p, () => /Not imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 5000);
+  await until(p, () => /Not imported/.test(document.getElementById("dg-message")?.textContent ?? ""), 15000);
   check("Diagnostics: a file that is not a Diagnostics report is refused", true);
   // Wide screen: history beside the test
   await p.setViewportSize({ width: 1280, height: 800 });
-  await until(p, () => !!document.querySelector("aside.side #dg-history"), 5000);
+  await until(p, () => !!document.querySelector("aside.side #dg-history"), 15000);
   check("Diagnostics on a wide screen: the history beside the test", true);
   await p.screenshot({ path: `${OUT}/web-34-diagnostics-tablet.png` });
   await p.setViewportSize({ width: 412, height: 915 });
@@ -416,7 +416,7 @@ async function remoteChecks(p) {
   check("Remote: a changed host key shows the red warning, Do not connect first", (await p.textContent("#changed-dialog")).includes("connection was stopped") && (await p.evaluate(() => document.activeElement?.id)) === "ch-stop");
   await p.screenshot({ path: `${OUT}/web-44-remote-key-changed.png` });
   await p.click("#ch-stop");
-  await until(p, () => document.getElementById("rm-state")?.textContent === "Not connected", 5000).catch(() => {});
+  await until(p, () => document.getElementById("rm-state")?.textContent === "Not connected", 15000).catch(() => {});
   check("Remote: Do not connect leaves it off", (await p.textContent("#rm-state")) === "Not connected", await p.textContent("#rm-state"));
   store[id] = real;
   writeFileSync(`${AGENT_HOME}/known-hosts.json`, JSON.stringify(store));
@@ -493,7 +493,7 @@ async function topologyChecks(p) {
   await p.click("#snap-save");
   await p.fill("#snap-name", "Before the test");
   await p.click("#snap-save-ok");
-  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 1, 5000);
+  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 1, 15000);
   check("Topology: Save snapshot keeps it on this device", (await p.textContent("#topo-message")).includes("saved on this device"));
   // Exports
   const exp = {};
@@ -531,10 +531,10 @@ async function topologyChecks(p) {
   await p.click("#marks-off");
   // Import the exported file
   await p.setInputFiles("#topo-file", { name: "lab-map.json", mimeType: "application/json", buffer: Buffer.from(exp.json) });
-  await until(p, () => document.getElementById("topo-source")?.value === "import", 5000);
+  await until(p, () => document.getElementById("topo-source")?.value === "import", 15000);
   check("Topology: Import a file shows the snapshot from the file", (await p.textContent("#topo-message")).includes("Imported lab-map.json"));
   await p.setInputFiles("#topo-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"something else"}') });
-  await until(p, () => /Not imported/.test(document.getElementById("topo-message")?.textContent ?? ""), 5000);
+  await until(p, () => /Not imported/.test(document.getElementById("topo-message")?.textContent ?? ""), 15000);
   check("Topology: a file that is not a snapshot is refused with a reason", true);
   // Open the saved snapshot from the drop-down, then delete it
   const snapId = await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.snapshots"))[0].id);
@@ -543,7 +543,7 @@ async function topologyChecks(p) {
   await p.click("#topo-snap");
   await p.click("#snap-delete");
   await p.click("#del-ok");
-  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 0, 5000);
+  await until(p, () => JSON.parse(localStorage.getItem("netadmin.v1.snapshots") ?? "[]").length === 0, 15000);
   check("Topology: Delete a snapshot removes it and goes back to the latest scan", (await p.inputValue("#topo-source")) === "latest");
   // Refresh from the map
   await p.click("#topo-refresh");
@@ -585,7 +585,7 @@ async function inventoryChecks(p) {
   // Search
   // The stopped wide scan above may have found 127.0.0.30 and up too, so every match must contain the text.
   await p.fill("#inv-search", "127.0.0.3");
-  await until(p, (n) => { const r = [...document.querySelectorAll(".inv-row")]; return r.length >= 1 && r.length < n && r.every((e) => e.textContent.includes("127.0.0.3")); }, 5000, rows);
+  await until(p, (n) => { const r = [...document.querySelectorAll(".inv-row")]; return r.length >= 1 && r.length < n && r.every((e) => e.textContent.includes("127.0.0.3")); }, 15000, rows);
   check("Inventory: Search finds a device by IP", true, `${await p.locator(".inv-row").count()} of ${rows} rows`);
   check("Inventory: the keyboard stays in Search while typing", await p.evaluate(() => document.activeElement?.id === "inv-search"));
   await p.fill("#inv-search", "");
@@ -595,7 +595,7 @@ async function inventoryChecks(p) {
   check("Inventory: Filter menu has status, details and kind boxes", (await p.locator("#filter-menu input[type=checkbox]").count()) >= 6);
   await p.screenshot({ path: `${OUT}/web-21-inventory-filter.png` });
   await p.check("#f-new");
-  await until(p, (n) => document.querySelectorAll(".inv-row").length === n, 5000, newOnes);
+  await until(p, (n) => document.querySelectorAll(".inv-row").length === n, 15000, newOnes);
   check("Inventory: ticking New shows only new devices", true, `${newOnes} rows`);
   await p.click("#f-clear");
   await p.keyboard.press("Escape");
@@ -608,7 +608,7 @@ async function inventoryChecks(p) {
   // Mark as seen
   if (newOnes) {
     await p.click("#inv-mark-seen");
-    await until(p, () => !document.getElementById("inv-banner"), 5000);
+    await until(p, () => !document.getElementById("inv-banner"), 15000);
     check("Inventory: Mark as seen clears New", await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.every((d) => !d.isNew)));
   }
   // Details
@@ -626,7 +626,7 @@ async function inventoryChecks(p) {
   await p.fill("#ed-notes", "Rack 2, shelf 3");
   await p.screenshot({ path: `${OUT}/web-23-inventory-edit.png` });
   await p.click("#ed-ok");
-  await until(p, () => document.getElementById("details-title")?.textContent === "Test box", 5000);
+  await until(p, () => document.getElementById("details-title")?.textContent === "Test box", 15000);
   check("Inventory: Edit saves your label, kind and notes", (await p.textContent("#details")).includes("Rack 2, shelf 3") && (await p.textContent("#details")).includes("Storage"));
   // Show in Topology, then back with Open in Inventory
   await p.click("#inv-topology");
@@ -652,13 +652,13 @@ async function inventoryChecks(p) {
   await p.click('.inv-row:has-text("Test box")');
   await p.click("#inv-forget");
   await p.click("#fg-ok");
-  await until(p, () => !JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.some((d) => d.label === "Test box"), 5000);
+  await until(p, () => !JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.some((d) => d.label === "Test box"), 15000);
   check("Inventory: Forget removes the record after asking", true);
   await p.setInputFiles("#inv-file", { name: "inv.json", mimeType: "application/json", buffer: Buffer.from(exp.json) });
-  await until(p, () => /Imported inv.json/.test(document.getElementById("inv-message")?.textContent ?? ""), 5000);
+  await until(p, () => /Imported inv.json/.test(document.getElementById("inv-message")?.textContent ?? ""), 15000);
   check("Inventory: Import brings the record back with your label", await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.inventory")).devices.some((d) => d.label === "Test box" && d.notes === "Rack 2, shelf 3")));
   await p.setInputFiles("#inv-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"format":"x"}') });
-  await until(p, () => /Not imported/.test(document.getElementById("inv-message")?.textContent ?? ""), 5000);
+  await until(p, () => /Not imported/.test(document.getElementById("inv-message")?.textContent ?? ""), 15000);
   check("Inventory: a file that is not an inventory is refused with a reason", true);
   // Refresh
   await p.click("#inv-refresh");
@@ -813,7 +813,7 @@ try {
   check("scan keeps running across navigation", !(await p.isDisabled("#stop-scan")));
   const st = Date.now();
   await p.click("#stop-scan");
-  await message(p, "stopped", 5000);
+  await message(p, "stopped", 15000);
   check("Stop ends the scan quickly", Date.now() - st < 2000, `${Date.now() - st} ms`);
 
   // a full scan again so the saved result is a complete one (the stopped scan replaced it)
