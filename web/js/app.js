@@ -111,7 +111,13 @@ async function refreshPhoneServer(cmd = "status", extra = {}) {
   if (!el || app.host.kind !== "android") return;
   const m = await app.host.ask("server", { cmd, ...extra });
   const now = $("#phone-server");
-  if (now && m?.server) now.innerHTML = phoneServerHtml(m.server);
+  if (!now || !m?.server) return;
+  // The menu asks for the state every 2 s. Redraw only when it changed: a redraw
+  // replaces the buttons, and a tap that lands during it would be lost.
+  const html = phoneServerHtml(m.server);
+  if (now.dataset.html === html && cmd === "status") return;
+  now.dataset.html = html;
+  now.innerHTML = html;
 }
 
 function showOverflow(open) {
