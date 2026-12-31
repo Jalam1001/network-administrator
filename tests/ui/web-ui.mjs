@@ -699,6 +699,7 @@ async function keyboardSafe(p, ids) {
   const size = p.viewportSize();
   let ok = true;
   for (const id of ids) {
+    const before = await p.inputValue(`#${id}`);
     await p.focus(`#${id}`);
     await p.setViewportSize({ width: size.width, height: Math.round(size.height * 0.55) });
     await p.waitForTimeout(450);
@@ -707,8 +708,9 @@ async function keyboardSafe(p, ids) {
     await p.setViewportSize(size);
     await p.waitForTimeout(450);
     const after = await p.evaluate((id) => document.getElementById(id)?.value ?? "", id);
-    if (r.active !== id || !r.value.endsWith("7") || !after.endsWith("7")) { ok = false; console.log(`keyboard check: ${id} lost (${JSON.stringify(r)}, after ${after})`); }
-    await p.fill(`#${id}`, "");
+    // The caret may be anywhere in a box that already held text, so look for the key, not its place.
+    if (r.active !== id || r.value.length !== before.length + 1 || !r.value.includes("7") || after !== r.value) { ok = false; console.log(`keyboard check: ${id} lost (${JSON.stringify(r)}, after ${after})`); }
+    await p.fill(`#${id}`, before);
   }
   return ok;
 }
