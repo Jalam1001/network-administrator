@@ -87,7 +87,7 @@ function overflowMenu() {
 function phoneServerHtml(st) {
   const on = st.running;
   let h = `<p class="small menu-note" id="ps-state">${on ? "Running on this phone. A browser on this phone connects by itself." : esc(st.error ?? "Off.")}</p>
-    <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle">${on ? "Stop the server" : "Start the server"}</button>
+    <button type="button" role="menuitem" data-action="ps-toggle" id="ps-toggle" class="menu-btn${on ? " stop" : ""}">${on ? "Stop the server" : "Start the server"}</button>
     <label class="menu-check"><input type="checkbox" id="ps-lan"${st.lanAllowed ? " checked" : ""}> Allow other devices on this network</label>
     <label class="menu-check"><input type="checkbox" id="ps-ssh"${st.sshAllowed ? " checked" : ""}> Allow remote administration (SSH) through this server</label>
     <p class="small menu-note">${st.sshAllowed ? "On. Only browsers paired with this phone (Allow other devices, then the pairing code) can use it, also a browser on this phone. Passwords and keys stay in this app." : "Off. Paired pages can scan through the server but cannot open SSH connections."}</p>`;

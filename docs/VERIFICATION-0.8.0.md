@@ -1,6 +1,6 @@
 # Verification report, v0.8.0 (Phase 5 of MASTER_PRD.md, Remote Administration)
 
-Build: branch v0.8-remote b710380, 30 December 2026, CI run 52823056658 (the full run on the build branch; the build on main that makes the test APK runs every check again). Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
+Build: main 957f871, 30 December 2026, CI run 52839866316: every check below on that build, which made the test APK on the apk-drop branch (network-administrator-v0.8.0-test.apk, 1,047,148 bytes, SHA-256 6b7b7fc125a3ec45ce9c66c505e4cb39aded5a3aa50777e65820a3d2ddda5812). Earlier runs on branch v0.8-remote found the defects listed under Fixed along the way. Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
 
 Approvals: Javed's "Go ahead" for the v0.8.0 plan (30 December 14:09 UTC); menu map approved 14:57 UTC ("Draw them"); 24 mock-ups approved 16:02 UTC ("Build it").
 
@@ -31,9 +31,9 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 | Every earlier browser check (Discovery with and without the agent, permission box, scan, Stop, saved result, Refresh, Clear, themes, PWA, Topology, snapshots, comparison, Inventory and its record, exports and import, Diagnostics with the DNS and internet check, phone browser Download and Start, network pairing with a stand-in phone) | all pass | all pass (part of 190 of 190) | PASS |
 | Discovery engine, Topology, Inventory and Diagnostics tests on loopback | all pass | 34 of 34 (41 of 41 with the agent's SSH tests) | PASS |
 | JVM unit tests of the Android host | all pass | 34 of 34 (25 earlier, 9 SSH) | PASS |
-| Instrumented tests, API 33 and 35 | 9 of 9 on each (8 earlier, RemoteSshTest new) | API 33: 9 of 9. API 35: 8 of 9; the Chrome Custom Tab test failed with "the page shows Start the server", the flake seen in v0.7.0 and earlier, before the SSH test ran. The CI script did not stop on it because of a mistake in this build's change to run-emulator-tests.sh (the exit status was read after the picture step); fixed, and the build on main runs it again | PASS on API 33, flake on API 35 (emulator) |
+| Instrumented tests, API 33 and 35 | 9 of 9 on each (8 earlier, RemoteSshTest new) | 9 of 9 on each | PASS (emulator) |
 | Upgrade: install the published v0.7.0 APK, scan in it, install v0.8.0 over it | installs as an update (versionCode 700 to 800); the v0.7.0 result shown; Topology draws it; Inventory has it; Diagnostics and Remote Administration open | UPGRADE: PASS, SAVED RESULT CARRIED OVER: PASS on both, Diagnostics and Remote Administration open after it | PASS (emulator) |
-| Second phone through https with pairing | no failed health check | 25 checks, 0 failed on both (slowest 16 ms and 172 ms) | PASS (emulator) |
+| Second phone through https with pairing | no failed health check | 25 checks, 0 failed on both (slowest 19 ms and 188 ms) | PASS (emulator) |
 | Real UI run: scan, Topology, Inventory, Diagnose and Ping | shown | scan 14.1 to 14.8 s, all shown on both | PASS (emulator) |
 
 ## Fixed along the way (found by the tests)
@@ -44,6 +44,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 - Through a server (the computer agent or the phone server), each key typed in the terminal was its own request, so fast typing could reach the host out of order (the browser test on main saw `echo ($(6*7))` for `echo $((6*7))`). Keys now go one request at a time, in order, and keys typed meanwhile are sent together.
 - A host could not be saved twice with different logins (password and key); now it can.
 - The Chrome Custom Tab instrumented test (unchanged since v0.4.0) failed on some runs on both emulators from 30 December 19:00 UTC, on unchanged code. Its new log showed why: the emulator's own "Pixel Launcher isn't responding" box covered the screen. The test now taps Wait on that box and declines Chrome's own screens.
+- One browser check from v0.7.0 (Diagnostics: 8.8.8.8 refused, waits 5 s for the message) timed out once on main and passed when the job ran again; it passed on every other run.
 - Typing into the app's form with adb in the emulator run proved unreliable (WebView focus and IME), so the SSH run through the Android screen became an instrumented test that drives the page itself, with the same host code.
 
 ## APK and core
@@ -54,8 +55,14 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 | APK app id and version | io.github.jalam1001.netadmin, versionCode 800, 0.8.0, same signing key | as expected; certificate SHA-256 2e6dbc48...cc27, as v0.7.0 | PASS |
 | APK permissions | the same as v0.7.0, nothing new | unchanged (INTERNET, ACCESS_NETWORK_STATE, CHANGE_WIFI_MULTICAST_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, WAKE_LOCK) | PASS |
 | Every web file in the APK byte for byte | identical | 23 of 23 files identical; the WASM core in the APK has the same SHA-256 as the web app's | PASS |
-| Sizes | | APK 1,046,888 bytes (v0.7.0 616,063); WASM core 500,184 bytes, 179,361 gzipped (v0.7.0 419,241); Kotlin dex 752,148 bytes (v0.7.0 134,788; JSch and Bouncy Castle after shrinking) | measured |
-| Memory after the UI run | | TOTAL PSS 77.1 and 54.7 MB (fresh runs, API 33 and 35), 71.7 and 55.1 MB after the upgrade run | measured (emulator) |
+| Sizes | | APK 1,047,148 bytes (v0.7.0 616,063); WASM core 500,184 bytes, 179,361 gzipped (v0.7.0 419,241); Kotlin dex 752,148 bytes (v0.7.0 134,788; JSch and Bouncy Castle after shrinking) | measured |
+| Memory after the UI run | | TOTAL PSS 80.0 and 62.5 MB (fresh runs, API 33 and 35), 73.5 and 62.8 MB after the upgrade run | measured (emulator) |
+
+## Website and live web app
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Deploy and live check on main | the live site and web app are this build, byte for byte; the live page scans through the agent and pairs with a phone server | as expected; Chrome on an emulator scanned through the phone server from the live page | PASS |
 
 ## Physical devices
 
@@ -63,6 +70,10 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 |---|---|---|---|
 | Test APK on his phone, steps R1 to R3 (docs/ACCEPTANCE-TEST.md) | | waiting for Javed | NOT TESTED yet |
 | Phone server SSH from another device (R5), agent on Windows 10, WSL2 or Kali (C3), Tab A9 | | | NOT TESTED |
+
+## Found by Javed on the test APK
+
+- 31 December 00:19 UTC, his screenshot of the menu on Network Discovery: "I can't find the place to start the server?" Start the server looked like a plain line of text, like the theme choices above it. Fixed on branch v0.8-remote for the next test APK: it is now a filled button (and Stop the server an outlined red one). Not in the test APK he has.
 
 ## Open defects
 

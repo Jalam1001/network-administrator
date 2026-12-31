@@ -412,3 +412,7 @@ h2.bad, .bad { color: var(--bad); }
 .term :is(.b3, .b7, .b11, .b15):not([class^="f"]):not([class*=" f"]) { color: #000; }
 .term .fi { color: #000; } .term .bi { background: #f8fafc; }
 .term .bold { font-weight: 700; } .term .ul { text-decoration: underline; }
+/* Start the server is the menu's one action: a real button, not a plain menu line (Javed, 31 Dec). */
+.menu button.menu-btn { justify-content: center; width: calc(100% - 20px); margin: 6px 10px 8px; min-height: 52px; border: 2px solid var(--primary); background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: 800; text-align: center; }
+.menu button.menu-btn:hover { background: var(--primary); filter: brightness(1.08); }
+.menu button.menu-btn.stop { background: var(--card); color: var(--bad); border-color: var(--bad); }
