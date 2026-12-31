@@ -420,7 +420,12 @@ function render() {
   const h = v.hostId ? hostById(v.hostId) : null;
   if (v.hostId && !h) v.hostId = null;
   const wide = innerWidth >= WIDE;
-  const focusId = document.activeElement?.id;
+  const focused = document.activeElement;
+  const focusId = focused?.id;
+  // A box being typed in keeps its focus and caret through a redraw (a phone's keyboard closes when it loses them).
+  const caret = focusId && /^(INPUT|TEXTAREA)$/.test(focused.tagName) && focused.type !== "checkbox" && focused.type !== "file"
+    ? { start: focused.selectionStart, end: focused.selectionEnd } : null;
+  window.__netadmin && (window.__netadmin.remoteRenders = (window.__netadmin.remoteRenders ?? 0) + 1);
   const left = `${viaHtml()}${hostsControls()}${hostsHtml()}`;
   let right = "";
   if (v.form) right = formHtml();
@@ -436,8 +441,14 @@ function render() {
   v.root.insertAdjacentHTML("beforeend", `<input type="file" id="rm-file" accept=".json,application/json" hidden><input type="file" id="rm-keyfile" hidden>`);
   if (v.menu) { v.root.insertAdjacentHTML("beforeend", menuHtml()); placeMenu(); }
   if (v.hostId) v.root.querySelector(`[data-host="${CSS.escape(v.hostId)}"]`)?.classList.add("sel");
-  if (focusId === "rm-search") { const s = $("rm-search"); s?.focus(); s?.setSelectionRange(s.value.length, s.value.length); }
   if (focusId === "rm-input") $("rm-input")?.focus({ preventScroll: true });
+  else if (caret) {
+    const el = $(focusId);
+    if (el && el !== document.activeElement) {
+      el.focus({ preventScroll: true });
+      try { el.setSelectionRange(caret.start ?? el.value.length, caret.end ?? el.value.length); } catch { /* some input types have no caret */ }
+    }
+  }
   scrollScreen();
 }
 

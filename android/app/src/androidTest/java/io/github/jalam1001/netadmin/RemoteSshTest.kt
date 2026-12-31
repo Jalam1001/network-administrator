@@ -84,9 +84,12 @@ class RemoteSshTest {
         AgentService.start(ctx)
         val tall = IntArray(1)
         for (id in listOf("fm-name", "fm-address", "fm-port", "fm-user")) {
+            scenario.onActivity { a -> a.webView.requestFocus() }  // key events go to the focused view
             js("const i = document.getElementById('$id'); i.focus(); i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})); return true")
+            val before = js("return {active: document.activeElement?.id, renders: window.__netadmin.remoteRenders, w: innerWidth, h: innerHeight}")
             scenario.onActivity { a -> if (tall[0] == 0) tall[0] = a.webView.height; a.webView.layoutParams = a.webView.layoutParams.apply { height = tall[0] * 55 / 100 } }
             Thread.sleep(600)
+            Log.i("NetAdminTest", "Remote: $id before the keyboard: $before; with it: " + js("return {active: document.activeElement?.id, renders: window.__netadmin.remoteRenders, w: innerWidth, h: innerHeight}"))
             InstrumentationRegistry.getInstrumentation().sendStringSync("42")
             Thread.sleep(300)
             val r = js("return {active: document.activeElement?.id, value: document.getElementById('$id').value}")
