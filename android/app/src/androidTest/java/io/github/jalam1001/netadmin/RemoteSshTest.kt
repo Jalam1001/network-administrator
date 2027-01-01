@@ -2,6 +2,8 @@ package io.github.jalam1001.netadmin
 
 import android.os.Build
 import android.util.Log
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -52,6 +54,11 @@ class RemoteSshTest {
 
     @Suppress("FunctionName")
     private fun JSONTokenerQuote(s: String) = org.json.JSONObject.quote(s)
+
+    private fun shell(cmd: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { String(it.readBytes()) }
+    }
 
     /** A picture of the screen for the website and the report, saved where adb can fetch it. */
     private fun screenshot(name: String) {
@@ -105,10 +112,15 @@ class RemoteSshTest {
                 do {
                     scenario.onActivity { a -> focus[0] = a.hasWindowFocus(); focus[1] = a.webView.hasFocus(); if (!focus[1]) a.webView.requestFocus() }
                     if (focus[0] && focus[1]) break
+                    // Something else has the focus: an emulator's "isn't responding" box (seen on the CI
+                    // emulators) or the notification shade. Tap Wait, or close the shade.
+                    val dev = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                    dev.findObject(By.text("Wait"))?.let { it.click(); Log.i("NetAdminTest", "Remote: an app-not-responding box had the focus: tapped Wait") }
                     InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar collapse").close()
                     Thread.sleep(250)
                 } while (System.currentTimeMillis() < fUntil)
-                Log.i("NetAdminTest", "Remote: $id try $attempt, window focus ${focus[0]}, WebView focus ${focus[1]}")
+                val who = if (focus[0]) "" else ", focused window: " + shell("dumpsys window").lineSequence().firstOrNull { it.contains("mCurrentFocus") }?.trim()
+                Log.i("NetAdminTest", "Remote: $id try $attempt, window focus ${focus[0]}, WebView focus ${focus[1]}$who")
                 InstrumentationRegistry.getInstrumentation().sendStringSync("42")
                 val until = System.currentTimeMillis() + 2000
                 do { Thread.sleep(200); r = js(read) } while (!r.contains("42") && r.contains("\"active\":\"$id\"") && System.currentTimeMillis() < until)
