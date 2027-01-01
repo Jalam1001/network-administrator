@@ -97,6 +97,18 @@ class RemoteSshTest {
             val read = "return {active: document.activeElement?.id, value: document.getElementById('$id').value}"
             var r = ""
             for (attempt in 1..2) {
+                // Key events go to the window that has the focus. The phone server's notification can
+                // briefly take it (heads-up on Android 15), so wait until the app's window and the WebView
+                // have it, and log where the focus was.
+                val focus = BooleanArray(2)
+                val fUntil = System.currentTimeMillis() + 5000
+                do {
+                    scenario.onActivity { a -> focus[0] = a.hasWindowFocus(); focus[1] = a.webView.hasFocus(); if (!focus[1]) a.webView.requestFocus() }
+                    if (focus[0] && focus[1]) break
+                    InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar collapse").close()
+                    Thread.sleep(250)
+                } while (System.currentTimeMillis() < fUntil)
+                Log.i("NetAdminTest", "Remote: $id try $attempt, window focus ${focus[0]}, WebView focus ${focus[1]}")
                 InstrumentationRegistry.getInstrumentation().sendStringSync("42")
                 val until = System.currentTimeMillis() + 2000
                 do { Thread.sleep(200); r = js(read) } while (!r.contains("42") && r.contains("\"active\":\"$id\"") && System.currentTimeMillis() < until)
