@@ -85,3 +85,7 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 ## Open defects
 
 None known in the app. Still unexplained: the Galaxy S26 times out over SSH to the OnePlus 8 Pro, while the Jambo phone reaches it. Limits by design: IPv4 addresses on the local network only, no names, no jump hosts or port forwarding; one terminal per host; files up to 16 MB; the agent's terminal does not follow a change of the page's size after it opens (the Android app's does).
+
+## After the release
+
+- 1 January 2027: the release build (tag v0.8.0, commit be68d51) passed every job, both emulators included. The same commit's run on main failed once on API 35: in the keyboard check, the first box kept the focus but the emulator dropped the first key events. The test now waits for the text and sends the keys once more if the box kept the focus; losing the focus still fails it. App code unchanged.

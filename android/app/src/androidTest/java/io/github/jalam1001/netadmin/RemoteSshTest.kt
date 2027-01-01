@@ -90,9 +90,19 @@ class RemoteSshTest {
             scenario.onActivity { a -> if (tall[0] == 0) tall[0] = a.webView.height; a.webView.layoutParams = a.webView.layoutParams.apply { height = tall[0] * 55 / 100 } }
             Thread.sleep(600)
             Log.i("NetAdminTest", "Remote: $id before the keyboard: $before; with it: " + js("return {active: document.activeElement?.id, renders: window.__netadmin.remoteRenders, w: innerWidth, h: innerHeight}"))
-            InstrumentationRegistry.getInstrumentation().sendStringSync("42")
-            Thread.sleep(300)
-            val r = js("return {active: document.activeElement?.id, value: document.getElementById('$id').value}")
+            // The first key events after the WebView takes the focus can arrive before its text input is
+            // ready and be dropped by the emulator (seen once on API 35, 1 Jan). So wait for the text; if
+            // the box still has the focus but got nothing, send the keys once more. Losing the focus, the
+            // real bug, still fails.
+            val read = "return {active: document.activeElement?.id, value: document.getElementById('$id').value}"
+            var r = ""
+            for (attempt in 1..2) {
+                InstrumentationRegistry.getInstrumentation().sendStringSync("42")
+                val until = System.currentTimeMillis() + 2000
+                do { Thread.sleep(200); r = js(read) } while (!r.contains("42") && r.contains("\"active\":\"$id\"") && System.currentTimeMillis() < until)
+                if (r.contains("42") || !r.contains("\"active\":\"$id\"")) break
+                Log.i("NetAdminTest", "Remote: keys into $id did not arrive on try $attempt, focus kept: $r")
+            }
             scenario.onActivity { a -> a.webView.layoutParams = a.webView.layoutParams.apply { height = android.view.ViewGroup.LayoutParams.MATCH_PARENT } }
             Thread.sleep(600)
             Log.i("NetAdminTest", "Remote: typed into $id with the keyboard open: $r")
