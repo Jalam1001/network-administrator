@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 30 December 2026, Phase 5 (v0.8.0, Remote Administration) built and verified on CI; test APK for Javed's phone next.
+Last updated: 1 January 2027, Phase 5 (v0.8.0, Remote Administration) passed Javed's phone test; waiting for him to publish.
 
 ## Current status
 
@@ -12,7 +12,7 @@ Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 2
 
 Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 69 of 69, JavaScript 34 of 34, browser 162 of 162, JVM 25 of 25, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Javed tried the first test APK (30 December 10:48 UTC) and asked for real DNS and internet checks; the second test APK (build 73b4d27) passed his Quick check ("Passed, Everything checked works"), and he asked for the publish link at 13:03 UTC ("Yes, send the link"). Javed published v0.7.0 on 30 December, 13:45 UTC; release files checked (docs/VERIFICATION-0.7.0.md, Release). 
 
-Phase 5 (Remote Administration, v0.8.0): Javed said "Go ahead" to the plan (30 December 14:09 UTC), approved the menu map at 14:57 UTC ("Draw them") and the 24 mock-ups at 16:02 UTC ("Build it"). Built on branch v0.8-remote and verified on CI (docs/VERIFICATION-0.8.0.md): core 82 of 82, JavaScript 41 of 41 (7 of them the agent's SSH against a throwaway test server), browser 190 of 190, JVM 34 of 34 (9 of them the Android SSH and vault), instrumented 9 of 9 on API 33 and 35, the upgrade from v0.7.0, and SSH through the app's own screen on both emulators. Exact next task: the test APK on the apk-drop branch for Javed's phone (docs/ACCEPTANCE-TEST.md, R1 to R3); the publish link only after his phone pass.
+Phase 5 (Remote Administration, v0.8.0): Javed said "Go ahead" to the plan (30 December 14:09 UTC), approved the menu map at 14:57 UTC ("Draw them") and the 24 mock-ups at 16:02 UTC ("Build it"). Built on branch v0.8-remote and verified on CI (docs/VERIFICATION-0.8.0.md): core 82 of 82, JavaScript 41 of 41 (7 of them the agent's SSH against a throwaway test server), browser 190 of 190, JVM 34 of 34 (9 of them the Android SSH and vault), instrumented 9 of 9 on API 33 and 35, the upgrade from v0.7.0, and SSH through the app's own screen on both emulators. His tries of the first two test APKs found three things (Start the server looked like text; the address and code were off the screen; the keyboard closed while typing), all fixed with tests. The third test APK (build 77e6e88) passed on his Jambo phone on 1 January 2027, 11:53 UTC, SSH into his Galaxy Tab's Termux: "Perfect. It connects and all the options are running". Exact next task: Javed publishes v0.8.0; then check the release files.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -158,7 +158,7 @@ Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
 Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC), then on 30 December 10:48 UTC, after his first try of the test APK: "We need to add those checks that fail since it's only local" (DNS and internet checks added). Second test APK passed his Quick check; release published by Javed, 30 December 2026, 13:45 UTC.
-Phase 5 (Remote Administration) plan: "Go ahead" (30 December 14:09 UTC). Menu map: approved 14:57 UTC ("Draw them"). Mock-ups (24 pictures): approved 16:02 UTC ("Build it").
+Phase 5 (Remote Administration) plan: "Go ahead" (30 December 14:09 UTC). Menu map: approved 14:57 UTC ("Draw them"). Mock-ups (24 pictures): approved 16:02 UTC ("Build it"). Phone pass on the third test APK: 1 January 2027, 11:53 UTC ("Perfect. It connects and all the options are running", "That's with the app").
 
 ## Architectural decisions
 

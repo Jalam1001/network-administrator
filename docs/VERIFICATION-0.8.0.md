@@ -1,6 +1,6 @@
 # Verification report, v0.8.0 (Phase 5 of MASTER_PRD.md, Remote Administration)
 
-Build: main 957f871, 30 December 2026, CI run 52839866316: every check below on that build, which made the test APK on the apk-drop branch (network-administrator-v0.8.0-test.apk, 1,047,148 bytes, SHA-256 6b7b7fc125a3ec45ce9c66c505e4cb39aded5a3aa50777e65820a3d2ddda5812). Earlier runs on branch v0.8-remote found the defects listed under Fixed along the way. Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
+Build: main 77e6e88, 31 December 2026, CI run 52902168301: every check below passed on that build, which made the third test APK on the apk-drop branch (network-administrator-v0.8.0-test.apk, 1,048,688 bytes, SHA-256 aebf8cb746e845ecb857adb5e5da56165d3c051d38318a92039a709aefe142c3). The first test APK was main 957f871 (run 52839866316), the second main 0bf5238 (run 52878683260); Javed's finds on them are listed below. Earlier runs on branch v0.8-remote found the defects listed under Fixed along the way. Every check below passed unless marked otherwise. Emulator results are from Android emulators, not physical devices. No test connected to any real computer: every SSH check ran against a throwaway OpenSSH server that the CI runner starts for the run (scripts/ssh-fixture.sh: port 2222, test user netadmin-test, its own host keys), reached by the emulators at 10.0.2.2.
 
 Approvals: Javed's "Go ahead" for the v0.8.0 plan (30 December 14:09 UTC); menu map approved 14:57 UTC ("Draw them"); 24 mock-ups approved 16:02 UTC ("Build it").
 
@@ -69,8 +69,10 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 
 | Check | Expected | Actual | Result |
 |---|---|---|---|
-| Test APK on his phone, steps R1 to R3 (docs/ACCEPTANCE-TEST.md) | | waiting for Javed | NOT TESTED yet |
-| Phone server SSH from another device (R5), agent on Windows 10, WSL2 or Kali (C3), Tab A9 | | | NOT TESTED |
+| Third test APK (build 77e6e88, 1,048,688 bytes, SHA-256 aebf8cb746e845ecb857adb5e5da56165d3c051d38318a92039a709aefe142c3) in the Android app on his Jambo phone: Add host for his Galaxy Tab at 192.168.40.64, Termux's sshd on port 8022, user u0_a401, password login (Javed, 1 January 2027, 11:52 UTC, with his screenshot) | typing works; Test connection signs in; Connect and the tabs work | Test connection showed "Connected and logged in to 192.168.40.64 as u0_a401." Then his words: "Perfect. It connects and all the options are running", "That's with the app" | PASS (hardware) |
+| The same through the web app in a browser (phone server or computer agent) on real devices | | passes in CI only | NOT TESTED on hardware |
+| Galaxy S26 to the OnePlus 8 Pro over SSH | | times out (30 December), while the Jambo phone reaches the OnePlus; not explained | NOT TESTED (cause open) |
+| Phone server SSH from another device (R5), agent on Windows 10, WSL2 or Kali (C3), Tab A9 running the app | | | NOT TESTED |
 
 ## Found by Javed on the test APK
 
@@ -82,4 +84,4 @@ Emulators: Android 13 (API 33) and Android 15 (API 35), x86_64, Pixel 6 profile.
 
 ## Open defects
 
-None known. Limits by design: IPv4 addresses on the local network only, no names, no jump hosts or port forwarding; one terminal per host; files up to 16 MB; the agent's terminal does not follow a change of the page's size after it opens (the Android app's does).
+None known in the app. Still unexplained: the Galaxy S26 times out over SSH to the OnePlus 8 Pro, while the Jambo phone reaches it. Limits by design: IPv4 addresses on the local network only, no names, no jump hosts or port forwarding; one terminal per host; files up to 16 MB; the agent's terminal does not follow a change of the page's size after it opens (the Android app's does).
