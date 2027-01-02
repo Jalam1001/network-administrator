@@ -172,7 +172,8 @@ class MonitorStore(private val io: Io) {
         if (!Rules.isLocal(Rules.parseIpv4(action.optString("ip", action.optJSONArray("sends")?.optJSONObject(0)?.optString("ip") ?: "")))) return err("not_local")
         if (!Rules.isLocal(Rules.parseIpv4(s.optString("address")))) return err("not_local")
         val list = state.getJSONArray("services")
-        var id = s.optString("id", "")
+        // A new service from the screen has id null (org.json reads that as "null").
+        var id = if (s.isNull("id")) "" else s.optString("id", "")
         val idx = (0 until list.length()).firstOrNull { list.optJSONObject(it)?.optString("id") == id && id.isNotEmpty() }
         if (idx == null && list.length() >= MAX_SERVICES) return err("too_many")
         if (id.isEmpty()) { id = "s" + now.toString(36) + (list.length() + 1); s.put("id", id) }

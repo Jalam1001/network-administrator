@@ -110,12 +110,14 @@ class MonitorDeviceTest {
         var status = "200 OK"
         val ws = webServer { status }
         val closed = ServerSocket(0).use { it.localPort }
-        assertTrue(MonitorService.handle(ctx, httpService("w", ws.localPort)).getBoolean("ok"))
-        assertTrue(MonitorService.handle(ctx, tcpService("c", closed)).getBoolean("ok"))
         // Started from the app (Android lets a foreground service start only from an app on screen), then the app is closed.
         val app = ActivityScenario.launch(MainActivity::class.java)
         app.onActivity { MonitorService.start(it) }
         app.close()
+        waitUntil("monitoring running", 10_000) { MonitorService.isRunning }
+        // Services added while it runs are checked at once.
+        assertTrue(MonitorService.handle(ctx, httpService("w", ws.localPort)).getBoolean("ok"))
+        assertTrue(MonitorService.handle(ctx, tcpService("c", closed)).getBoolean("ok"))
         waitUntil("first round, with the app closed", 20_000) { checks("w").length() >= 1 && checks("c").length() >= 1 }
         assertTrue(MonitorService.isRunning)
         val w = checks("w").getJSONObject(0)
@@ -200,12 +202,14 @@ class MonitorDeviceTest {
         """)
         waitFor("saved", 10_000, "return window.__t && window.__t.ok")
         js("location.hash = '#/m/services'; return true")
-        // With monitoring stopped, a new service waits for its first check.
-        waitFor("the service on the screen", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Not checked yet'")
+        // Checked once at once, with monitoring still stopped.
+        waitFor("the service on the screen, checked", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Up'")
         val row = js("return document.querySelector('.sv-row').textContent")
         Log.i("NetAdminTest", "services screen row: $row")
         assertTrue(row, row.contains("Phone web") && row.contains("127.0.0.1:${ws.localPort}"))
-        // Start monitoring from the screen (the notification permission was granted above): checked at once, Up.
+        val saved = MonitorService.handle(ctx, JSONObject().put("op", "state")).getJSONArray("services").getJSONObject(0)
+        assertTrue("the app gave the new service an id: $saved", !saved.isNull("id") && saved.getString("id").startsWith("s"))
+        // Start monitoring from the screen (the notification permission was granted above).
         js("document.getElementById('sv-toggle').click(); return true")
         waitFor("monitoring running", 15_000, "return document.getElementById('sv-running')?.textContent === 'Running'")
         try {

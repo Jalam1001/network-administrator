@@ -132,6 +132,17 @@ class MonitorTest {
 
     private fun c(at: Long, ok: Boolean) = JSONObject().put("at", at).put("ok", ok).put("ms", if (ok) 10.0 else JSONObject.NULL).put("code", if (ok) "answered" else "timeout")
 
+    @Test fun newServicesFromTheScreenGetTheirOwnIds() {
+        val st = MonitorStore(Mem())
+        val a = service("x").apply { getJSONObject("service").put("id", JSONObject.NULL) }
+        val b = service("y").apply { getJSONObject("service").put("id", JSONObject.NULL) }
+        val ia = st.save(a, 1000L).getString("id")
+        val ib = st.save(b, 2000L).getString("id")
+        assertTrue(ia, ia.startsWith("s") && ia != "null")
+        assertTrue("two new services stay two: $ia $ib", ia != ib && st.services().size == 2)
+        assertEquals(ia, st.services()[0].getString("id"))
+    }
+
     @Test fun storeKeepsChecksAndSaysWhatChanged() {
         val io = Mem()
         val st = MonitorStore(io)

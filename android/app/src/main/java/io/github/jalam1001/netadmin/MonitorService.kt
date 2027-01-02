@@ -115,8 +115,16 @@ class MonitorService : Service() {
             return JSONObject().put("ok", true)
         }
 
+        /** Checks a new or resumed service at once, so the screen shows it up or down
+         *  straight away. With monitoring stopped this is one check, with no alert. */
         private fun kick(ctx: Context, ids: Set<String>) {
-            live?.let { s -> s.exec.execute { s.round(ids) } }
+            val s = live
+            if (s != null) { s.exec.execute { s.round(ids) }; return }
+            val app = ctx.applicationContext
+            Thread({
+                val r = Round(app, store(app))
+                try { r.run(ids, null) } catch (e: Exception) { Log.w(TAG, "first check failed", e) } finally { r.close() }
+            }, "monitor-first-check").apply { isDaemon = true }.start()
         }
     }
 
