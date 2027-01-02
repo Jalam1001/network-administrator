@@ -42,6 +42,7 @@ Run in the development container before pushing (not CI): core 91 of 91 (9 new s
 
 - A new service added on the phone's screen reached the app with id null, which Android's JSON library reads as the text "null": every new service would have replaced the one before it. The app now gives each new service its own id, with a JVM test.
 - On the phone, a new service waited for monitoring to start before its first check, while the screen says the first check runs now. It is now checked at once (with monitoring stopped, one check and no alert).
+- On main, the Android 15 emulator once missed the "is back up" alert in the test: the app posted it 42 ms after the "is down" alert, and Android drops notification updates posted faster than a few a second. A monitored service is checked minutes apart, so the test now waits 1.5 s between the two checks.
 - Two Kotlin compile errors (a qualified name hidden by a local name, a continue inside a lambda), and earlier tests that still expected Service Monitoring to be a placeholder and the core to be 0.8.0.
 
 ## APK and core

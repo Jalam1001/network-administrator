@@ -134,6 +134,9 @@ class MonitorDeviceTest {
         waitUntil("503 recorded", 10_000) { checks("w").length() >= 2 }
         assertEquals("http-error", checks("w").getJSONObject(1).getString("code"))
         waitUntil("the down alert", 10_000) { alerts().any { it == "Test web w is down" } }
+        // Android drops notification updates posted faster than a few a second (a real
+        // service is checked minutes apart), so the test waits before the next check.
+        Thread.sleep(1500)
         status = "200 OK"
         MonitorService.handle(ctx, JSONObject().put("op", "checkNow").put("ids", JSONArray().put("w")))
         waitUntil("the back-up alert", 10_000) { alerts().any { it == "Test web w is back up" } }
