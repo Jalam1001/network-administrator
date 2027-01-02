@@ -106,10 +106,10 @@ async function page(viewport, hostKind, { dark = false, stopped = false } = {}) 
     inv = core.call("inv.edit", { inventory: inv, id: id("192.168.1.20"), label: "Office PC", kind: "auto", notes: "", now: Date.UTC(2026, 11, 29, 18, 20) }).inventory;
     inv = core.call("inv.edit", { inventory: inv, id: id("192.168.1.31"), label: "NAS", kind: "auto", notes: "", now: Date.UTC(2026, 11, 29, 18, 21) }).inventory;
     localStorage.setItem("netadmin.v1.inventory", JSON.stringify(inv));
-    const d = (new Function(`return (${S})()`))();
+    const d = S;
     if (stopped) d.monitor = { running: false };
     localStorage.setItem("netadmin.v1.services", JSON.stringify(d));
-  }, { latest, before, S: sample.toString(), stopped });
+  }, { latest, before, S: sample(), stopped });
   await p.evaluate(installHost, hostKind);
   return p;
 }
@@ -118,10 +118,12 @@ const go = async (p, hash) => { await p.evaluate((h) => { location.hash = h; scr
 const wide = (p, name) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".pop"))
   .slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)).then((l) => l.length && console.log(`WIDE in ${name}: ${l.join(" | ")}`));
 const shot = async (p, name, full = false) => { await wide(p, name); await new Promise((r) => setTimeout(r, 150)); return p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`)); };
-const state = (p, fn, arg = null) => p.evaluate(async ({ fn, arg }) => {
+/** Change the open form's values (as if typed) and redraw. */
+const setForm = (p, patch) => p.evaluate(async (patch) => {
   const m = await import(new URL("js/services.js", location.href).href);
-  (new Function("m", "arg", `return (${fn})(m, arg)`))(m, arg);
-}, { fn: fn.toString(), arg });
+  Object.assign(m.servicesState.form, patch);
+  m.servicesRender();
+}, patch);
 const esc = async (p) => { await p.keyboard.press("Escape"); await p.mouse.click(5, 300); await new Promise((r) => setTimeout(r, 150)); };
 
 /** A drawing of Android's notification shade with this app's two kinds of notification. */
@@ -168,13 +170,13 @@ try {
   await p.selectOption("#fm-pick", "192.168.1.1");
   await p.fill("#fm-name", "Router admin page");
   await p.click("#fm-test");
-  await state(p, (m) => { m.servicesState.form.result = { text: "Answered in 21 ms: 200 OK. The router's certificate is its own (not checked), as on most home routers.", tone: "good" }; m.servicesRender(); });
+  await setForm(p, { result: { text: "Answered in 21 ms: 200 OK. The router's certificate is its own (not checked), as on most home routers.", tone: "good" } });
   await shot(p, "07-add-web.png", true);
   await p.selectOption("#fm-kind", "dns");
   await p.fill("#fm-name", "Router DNS");
   await p.fill("#fm-dnsname", "nas.lan");
   await p.selectOption("#fm-interval", "15");
-  await state(p, (m) => { m.servicesState.form.name = "Router DNS"; m.servicesState.form.dnsName = "nas.lan"; m.servicesState.form.result = null; m.servicesRender(); });
+  await setForm(p, { name: "Router DNS", dnsName: "nas.lan", intervalMin: 15, result: null });
   await shot(p, "08-add-dns.png", true);
   await p.click("#fm-cancel");
   // From a device in Inventory
@@ -187,7 +189,7 @@ try {
   await p.waitForSelector("#sv-form");
   await p.selectOption("#fm-kind", "ssh");
   await p.fill("#fm-name", "NAS SSH");
-  await state(p, (m) => { m.servicesState.form.name = "NAS SSH"; m.servicesRender(); });
+  await setForm(p, { name: "NAS SSH" });
   await shot(p, "10-add-from-inventory.png", true);
   await p.fill("#fm-address", "8.8.8.8");
   await p.click("#fm-save");
