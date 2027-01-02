@@ -433,7 +433,9 @@ button.lrow.sv-row small { overflow-wrap: anywhere; }
 .sv-detail > *, #sv-tab-body > * { min-width: 0; }
 #sv-tab-body { display: grid; gap: 10px; }
 #sv-tab-body h3 { margin-top: 8px; }
-.sv-detail .card-head h2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sv-uptime .sum b { font-size: 24px; }
+.sv-detail .card-head { flex-wrap: nowrap; }
+.sv-detail .card-head h2 { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .sv-detail .card-head .buttons { align-items: center; flex-wrap: nowrap; }
 .sv-target { margin: 0; overflow-wrap: anywhere; }
 .sv-graph { margin: 0; }

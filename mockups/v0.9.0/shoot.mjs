@@ -70,7 +70,7 @@ function sample() {
   const okText = { "s-router": "200 OK", "s-nasweb": "200 OK", "s-nasssh": "SSH-2.0-OpenSSH_9.2p1 Debian-2", "s-dns": "nas.lan is 192.168.1.31", "s-rdp": "Port open", "s-printer": "Port open" };
   const down = {
     "s-nasweb": [[now - 37 * M, now + M, "Timed out after 5 s"], [now - 2 * 1440 * M - 300 * M, now - 2 * 1440 * M - 280 * M, "Connection refused"]],
-    "s-router": [[now - 6 * 1440 * M - 90 * M, now - 6 * 1440 * M - 80 * M, "Timed out after 5 s"]],
+    "s-router": [[now - 6 * 1440 * M - 120 * M, now - 6 * 1440 * M - 50 * M, "Timed out after 5 s"]],
     "s-rdp": [[now - 1440 * M + 200 * M, now - 1440 * M + 245 * M, "Connection refused"]],
   };
   const checks = {};
