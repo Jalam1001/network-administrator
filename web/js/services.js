@@ -263,8 +263,8 @@ function formHtml() {
     ${sel("fm-kind", "Kind", KINDS.map((x) => [x[0], x[1]]), f.kind)}<p class="small muted">${esc(k[3])}.</p>
     <div class="field mt-12"><label for="fm-name">Name</label><input id="fm-name" class="text" maxlength="60" value="${esc(f.name)}" placeholder="For example: NAS web page"${f.errors?.name ? ' aria-invalid="true"' : ""}>${err("name")}</div>
     ${picks}
-    <div class="row mt-12"><div class="field"><label for="fm-address">${f.kind === "dns" ? "DNS server address" : "Address on your network"}</label><input id="fm-address" inputmode="decimal" autocomplete="off" value="${esc(f.address)}" placeholder="192.168.1.31"${f.errors?.address ? ' aria-invalid="true"' : ""}>${err("address")}</div>
-      ${f.kind === "dns" ? "" : `<div class="field rm-port"><label for="fm-port">Port</label><input id="fm-port" inputmode="numeric" value="${esc(f.port)}">${err("port")}</div>`}</div>
+    <div class="row mt-12"><div class="field"><label for="fm-address">${f.kind === "dns" ? "DNS server address" : "Address on your network"}</label><input id="fm-address" inputmode="decimal" autocomplete="off" value="${esc(f.address)}" placeholder="192.168.1.31"${f.errors?.address ? ' aria-invalid="true"' : ""}></div>
+      ${f.kind === "dns" ? "" : `<div class="field rm-port"><label for="fm-port">Port</label><input id="fm-port" inputmode="numeric" value="${esc(f.port)}"${f.errors?.port ? ' aria-invalid="true"' : ""}></div>`}</div>${err("address")}${err("port")}
     ${web ? `<div class="field mt-12"><label for="fm-path">Path</label><input id="fm-path" autocomplete="off" value="${esc(f.path)}" placeholder="/"></div>` : ""}
     ${f.kind === "dns" ? `<div class="field mt-12"><label for="fm-dnsname">Name to look up</label><input id="fm-dnsname" autocomplete="off" autocapitalize="off" value="${esc(f.dnsName)}" placeholder="nas.home.arpa"></div>
       ${sel("fm-dnstype", "Record type", [["A", "A (IPv4 address)"], ["AAAA", "AAAA (IPv6 address)"]], f.dnsType)}` : ""}
