@@ -69,8 +69,8 @@ function sample() {
   const base = { "s-router": 18, "s-nasweb": 34, "s-nasssh": 11, "s-dns": 6, "s-rdp": 9, "s-printer": 25 };
   const okText = { "s-router": "200 OK", "s-nasweb": "200 OK", "s-nasssh": "SSH-2.0-OpenSSH_9.2p1 Debian-2", "s-dns": "nas.lan is 192.168.1.31", "s-rdp": "Port open", "s-printer": "Port open" };
   const down = {
-    "s-nasweb": [[now - 37 * M, now + M, "No answer in 5 s"], [now - 2 * 1440 * M - 300 * M, now - 2 * 1440 * M - 280 * M, "Connection refused"]],
-    "s-router": [[now - 6 * 1440 * M - 90 * M, now - 6 * 1440 * M - 80 * M, "No answer in 5 s"]],
+    "s-nasweb": [[now - 37 * M, now + M, "Timed out after 5 s"], [now - 2 * 1440 * M - 300 * M, now - 2 * 1440 * M - 280 * M, "Connection refused"]],
+    "s-router": [[now - 6 * 1440 * M - 90 * M, now - 6 * 1440 * M - 80 * M, "Timed out after 5 s"]],
     "s-rdp": [[now - 1440 * M + 200 * M, now - 1440 * M + 245 * M, "Connection refused"]],
   };
   const checks = {};
@@ -117,7 +117,7 @@ async function page(viewport, hostKind, { dark = false, stopped = false } = {}) 
 const go = async (p, hash) => { await p.evaluate((h) => { location.hash = h; scrollTo(0, 0); }, hash); await new Promise((r) => setTimeout(r, 300)); };
 const wide = (p, name) => p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".pop"))
   .slice(0, 5).map((e) => `${e.tagName}#${e.id}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)).then((l) => l.length && console.log(`WIDE in ${name}: ${l.join(" | ")}`));
-const shot = async (p, name, full = false) => { await wide(p, name); await new Promise((r) => setTimeout(r, 150)); return p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`)); };
+const shot = async (p, name, full = false) => { if (full) await p.evaluate(() => scrollTo(0, 0)); await wide(p, name); await new Promise((r) => setTimeout(r, 150)); return p.screenshot({ path: `${OUT}/${name}`, fullPage: full }).then(() => console.log(`SHOT ${name}`)); };
 /** Change the open form's values (as if typed) and redraw. */
 const setForm = (p, patch) => p.evaluate(async (patch) => {
   const m = await import(new URL("js/services.js", location.href).href);

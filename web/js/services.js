@@ -49,7 +49,7 @@ const kindOf = (k) => KINDS.find((x) => x[0] === k) ?? KINDS[2];
 const INTERVALS = [1, 5, 15, 30, 60];
 const TIMEOUTS = [2, 5, 10];
 const DOWN_AFTER = [1, 2, 3];
-const NOTIFY = [["both", "When it goes down and when it is back"], ["down", "Only when it goes down"], ["off", "Off"]];
+const NOTIFY = [["both", "Down and back up"], ["down", "Down only"], ["off", "Off"]];
 const SORTS = [["status", "Status", "Down first"], ["name", "Name", "A to Z"], ["time", "Response time", "Slowest first"], ["uptime", "Uptime", "Lowest first"]];
 const FILTERS = [["all", "All services"], ["down", "Down"], ["up", "Up"], ["paused", "Paused"]];
 const STATUS = { up: ["good", "Up"], down: ["bad", "Down"], paused: ["plan", "Paused"], waiting: ["info", "Not checked yet"] };
@@ -61,7 +61,9 @@ const v = { root: null, filter: "all", sort: "status", menu: null, selected: nul
 const $ = (id) => v.root?.querySelector(`#${id}`);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const when = (ms) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
-const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+/** The time alone for today, with the day for an older one. */
+const clock = (ms) => (sameDay(ms, Date.now()) ? new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : when(ms));
 function span(ms) {
   const m = Math.max(1, Math.round(ms / 60000));
   if (m < 60) return `${m} min`;
@@ -204,7 +206,7 @@ function graph(st, s) {
 
 function detailHead(s, st) {
   const [tone, word] = STATUS[st.status];
-  const since = st.since ? ` since ${esc(clock(st.since))}${Date.now() - st.since > 864e5 ? `, ${esc(when(st.since))}` : ""} (${esc(span(Date.now() - st.since))})` : "";
+  const since = st.since ? ` since ${esc(clock(st.since))} (${esc(span(Date.now() - st.since))})` : "";
   return `<div class="card-head"><h2 id="details-title">${ic(s.kind)} ${esc(s.name)}</h2><span class="buttons">
       <button class="icon-btn" type="button" id="sv-svc-more" aria-haspopup="menu" aria-expanded="${v.menu === "svc"}" aria-label="More for this service">${ic("more")}</button>
       <button class="icon-btn" type="button" id="details-close" aria-label="Back to all services">${svgIcon("close")}</button></span></div>
@@ -222,7 +224,7 @@ function overviewHtml(s, st) {
   return `<h3>Uptime</h3><div class="sumgrid three sv-uptime" id="sv-uptime"><div class="sum"><b>${pct(st.up24)}</b><span>24 hours</span></div><div class="sum"><b>${pct(st.up7)}</b><span>7 days</span></div><div class="sum"><b>${pct(st.up30)}</b><span>30 days</span></div></div>
     <h3>Response time, last 24 hours</h3>${graph(st, s)}
     ${st.avg != null ? `<p class="small" id="sv-times">Average <strong>${st.avg} ms</strong>, fastest ${st.min} ms, slowest ${st.max} ms.</p>` : ""}
-    <h3>Recent checks</h3><ul class="inv-history small" id="sv-recent">${st.recent.map((c) => `<li><span class="muted">${esc(clock(c.at))}</span> ${c.ok ? `<span class="badge good tag">Answered</span> ${c.ms} ms${c.detail ? `, ${esc(c.detail)}` : ""}` : `<span class="badge bad tag">No answer</span> ${esc(c.detail ?? "")}`}</li>`).join("")}</ul>`;
+    <h3>Recent checks</h3><ul class="inv-history small" id="sv-recent">${st.recent.map((c) => `<li><span class="muted">${esc(clock(c.at))}</span> ${c.ok ? `<span class="badge good tag">Answered</span> ${c.ms} ms${c.detail ? `, ${esc(c.detail)}` : ""}` : `<span class="badge bad tag">No answer</span> ${esc(c.detail && c.detail !== "No answer" ? c.detail : "")}`}</li>`).join("")}</ul>`;
 }
 
 function outagesHtml(s, st) {
@@ -312,8 +314,8 @@ function render() {
   const det = v.selected ? detailHtml(d) : "";
   if (v.selected && !det) v.selected = null;
   const main = `${sourceCard(d)}${controls(d.services.map((s) => ({ s, st: stats(s, d.checks[s.id]) })))}<div id="sv-body">${listCard(d, l)}</div>`;
-  if (det && wide) v.root.innerHTML = `<div class="tab3 sv-wide"><div class="tab3-main">${main}</div><aside class="side card" id="details" aria-labelledby="details-title">${det}</aside></div>`;
-  else if (det) v.root.innerHTML = `<button class="link-btn sv-back" type="button" id="sv-back">${ic("back")}All services</button><section class="card" id="details" aria-labelledby="details-title">${det}</section>`;
+  if (det && wide) v.root.innerHTML = `<div class="tab3 sv-wide"><div class="tab3-main">${main}</div><aside class="side card sv-detail" id="details" aria-labelledby="details-title">${det}</aside></div>`;
+  else if (det) v.root.innerHTML = `<button class="link-btn sv-back" type="button" id="sv-back">${ic("back")}All services</button><section class="card sv-detail" id="details" aria-labelledby="details-title">${det}</section>`;
   else v.root.innerHTML = main;
   v.root.classList.toggle("wide", wide && !!det);
   if (v.menu) { v.root.insertAdjacentHTML("beforeend", menuHtml(d)); placeMenu(); }

@@ -422,18 +422,23 @@ h2.bad, .bad { color: var(--bad); }
 .menu-pair .menu-big { font-size: 24px; }
 
 /* Service Monitoring (v0.9.0) */
-.sumgrid.three { grid-template-columns: repeat(3, 1fr); }
+.sumgrid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sum b.good { color: var(--good); } .sum b.warn { color: var(--warn); } .sum b.bad { color: var(--bad); }
 #sv-controls { display: grid; gap: 12px; }
 #sv-controls .sumgrid { margin: 0; }
 button.lrow.sv-row.down { border-left: 6px solid var(--bad); padding-left: 8px; }
 button.lrow.sv-row small { overflow-wrap: anywhere; }
 .sv-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 18px; }
-#details .card-head h2 { display: flex; align-items: center; gap: 8px; }
-#details .card-head .buttons { align-items: center; flex-wrap: nowrap; }
+.sv-detail { grid-template-columns: minmax(0, 1fr); }
+.sv-detail > *, #sv-tab-body > * { min-width: 0; }
+#sv-tab-body { display: grid; gap: 10px; }
+#sv-tab-body h3 { margin-top: 8px; }
+.sv-detail .card-head h2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sv-detail .card-head .buttons { align-items: center; flex-wrap: nowrap; }
 .sv-target { margin: 0; overflow-wrap: anywhere; }
 .sv-graph { margin: 0; }
-.sv-graph svg { width: 100%; height: 96px; display: block; background: var(--surface); border-radius: 8px; }
+.sv-graph { min-width: 0; }
+.sv-graph svg { width: 100%; max-width: 100%; height: 96px; display: block; background: var(--surface); border-radius: 8px; }
 .sv-graph polyline { fill: none; stroke: var(--primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .sv-graph rect.lost { fill: var(--bad); opacity: 0.85; }
 .sv-graph figcaption { display: flex; justify-content: space-between; color: var(--muted); margin-top: 4px; }
