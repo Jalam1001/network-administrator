@@ -871,13 +871,19 @@ try {
   await p.click("#menu-button");
   check("menu drawer opens", await p.isVisible("#drawer"));
   await p.screenshot({ path: `${OUT}/web-02-menu-drawer.png` });
-  await p.click("#drawer a[href='#/m/services']");
-  check("placeholder page from the drawer", (await p.locator("#placeholder-services").count()) === 1 && (await p.textContent("#placeholder-services")).includes("Planned for v0.9.0"));
+  await p.click("#drawer a[href='#/m/resources']");
+  check("placeholder page from the drawer", (await p.locator("#placeholder-resources").count()) === 1 && (await p.textContent("#placeholder-resources")).includes("Planned for v0.10.0"));
+  await p.goto(`${BASE}#/m/services`);
+  await p.waitForSelector("#sv-source");
+  check("Service Monitoring in a plain browser: says a browser on its own cannot check services, and Add service is off",
+    (await p.textContent("#sv-source")).includes("cannot check services") && (await p.locator("#sv-add[disabled]").count()) === 1);
+  await p.click("#back-button");
+  check("module services opens and Back returns", (await p.locator("#status-card").count()) === 1);
   await p.goto(`${BASE}#/m/remote`);
   await p.waitForSelector("#rm-nossh");
   check("Remote Administration in a plain browser: says SSH needs the app or a server, and offers pairing and the agent",
     (await p.textContent("#rm-nossh")).includes("cannot open SSH connections") && (await p.locator("#rm-pair, #rm-agent").count()) === 2);
-  for (const id of ["services", "resources", "vpn", "settings"]) {
+  for (const id of ["resources", "vpn", "settings"]) {
     await p.goto(`${BASE}#/m/${id}`);
     const ok = await p.locator(`#placeholder-${id}`).count();
     await p.click("#back-button");
