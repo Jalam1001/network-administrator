@@ -1,6 +1,6 @@
 # Network Administrator
 
-An app for administering local networks you are responsible for. Version v0.8.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
+An app for administering local networks you are responsible for. Version v0.9.0 is built WASM-first: one Rust core compiled to WebAssembly makes every decision, one web app is the user interface, and small hosts supply what a browser cannot (network sockets and network details).
 
 The same web app and the same WASM file run in three places, one codebase:
 
@@ -17,16 +17,27 @@ Both servers answer the same interface, and CI checks both against the same cont
 
 Product website: https://jalam1001.github.io/network-administrator/
 Web app: https://jalam1001.github.io/network-administrator/app/
-Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.8.0/network-administrator-v0.8.0.apk
+Android APK: https://github.com/Jalam1001/network-administrator/releases/download/v0.9.0/network-administrator-v0.9.0.apk
 All releases: https://github.com/Jalam1001/network-administrator/releases
 
 Project plan: MASTER_PRD.md. Where things stand: PROJECT_STATUS.md.
 
-## What v0.8.0 does
+## What v0.9.0 does
 
-The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery, Network Topology, Device Inventory, Network Diagnostics and Remote Administration work. The other four are marked Planned with the release they are planned for; Service Monitoring is next, in v0.9.0.
+The dashboard shows the status (where the app runs, the WASM core version, this device's networks) and the nine modules. Network Discovery, Network Topology, Device Inventory, Network Diagnostics, Remote Administration and Service Monitoring work. The other three are marked Planned with the release they are planned for; Resource Monitoring is next, in v0.10.0.
 
-Remote Administration (new in v0.8.0) connects over SSH to computers on your local network that you administer. Hosts must have a private, link-local or loopback IPv4 address; public addresses and names are refused.
+Service Monitoring (new in v0.9.0) watches the services you add on your local network, and nothing else: it scans nothing. Addresses must be private, link-local or loopback; public ones are refused.
+
+1. Kinds: web (HTTP or HTTPS: one GET, any answer below 500 counts as up, so a login page is up; HTTPS accepts the device's own certificate, as home routers use one), TCP port (it connects), SSH (reads the server's greeting, never logs in) and DNS (asks a server on your network for a name, A or AAAA).
+2. Each service has its own interval (1, 5, 15, 30 or 60 minutes), timeout (2, 5 or 10 s), "down after" (1, 2 or 3 failed checks in a row) and notify setting (down and back up, down only, off).
+3. The Android app checks in the background with the app closed, as a foreground service with its notification and Stop; it posts an alert when a service goes down or comes back. With the screen off for a long time, Android's Doze can space checks out whatever the interval (docs/SERVICES.md has what was measured).
+4. A dashboard with up, down and paused counts; per service: status and since when, 24-hour, 7-day and 30-day uptime, a response-time graph, recent checks and outages. 30 days are kept. Add from the screen, or from Monitor on a device in Inventory or Topology.
+5. Reports as HTML, CSV (every check) or JSON, for 24 hours, 7 days or 30 days, for all services or one.
+6. In a browser: paired with the phone server, it shows and changes the phone's monitoring (the phone keeps checking); with the computer agent, the page checks, only while it is open.
+
+How it works and its limits: docs/SERVICES.md.
+
+Remote Administration (since v0.8.0) connects over SSH to computers on your local network that you administer. Hosts must have a private, link-local or loopback IPv4 address; public addresses and names are refused.
 
 1. Hosts: a list of saved hosts (name, address, port, user, how to sign in) with Add, Edit, Delete (asks first), and Connect (SSH) from an Inventory record or the Topology map.
 2. Host keys: the first time, the app shows the host's key fingerprint (SHA-256) and asks you to trust it. The key is checked on every connection before any password is sent; if it changes, the app stops and shows the old and new fingerprints.
@@ -75,16 +86,16 @@ Network Discovery keeps everything v0.3.0 did:
 5. A scan starts only after ticking "I administer this network or have permission to scan it".
 6. The last result for each network is saved on the device and shown again later. Saved results, snapshots and the phone server pairing are kept when the APK is upgraded. Nothing is sent anywhere.
 
-How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. How each test works: docs/DIAGNOSTICS.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.8.0.md.
+How each value is obtained and every known limitation: docs/DISCOVERY.md. Architecture: docs/ARCHITECTURE.md. Building: docs/BUILD.md. How each test works: docs/DIAGNOSTICS.md. Physical-device test steps: docs/ACCEPTANCE-TEST.md. Verification report: docs/VERIFICATION-0.9.0.md.
 
 ## Android app
 
 Android 13 or later is the supported target; it installs on Android 8.0 and later. It needs a current Android System WebView (updated through Google Play). It asks for INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE for scanning, and FOREGROUND_SERVICE and FOREGROUND_SERVICE_SPECIAL_USE for the server icon; all are granted at install without a prompt. POST_NOTIFICATIONS is asked once, only when you first tap the server icon on Android 13 or later. No location permission, no root.
 
-Download network-administrator-v0.8.0.apk on the phone or tablet and open it. It installs over v0.1.0 to v0.7.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
+Download network-administrator-v0.9.0.apk on the phone or tablet and open it. It installs over v0.1.0 to v0.8.0 (same application id io.github.jalam1001.netadmin and signing key). With adb:
 
 ```
-adb install -r network-administrator-v0.8.0.apk
+adb install -r network-administrator-v0.9.0.apk
 ```
 
 ## Web app and PWA
@@ -95,7 +106,7 @@ Open https://jalam1001.github.io/network-administrator/app/ in a current browser
 
 On the phone or tablet: open the web app in the browser and go to Network Discovery. The first time, tap Download the server (the page asks first, then Android asks to install the app). After that, tap Start the server: the app's server starts, a notification with Stop shows, and the page connects by itself. The app's own Network Administrator Server icon starts it too. Newer Chrome versions may ask once whether the page may reach this device; choose Allow. On Android 13 and later the server asks once to show notifications, so that the notification with Stop can appear.
 
-On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.8.0.zip from the release, unzip it, and in a terminal in that folder run:
+On a computer: needs Node 18 or newer. Download network-administrator-agent-v0.9.0.zip from the release, unzip it, and in a terminal in that folder run:
 
 ```
 node netadmin-agent.mjs serve
@@ -132,7 +143,7 @@ Full instructions and the tests: docs/BUILD.md.
 ```
 network-administrator/
   VERSION              the version number; every part checks against it
-  core/                Rust WASM core: ranges, packets, discovery engine, results, Topology (v0.5.0), Inventory (v0.6.0), Diagnostics (v0.7.0), Remote Administration and a terminal emulator (v0.8.0)
+  core/                Rust WASM core: ranges, packets, discovery engine, results, Topology (v0.5.0), Inventory (v0.6.0), Diagnostics (v0.7.0), Remote Administration and a terminal emulator (v0.8.0), Service Monitoring (v0.9.0)
   web/                 the shared web app: dashboard, modules, Discovery screen, PWA files
   android/             thin Android host: WebView, sockets, network details, SSH (JSch) and the Keystore vault
   backend/             local agent for computers and Termux (Node)
@@ -153,7 +164,7 @@ The APK is signed with android/keystore/public-dev.jks, a key whose passwords ar
 
 ## Roadmap
 
-From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery, v0.5.0 Network Topology, v0.6.0 Device Inventory, v0.7.0 Diagnostics, v0.8.0 Remote Administration (this release), v0.9.0 Service Monitoring, v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
+From MASTER_PRD.md, one phase per release: v0.4.0 WASM architecture and Discovery, v0.5.0 Network Topology, v0.6.0 Device Inventory, v0.7.0 Diagnostics, v0.8.0 Remote Administration, v0.9.0 Service Monitoring (this release), v0.10.0 Resource Monitoring, v0.11.0 VPN Management, v0.12.0 Settings, v1.0.0.
 
 ## License
 

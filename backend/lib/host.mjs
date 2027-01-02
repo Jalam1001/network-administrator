@@ -7,6 +7,7 @@
 import os from "node:os";
 import dns from "node:dns";
 import net from "node:net";
+import tls from "node:tls";
 import dgram from "node:dgram";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -209,6 +210,18 @@ export function checkAction(a, info) {
     }
     return null;
   }
+  if (a.kind === "svc") {
+    // Service Monitoring (v0.9.0): one connection to a local address.
+    if (!isLocal(parseIpv4(a.ip))) return "target is not a private, link-local or loopback address";
+    const port = Number(a.port);
+    if (!(Number.isInteger(port) && port > 0 && port < 65536)) return "bad port";
+    const t = Number(a.timeoutMs);
+    if (!(t > 0 && t <= 10000)) return "bad timeout";
+    if (a.send != null && (typeof a.send !== "string" || Buffer.from(a.send, "base64").length > 512)) return "bad payload";
+    const rb = Number(a.readBytes ?? 0);
+    if (!(Number.isInteger(rb) && rb >= 0 && rb <= 1024)) return "bad read size";
+    return null;
+  }
   if (a.kind === "neighbors") return null;
   if (a.kind === "trace") {
     // Diagnostics (v0.7.0): strictly local, so only a local target.
@@ -255,6 +268,57 @@ async function reach(a) {
   return { id: a.id, ok: false };
 }
 
+/**
+ * Service Monitoring (v0.9.0): connect (TLS for HTTPS, where the device's own
+ * certificate is accepted: this only asks whether it answers), send what the
+ * core planned, read up to readBytes bytes or the first line. The core's rule
+ * (svc.judge) says what the answer means.
+ */
+function svc(a) {
+  return new Promise((resolve) => {
+    const t0 = process.hrtime.bigint();
+    const ms = () => Math.round(Number(process.hrtime.bigint() - t0) / 1e5) / 10;
+    const read = Number(a.readBytes ?? 0);
+    const send = a.send ? Buffer.from(a.send, "base64") : null;
+    let rtt = null;
+    let first = null;
+    const chunks = [];
+    let got = 0;
+    let finished = false;
+    const sock = net.connect({ host: a.ip, port: Number(a.port) });
+    let s = sock;
+    const done = (v) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { s.destroy(); sock.destroy(); } catch { /* closed */ }
+      resolve({ id: a.id, ...v });
+    };
+    const answer = () => done({ ok: true, rttMs: rtt, ...(first != null ? { firstMs: first } : {}), data: Buffer.concat(chunks).subarray(0, read).toString("base64") });
+    const timer = setTimeout(() => (rtt == null ? done({ ok: false, error: "timeout" }) : got ? answer() : done(read ? { ok: false, error: "timeout" } : { ok: true, rttMs: rtt })), Number(a.timeoutMs));
+    sock.once("error", (e) => done({ ok: false, error: e.code === "ECONNREFUSED" ? "connection refused" : e.code === "EHOSTUNREACH" || e.code === "ENETUNREACH" ? "host unreachable" : String(e.message).slice(0, 80) }));
+    sock.once("connect", () => {
+      rtt = ms();
+      if (!read && !send) return done({ ok: true, rttMs: rtt });
+      const go = () => {
+        s.on("data", (d) => {
+          if (first == null) first = ms();
+          chunks.push(d);
+          got += d.length;
+          if (got >= read || d.includes(0x0a)) answer();
+        });
+        s.once("end", answer);
+        if (send) s.write(send);
+      };
+      if (a.tls) {
+        s = tls.connect({ socket: sock, rejectUnauthorized: false, servername: undefined });
+        s.once("error", (e) => done({ ok: false, error: String(e.message).slice(0, 80) }));
+        s.once("secureConnect", go);
+      } else go();
+    });
+  });
+}
+
 const sessions = new Map();
 
 function udp(a) {
@@ -263,6 +327,7 @@ function udp(a) {
     let sent = 0;
     let error = null;
     const sock = dgram.createSocket({ type: "udp4" });
+    const t0 = process.hrtime.bigint();
     const finish = () => {
       clearTimeout(timer);
       sessions.delete(a.id);
@@ -273,7 +338,7 @@ function udp(a) {
     sessions.set(a.id, finish);
     sock.on("message", (msg, rinfo) => {
       if (packets.length < MAX_PACKETS && msg.length <= 9000) {
-        packets.push({ ip: rinfo.address, port: rinfo.port, data: msg.toString("base64") });
+        packets.push({ ip: rinfo.address, port: rinfo.port, rttMs: Math.round(Number(process.hrtime.bigint() - t0) / 1e5) / 10, data: msg.toString("base64") });
       }
     });
     sock.on("error", (e) => { error = e.message; });
@@ -337,6 +402,7 @@ export class NodeHost {
       if (a.kind === "reach") return await reach(a);
       if (a.kind === "udp") return await udp(a);
       if (a.kind === "trace") return await trace(a);
+      if (a.kind === "svc") return await svc(a);
       return await neighbors(a);
     } catch (e) {
       return { id: a.id, ok: false, error: String(e?.message ?? e) };

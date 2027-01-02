@@ -212,7 +212,8 @@ class AgentService : Service() {
             p.onCodeChanged = { code -> lanCode = code; refreshNote() }
             val ls = AgentServer(runner!!, BuildConfig.VERSION_NAME, AgentServer.LAN_PORT,
                 lan = AgentServer.Lan(ssl, p, { path -> try { assets.open(path).use { it.readBytes() } } catch (_: IOException) { null } },
-                    { req -> if (sshAllowed(this)) serverRemote.call(req) else JSONObject().put("ok", false).put("error", "remote_off") }))
+                    { req -> if (sshAllowed(this)) serverRemote.call(req) else JSONObject().put("ok", false).put("error", "remote_off") },
+                    { req -> MonitorService.handle(this, req) }))
             ls.start()
             lanServer = ls
             lanAddress = "https://${addrs[0]}:${AgentServer.LAN_PORT}"

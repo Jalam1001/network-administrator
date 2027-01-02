@@ -33,7 +33,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ../out
-          { echo "== cargo test (v0.8.0: Discovery, Topology, comparison, Inventory, Diagnostics, Remote Administration, terminal) =="; cargo test --release 2>&1; } | tee ../out/core-test-report.txt
+          { echo "== cargo test (v0.9.0: Discovery, Topology, comparison, Inventory, Diagnostics, Remote Administration, terminal, Service Monitoring) =="; cargo test --release 2>&1; } | tee ../out/core-test-report.txt
 
       - name: Build the WASM core and the web app
         run: sh scripts/build-wasm.sh && sh scripts/build-web.sh
@@ -234,7 +234,7 @@ jobs:
           sh scripts/ssh-fixture.sh start
           echo "FIXTURE_FP=$(ssh-keygen -lf /tmp/netadmin-ssh-fixture/host_ed25519.pub | cut -d' ' -f2)" >> "$GITHUB_ENV"
 
-      - name: Instrumented tests, release APK (upgrade from v0.7.0, real UI run with Topology, Inventory, Diagnostics and Remote Administration over SSH), web app in Chrome through the phone server
+      - name: Instrumented tests, release APK (upgrade from v0.8.0, real UI run with Topology, Inventory, Diagnostics, Remote Administration over SSH and Service Monitoring), web app in Chrome through the phone server
         env:
           REMOTE_FIXTURE: 10.0.2.2:2222
         uses: reactivecircus/android-emulator-runner@v2
@@ -281,7 +281,7 @@ jobs:
       - name: Add emulator screenshots from this build
         run: |
           mkdir -p site/screenshots
-          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details 08-inventory 09-inventory-details 10-diagnostics 13-remote-terminal; do
+          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details 08-inventory 09-inventory-details 10-diagnostics 13-remote-terminal 15-services-running; do
             test -s "shots/$f.png" || { echo "missing screenshot $f.png"; exit 1; }
             cp "shots/$f.png" site/screenshots/
           done
@@ -335,7 +335,7 @@ jobs:
             [ "$a" = "$b" ] || { echo "  DIFFERS: $f"; bad=$((bad+1)); }
           done
           [ $bad = 0 ] && echo "  all $n files identical to the build (and to the APK's assets): PASS" || { echo "  $bad of $n files differ: FAIL"; exit 1; }
-          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details 08-inventory 09-inventory-details 10-diagnostics 13-remote-terminal; do
+          for f in 01-dashboard 02-discovery 03-results 04-placeholder 05-results-dark 06-topology 07-topology-details 08-inventory 09-inventory-details 10-diagnostics 13-remote-terminal 15-services-running; do
             curl -fsS -o /dev/null -w "  screenshots/$f.png HTTP %{http_code}, %{size_download} bytes\n" "$base/screenshots/$f.png"
           done
 
@@ -443,7 +443,7 @@ jobs:
           mkdir drop && cp "$src" "drop/$name"
           # Pictures of this APK on the Android 15 emulator, to check the screens that changed.
           mkdir -p drop/screens
-          for f in 01-dashboard 11-remote-hosts 13-remote-terminal 14-remote-system; do [ -s "shots/$f.png" ] && cp "shots/$f.png" drop/screens/ || true; done
+          for f in 01-dashboard 12-services 15-services-running 16-services-detail; do [ -s "shots/$f.png" ] && cp "shots/$f.png" drop/screens/ || true; done
           find shots -name 'lan-0[12]-*.png' -exec cp {} drop/screens/ \; || true
           (cd drop && sha256sum "$name" > "$name.sha256")
           {
@@ -538,7 +538,7 @@ jobs:
             echo "    Browser tests: $(tail -n 1 out/web-ui-report.txt)"
             echo "    JVM unit tests: $(tail -n 1 out/android-unit-test-report.txt)"
             for n in 33 35; do
-              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.7.0 and UI run (scan, Topology, Inventory, Diagnostics, Remote Administration over SSH): $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
+              echo "    Emulator API $n: $(grep 'instrumented tests passed' out/emulator-api$n-instrumented-tests.txt); upgrade from v0.8.0 and UI run (scan, Topology, Inventory, Diagnostics, Remote Administration over SSH, Service Monitoring): $(grep -o 'RESULT: [A-Z]*' out/emulator-api$n-release-apk-checks.txt | tail -n1)"
             done
             echo
             echo "Emulator results are from Android emulators, not physical phones. Physical-device steps: docs/ACCEPTANCE-TEST.md."

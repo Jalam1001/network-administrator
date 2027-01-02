@@ -11,9 +11,10 @@ rm_arg=""
 [ -n "${REMOTE_FIXTURE:-}" ] && rm_arg="-Pandroid.testInstrumentationRunnerArguments.remote=$REMOTE_FIXTURE"
 (cd android && ./gradlew --no-daemon connectedDebugAndroidTest $rm_arg)
 status=$?
-# Pictures RemoteSshTest took of the terminal and the System tab (v0.8.0).
-for f in 13-remote-terminal.png 14-remote-system.png; do adb pull "/data/local/tmp/$f" "build/emulator/$f" >/dev/null 2>&1 || true; done
-ls -l build/emulator/13-remote-terminal.png build/emulator/14-remote-system.png 2>&1
+# Pictures RemoteSshTest took of the terminal and the System tab (v0.8.0),
+# and MonitorDeviceTest of Service Monitoring (v0.9.0).
+for f in 13-remote-terminal.png 14-remote-system.png 15-services-running.png 16-services-detail.png; do adb pull "/data/local/tmp/$f" "build/emulator/$f" >/dev/null 2>&1 || true; done
+ls -l build/emulator/13-remote-terminal.png build/emulator/14-remote-system.png build/emulator/15-services-running.png build/emulator/16-services-detail.png 2>&1
 {
   echo "Device: $(adb shell getprop ro.product.model | tr -d '\r') Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
   echo "Gradle connectedDebugAndroidTest exit status: $status"

@@ -59,6 +59,16 @@ object Rules {
         return null
     }
 
+    /** Service Monitoring (v0.9.0): one connection to a local address; at most 512 bytes sent and 1024 read. */
+    fun checkSvc(ip: String, port: Int, send: ByteArray?, readBytes: Int, timeoutMs: Int): String? {
+        if (!isLocal(parseIpv4(ip))) return "target is not a private, link-local or loopback address"
+        if (port !in 1..65535) return "bad port"
+        if (timeoutMs <= 0 || timeoutMs > MAX_TIMEOUT_MS) return "bad timeout"
+        if ((send?.size ?: 0) > MAX_PAYLOAD) return "bad payload"
+        if (readBytes < 0 || readBytes > 1024) return "bad read size"
+        return null
+    }
+
     fun checkUdp(sends: List<Probes.Send>, listenMs: Int, dnsServers: Set<String>): String? {
         if (sends.size > MAX_SENDS) return "bad sends"
         if (listenMs <= 0 || listenMs > MAX_TIMEOUT_MS) return "bad listen time"

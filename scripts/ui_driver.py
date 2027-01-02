@@ -211,6 +211,27 @@ def remote_run():
     log("Remote Administration run: PASS")
 
 
+def services_run():
+    """Service Monitoring (v0.9.0) in the release APK: the screen opens with
+    Start monitoring and Add service, and the form opens. The checks themselves
+    (the monitoring service with the app closed, notifications, the screen
+    showing its results) are MonitorDeviceTest, which drives the same screen
+    through the page, because adb typing into the WebView's form is not reliable."""
+    tap(text="Service Monitoring")
+    wait_for(text="Monitoring on this phone", timeout=20)
+    wait_for(text="Add service", timeout=20)
+    log("Service Monitoring opens: " + text_of(find(dump(), text="Monitoring on this phone"))[:160])
+    shot("12-services.png")
+    tap(text="Add service")
+    wait_for(text="Address on your network", timeout=10)
+    log("Add service form opens")
+    shot("13-services-add.png")
+    tap(text="Cancel")
+    tap_bar("Back to the dashboard")
+    wait_for(text="Ready")
+    log("Service Monitoring run: PASS")
+
+
 def main():
     global H
     H = screen_height()
@@ -237,26 +258,26 @@ def main():
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(2)
     root = dump()
-    log("dashboard shown: " + ("v0.8.0" if find(root, text="v0.8.0") is not None else "version text missing")
+    log("dashboard shown: " + ("v0.9.0" if find(root, text="v0.9.0") is not None else "version text missing")
         + f", Works badges {count_text(root, 'Works')}, Planned badges on screen {sum(1 for n in root.iter('node') if n.get('text', '').startswith('Planned for v'))}")
     shot("01-dashboard.png")
 
     if "--carried-over" in sys.argv:
         tap(text="Network Discovery")
         n = wait_for(text="Saved results from", timeout=20)
-        log("v0.7.0 saved result shown after the upgrade: " + text_of(n)[:200])
+        log("v0.8.0 saved result shown after the upgrade: " + text_of(n)[:200])
         tap_bar("Back to the dashboard")
         wait_for(text="Ready")
         tap(text="Network Topology")
         wait_for(text="not cables", timeout=20)
         wait_for(text="This device", timeout=20)
-        log("Topology draws the result v0.7.0 saved")
+        log("Topology draws the result v0.8.0 saved")
         shot("upgrade-topology.png")
         tap_bar("Back to the dashboard")
         wait_for(text="Ready")
         tap(text="Device Inventory")
         wait_for(text="This device", timeout=20)
-        log("Inventory built from the result v0.7.0 saved: " + text_of(find(dump(), text="shown of"))[:160])
+        log("Inventory built from the result v0.8.0 saved: " + text_of(find(dump(), text="shown of"))[:160])
         shot("upgrade-inventory.png")
         tap_bar("Back to the dashboard")
         wait_for(text="Ready")
@@ -268,10 +289,15 @@ def main():
         tap(text="Remote Administration")
         wait_for(text="Add host", timeout=20)
         log("Remote Administration opens after the upgrade")
+        tap_bar("Back to the dashboard")
+        wait_for(text="Ready")
+        tap(text="Service Monitoring")
+        wait_for(text="Monitoring on this phone", timeout=20)
+        log("Service Monitoring opens after the upgrade")
         log("RESULT: PASS")
         return
 
-    tap(text="Service Monitoring")
+    tap(text="Resource Monitoring")
     wait_for(text="Planned scope")
     log("placeholder module page shown")
     shot("04-placeholder.png")
@@ -367,6 +393,7 @@ def main():
     wait_for(text="Ready")
 
     remote_run()
+    services_run()
 
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:

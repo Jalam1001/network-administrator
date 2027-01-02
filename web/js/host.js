@@ -99,6 +99,21 @@ class Remote {
   shell(req, onEvent) { return this.shellImpl(req, onEvent); }
 }
 
+/**
+ * Service Monitoring (v0.9.0) through a host: call(req) with {op: state | save
+ * | delete | pause | pauseAll | start | stop | checkNow, ...}. The Android app
+ * keeps checking with the app closed (its monitoring service); a browser
+ * paired with a phone server shows and edits the phone's monitoring. A browser
+ * with the computer agent checks from the page itself, only while it is open
+ * (services.js, PageMonitor).
+ */
+export class Monitor {
+  constructor(call, where) { this.call = call; this.whereInfo = where; this.listeners = new Set(); }
+  where() { return this.whereInfo; }
+  onChange(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
+  changed() { for (const f of this.listeners) f(); }
+}
+
 export class BrowserHost {
   kind = "browser";
   label = "Web browser";
@@ -132,10 +147,12 @@ export class AndroidHost {
       }
       return r;
     });
+    this.monitor = new Monitor(async (req) => (await this.ask("monitor", { req })).result, { via: "app" });
     channel.addEventListener("message", (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (m.event === "networksChanged") { for (const f of this.listeners) f(); return; }
+      if (m.event === "monitorChanged") { this.monitor.changed(); return; }
       if (m.remote) { const f = this.shells.get(m.remote.sid); if (f) f(m.remote); else (this.early[m.remote.sid] ??= []).push(m.remote); return; }
       const w = this.waiting.get(m.n);
       if (w) w(m);
@@ -270,6 +287,24 @@ export class AgentHost {
   async saveBytes(name, mime, data64) { return download(name, mime, fromB64(data64)); }
   async legacy() { return null; }
   onNetworksChanged() {}
+  /** Service Monitoring: the phone's own monitoring (POST /api/monitor, paired browsers only); the computer agent has none, so the page checks (services.js). */
+  get monitor() {
+    if (this._monitor) return this._monitor;
+    if (this.server === "android" && this.lan) {
+      const addr = this.base.replace(/^https:\/\//, "").replace(/:\d+$/, "");
+      this._monitor = new Monitor(async (req) => {
+        const r = await fetch(this.base + "/api/monitor", { ...this.opts, method: "POST", cache: "no-store", headers: this.headers({ "content-type": "application/json" }), body: JSON.stringify(req) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok && !j.error) return { ok: false, error: `http_${r.status}` };
+        return j;
+      }, { via: "phone", options: [{ id: "phone", label: `Phone ${addr} (paired)` }, { id: "agent", label: "Agent on this computer (not connected)", disabled: true }] });
+    } else if (this.server === "node") {
+      this._monitor = new Monitor(null, { via: "agent", page: true, options: [{ id: "agent", label: "Computer agent on this computer" }, { id: "phone", label: "Phone server (not paired)", disabled: true }] });
+    } else {
+      this._monitor = null;
+    }
+    return this._monitor;
+  }
   /** Remote Administration: POST /api/remote; a terminal's output is read by asking for new events (long polling). */
   get remote() {
     if (this._remote) return this._remote;

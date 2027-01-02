@@ -693,6 +693,116 @@ async function inventoryChecks(p) {
   await p.setViewportSize({ width: 412, height: 915 });
 }
 
+// Service Monitoring (v0.9.0) through the computer agent: the page itself checks, only while open.
+// Checks go to this runner's own loopback servers: the agent's port, this test's web server and a closed port.
+async function servicesChecks(p) {
+  await p.goto(`${BASE}#/m/services`);
+  await p.waitForSelector("#sv-source", { timeout: 10000 });
+  await until(p, () => !!document.getElementById("sv-empty") || !!document.getElementById("sv-list"), 10000);
+  check("Services: through the agent, says checks run only while the page is open", (await p.textContent("#sv-source")).includes("Computer agent") && (await p.textContent("#sv-agent-note")).includes("only while this page is open"));
+  check("Services: no services yet, and nothing is scanned", (await p.textContent("#sv-empty")).includes("Nothing is scanned"));
+  await p.click("#sv-add");
+  check("Services: the Kind drop-down has the five kinds", JSON.stringify(await p.$$eval("#fm-kind option", (o) => o.map((x) => x.value))) === JSON.stringify(["http", "https", "tcp", "ssh", "dns"]));
+  check("Services: typing in every Add service box survives the keyboard making the page shorter", await keyboardSafe(p, ["fm-name", "fm-address", "fm-port", "fm-path"]));
+  await p.fill("#fm-name", "Public");
+  await p.fill("#fm-address", "8.8.8.8");
+  await p.click("#fm-save");
+  check("Services: a public address is refused (local only)", (await p.textContent("#err-address")).includes("public address"));
+  // 1. The agent's own port, TCP.
+  await p.selectOption("#fm-kind", "tcp");
+  await p.fill("#fm-name", "Agent port");
+  await p.fill("#fm-address", "127.0.0.1");
+  await p.fill("#fm-port", "47123");
+  await p.click("#fm-test");
+  await until(p, () => /Answered|No answer/.test(document.getElementById("fm-result")?.textContent ?? ""), 15000);
+  check("Services: Test now checks once and says what came back", (await p.textContent("#fm-result")).includes("Port open"), await p.textContent("#fm-result"));
+  await p.click("#fm-save");
+  await p.waitForSelector("#sv-list", { timeout: 10000 });
+  // 2. This test's web server, HTTP, a real page.
+  await p.click("#sv-add");
+  await p.fill("#fm-name", "Test web page");
+  await p.fill("#fm-address", "127.0.0.1");
+  await p.fill("#fm-port", "8080");
+  await p.fill("#fm-path", "/build.json");
+  await p.click("#fm-save");
+  await p.waitForSelector("#sv-list");
+  // 3. A closed port, down after one failed check.
+  await p.click("#sv-add");
+  await p.selectOption("#fm-kind", "tcp");
+  await p.fill("#fm-name", "Closed port");
+  await p.fill("#fm-address", "127.0.0.1");
+  await p.fill("#fm-port", "9");
+  await p.selectOption("#fm-downafter", "1");
+  await p.click("#fm-save");
+  await until(p, () => document.querySelectorAll(".sv-row").length === 3 && ![...document.querySelectorAll(".sv-row .badge")].some((b) => b.textContent === "Not checked yet"), 20000);
+  const rows = await p.$$eval(".sv-row", (r) => r.map((x) => `${x.querySelector("strong").textContent}=${x.querySelector(".badge").textContent}`));
+  check("Services: the first check runs on save; the closed port is Down and listed first", rows[0] === "Closed port=Down" && rows.includes("Agent port=Up") && rows.includes("Test web page=Up"), rows.join(", "));
+  check("Services: counts 2 up, 1 down", (await p.textContent("#sv-counts")).replace(/\s+/g, "") === "2Up1Down0Paused", await p.textContent("#sv-counts"));
+  check("Services: kept in this browser only (the agent keeps no services)", (await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.services")).services.length)) === 3);
+  await p.screenshot({ path: `${OUT}/web-30-services.png`, fullPage: true });
+  await p.click("#sv-filter");
+  await p.click('[data-filter="down"]');
+  check("Services: Filter Down shows only the closed port", (await p.locator(".sv-row").count()) === 1);
+  await p.click("#sv-filter");
+  await p.click('[data-filter="all"]');
+  await p.click("#sv-sort");
+  await p.click('[data-sort="name"]');
+  check("Services: Sort by name", (await p.$$eval(".sv-row strong", (r) => r.map((x) => x.textContent))).join("|") === "Agent port|Closed port|Test web page");
+  await p.click('.sv-row:has-text("Test web page")');
+  await p.waitForSelector("#sv-state");
+  check("Services: the web page's details say Up with its status line", (await p.textContent("#sv-state")) === "Up" && (await p.textContent("#sv-last")).includes("200 OK"), await p.textContent("#sv-last"));
+  check("Services: uptime and a response time graph", (await p.locator("#sv-uptime .sum").count()) === 3 && (await p.locator("#sv-graph polyline").count()) === 1);
+  await p.click("#sv-check-now");
+  await until(p, () => (document.getElementById("sv-recent")?.querySelectorAll("li").length ?? 0) >= 2, 15000);
+  check("Services: Check now adds a check", (await p.locator("#sv-recent li").count()) >= 2);
+  await p.click("#tab-settings");
+  check("Services: Settings tab lists the path", (await p.textContent("#sv-settings")).includes("/build.json"));
+  await p.click("#sv-edit");
+  await p.fill("#fm-name", "Test web page, edited");
+  await p.click("#fm-save");
+  await until(p, () => document.getElementById("details-title")?.textContent.includes("edited"), 10000);
+  check("Services: Edit keeps the service and its checks", (await p.textContent("#details-title")).includes("edited") && (await p.evaluate(() => JSON.parse(localStorage.getItem("netadmin.v1.services")).services.length)) === 3);
+  await p.click("#sv-back");
+  await p.click('.sv-row:has-text("Closed port")');
+  await p.click("#tab-outages");
+  check("Services: the down service's outage is still open", (await p.textContent("#sv-outages")).includes("Still down") && (await p.textContent("#sv-outages")).includes("Connection refused"));
+  await p.click("#sv-svc-more");
+  await p.click("#sm-export");
+  await p.selectOption("#ex-range", "24h");
+  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click("#ex-ok")]);
+  const html = readFileSync(await dl.path(), "utf8");
+  check("Services: Export this service saves an HTML report", dl.suggestedFilename().startsWith("service-monitoring-closed-port-24h-") && html.includes("Service Monitoring report") && html.includes("Closed port") && !html.includes("Agent port"), dl.suggestedFilename());
+  await p.click("#sv-pause");
+  check("Services: Pause", (await p.textContent("#sv-state")) === "Paused");
+  await p.click("#sv-pause");
+  await p.click("#sv-svc-more");
+  await p.click("#sm-delete");
+  check("Services: Delete asks first", (await p.textContent("#sv-dialog")).includes("cannot be undone"));
+  await p.click("#dl-ok");
+  await until(p, () => document.querySelectorAll(".sv-row").length === 2, 10000);
+  check("Services: deleted", (await p.locator(".sv-row").count()) === 2);
+  await p.click("#sv-more");
+  const [all] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), p.click("#mm-export").then(() => p.selectOption("#ex-format", "csv")).then(() => p.click("#ex-ok"))]);
+  const csv = readFileSync(await all.path(), "utf8");
+  check("Services: Export report as CSV has every check", csv.split("\n").filter((l) => l.includes("127.0.0.1")).length >= 3);
+  // From a device: the Monitor link opens Add service with the address filled in.
+  await p.goto(`${BASE}#/m/services?add=1&from=inventory&ip=127.0.0.1&name=Test%20box`);
+  await p.waitForSelector("#sv-form");
+  check("Services: Monitor from Inventory fills in the device", (await p.inputValue("#fm-address")) === "127.0.0.1" && (await p.textContent("#fm-from")).includes("Test box in Device Inventory"));
+  await p.click("#fm-cancel");
+  await p.goto(`${BASE}#/`);
+  await p.waitForSelector("#module-services");
+  check("Services: the dashboard card says Works and counts the services", (await p.textContent("#module-services")).includes("Works") && (await p.textContent("#module-services")).includes("2 up"), await p.textContent("#module-services"));
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.goto(`${BASE}#/m/services`);
+  await p.waitForSelector(".sv-row");
+  await p.click(".sv-row");
+  check("Services on a wide screen: the details beside the list", await p.isVisible("aside#details"));
+  await p.screenshot({ path: `${OUT}/web-31-services-tablet.png` });
+  await p.setViewportSize({ width: 412, height: 915 });
+  await p.evaluate(() => localStorage.removeItem("netadmin.v1.services"));
+}
+
 const cspErrors = [];
 /** Each box keeps the focus and what is typed while the page height changes, as when a phone's keyboard opens. */
 async function keyboardSafe(p, ids) {
@@ -743,13 +853,14 @@ try {
   await ready(p);
   const startMs = Date.now() - t0;
   const info = await p.evaluate(() => ({ core: window.__netadmin.core?.info, test: window.__netadmin.selftest, load: window.__netadmin.coreLoadMs, bytes: window.__netadmin.core?.bytes, host: window.__netadmin.host.kind }));
-  check("app starts and the WASM core loads", info.core?.version === "0.8.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
+  check("app starts and the WASM core loads", info.core?.version === "0.9.0", `start ${startMs} ms, core load ${info.load?.toFixed(1)} ms, ${info.bytes} bytes`);
   check("core self-test passes", info.test && info.test.passed === info.test.total, `${info.test?.passed}/${info.test?.total}`);
-  check("v0.8.0 core includes Topology, Inventory, Diagnostics, Remote Administration and the terminal", info.core?.topology === true && info.core?.inventory === true && info.core?.diagnostics === true && info.core?.remote === true && info.core?.terminal === true);
+  check("v0.9.0 core includes Topology, Inventory, Diagnostics, Remote Administration, the terminal and Service Monitoring", info.core?.topology === true && info.core?.inventory === true && info.core?.diagnostics === true && info.core?.remote === true && info.core?.terminal === true && info.core?.services === true);
   check("plain browser host", info.host === "browser");
   check("status card says Ready", (await p.textContent("#status-card")).includes("Ready"));
   check("nine module cards", (await p.locator(".module-card").count()) === 9);
-  check("Discovery, Topology, Inventory, Diagnostics and Remote Administration work, the other four are Planned", (await p.locator(".module-card.planned").count()) === 4);
+  check("Discovery, Topology, Inventory, Diagnostics, Remote Administration and Service Monitoring work, the other three are Planned", (await p.locator(".module-card.planned").count()) === 3);
+  check("Service Monitoring card says Works", (await p.locator("#module-services.planned").count()) === 0 && (await p.textContent("#module-services")).includes("Works"));
   check("Remote Administration card says Works", (await p.locator("#module-remote.planned").count()) === 0 && (await p.textContent("#module-remote")).includes("Works"));
   check("Diagnostics card says Works", (await p.locator("#module-diagnostics.planned").count()) === 0 && (await p.textContent("#module-diagnostics")).includes("Works"));
   check("Inventory card says Works", (await p.locator("#module-inventory.planned").count()) === 0 && (await p.textContent("#module-inventory")).includes("Works"));
@@ -860,6 +971,7 @@ try {
   await inventoryChecks(p);
   await diagnosticsChecks(p);
   await remoteChecks(p);
+  await servicesChecks(p);
   await p.goto(`${BASE}#/m/discovery`);
   await p.waitForSelector("#clear-saved:not([hidden])", { timeout: 10000 });
   await p.click("#clear-saved");

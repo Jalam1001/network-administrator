@@ -27,6 +27,8 @@ pub mod compare;
 pub mod wire;
 pub mod remote;
 pub mod term;
+/// Service Monitoring (Phase 6, v0.9.0).
+pub mod svc;
 
 use std::cell::RefCell;
 
@@ -135,6 +137,7 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             ("diagnostics", true.into()),
             ("remote", true.into()),
             ("terminal", true.into()),
+            ("services", true.into()),
         ]),
         "core.selftest" => selftest(),
         "range.check" => {
@@ -231,6 +234,10 @@ pub fn call(op: &str, input: &str) -> Result<Value, String> {
             Some(x) => x,
             None => return Err(format!("unknown operation {op}")),
         },
+        _ if op.starts_with("svc.") => match svc::call(op, &v) {
+            Some(x) => x,
+            None => return Err(format!("unknown operation {op}")),
+        },
         _ if op.starts_with("term.") => match term::call(op, &v) {
             Some(x) => x,
             None => return Err(format!("unknown operation {op}")),
@@ -315,9 +322,9 @@ mod tests {
 
     #[test]
     fn version_matches_cargo() {
-        assert_eq!(VERSION_PACKED, 8 << 8);
+        assert_eq!(VERSION_PACKED, 9 << 8);
         assert_eq!(na_version(), VERSION_PACKED);
-        assert_eq!(VERSION, "0.8.0");
+        assert_eq!(VERSION, "0.9.0");
     }
 
     #[test]

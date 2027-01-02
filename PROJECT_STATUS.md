@@ -2,7 +2,7 @@
 
 Governing document: MASTER_PRD.md (saved 28 December 2026). This file is updated at every milestone.
 
-Last updated: 1 January 2027, Phase 5 (v0.8.0, Remote Administration) released and checked; next is Phase 6 (v0.9.0, Service Monitoring) after his approval.
+Last updated: 2 January 2027, Phase 6 (v0.9.0, Service Monitoring) built; CI and his phone test next.
 
 ## Current status
 
@@ -12,7 +12,9 @@ Phase 3 (Device Inventory, v0.6.0): Javed approved the menu map on 29 December 2
 
 Phase 4 (Network Diagnostics, v0.7.0): built and verified on CI (docs/VERIFICATION-0.7.0.md): core 69 of 69, JavaScript 34 of 34, browser 162 of 162, JVM 25 of 25, instrumented 8 of 8 on API 33 and 35, upgrade from v0.6.0. Javed tried the first test APK (30 December 10:48 UTC) and asked for real DNS and internet checks; the second test APK (build 73b4d27) passed his Quick check ("Passed, Everything checked works"), and he asked for the publish link at 13:03 UTC ("Yes, send the link"). Javed published v0.7.0 on 30 December, 13:45 UTC; release files checked (docs/VERIFICATION-0.7.0.md, Release). 
 
-Phase 5 (Remote Administration, v0.8.0): Javed said "Go ahead" to the plan (30 December 14:09 UTC), approved the menu map at 14:57 UTC ("Draw them") and the 24 mock-ups at 16:02 UTC ("Build it"). Built on branch v0.8-remote and verified on CI (docs/VERIFICATION-0.8.0.md): core 82 of 82, JavaScript 41 of 41 (7 of them the agent's SSH against a throwaway test server), browser 190 of 190, JVM 34 of 34 (9 of them the Android SSH and vault), instrumented 9 of 9 on API 33 and 35, the upgrade from v0.7.0, and SSH through the app's own screen on both emulators. His tries of the first two test APKs found three things (Start the server looked like text; the address and code were off the screen; the keyboard closed while typing), all fixed with tests. The third test APK (build 77e6e88) passed on his Jambo phone on 1 January 2027, 11:53 UTC, SSH into his Galaxy Tab's Termux: "Perfect. It connects and all the options are running". Javed published v0.8.0 on 1 January 2027, 11:55 UTC; the release was checked (docs/VERIFICATION-0.8.0.md). Exact next task: Phase 6 (v0.9.0, Service Monitoring), starting with a plan for his approval.
+Phase 5 (Remote Administration, v0.8.0): Javed said "Go ahead" to the plan (30 December 14:09 UTC), approved the menu map at 14:57 UTC ("Draw them") and the 24 mock-ups at 16:02 UTC ("Build it"). Built on branch v0.8-remote and verified on CI (docs/VERIFICATION-0.8.0.md): core 82 of 82, JavaScript 41 of 41 (7 of them the agent's SSH against a throwaway test server), browser 190 of 190, JVM 34 of 34 (9 of them the Android SSH and vault), instrumented 9 of 9 on API 33 and 35, the upgrade from v0.7.0, and SSH through the app's own screen on both emulators. His tries of the first two test APKs found three things (Start the server looked like text; the address and code were off the screen; the keyboard closed while typing), all fixed with tests. The third test APK (build 77e6e88) passed on his Jambo phone on 1 January 2027, 11:53 UTC, SSH into his Galaxy Tab's Termux: "Perfect. It connects and all the options are running". Javed published v0.8.0 on 1 January 2027, 11:55 UTC; the release was checked (docs/VERIFICATION-0.8.0.md). 
+
+Phase 6 (Service Monitoring, v0.9.0): plan relayed 1 January 2027 14:49 UTC; his answers: no packet capture ("I already got pcap droid working, so maybe we skip this", 18:46 UTC), local addresses only ("Just local is good enough", 18:48 UTC). Menu map approved 2 January 03:22 UTC ("Draw them"), 24 mock-ups approved 11:05 UTC ("Build it"). Built on branch v0.9-services; verification in docs/VERIFICATION-0.9.0.md. Exact next task: CI, then a test APK for his phone.
 
 ## Audit of the existing project (28 December 2026)
 
@@ -141,9 +143,25 @@ Strictly local: hosts must have a private, link-local or loopback IPv4 address; 
 | SSH host-key verification | Completed, in CI | Trust on first use with the SHA-256 fingerprint; checked inside each host before any login; a changed key stops the connection. |
 | Windows 10 agent password sign-in | Not verified | Depends on the computer's OpenSSH honouring SSH_ASKPASS_REQUIRE; key sign-in does not. |
 
-### Phases 6 to 10
+### Phase 6, Service Monitoring (v0.9.0)
 
-Not implemented. Modules 6 to 9 are placeholder pages with their planned scope.
+Strictly local: services must have a private, link-local or loopback IPv4 address. docs/SERVICES.md.
+
+| Requirement | Status | Evidence or gap |
+|---|---|---|
+| Service checks | Built, CI pending | Web (HTTP, HTTPS), TCP port, SSH greeting, DNS; planned and judged by the core (svc.rs). |
+| Schedules and thresholds | Built, CI pending | Interval 1 to 60 minutes, timeout, down after 1 to 3 failures, at most 25 services. |
+| Background monitoring on Android | Built, CI pending | MonitorService foreground service with notification and Stop; alarms as a backstop; Doze measured on the emulator only. |
+| Alerts | Built, CI pending | Down and back-up notifications, per service. |
+| Uptime and history | Built, CI pending | 30 days; 24 h, 7 d, 30 d uptime; response graph; outages. |
+| Reports | Built, CI pending | HTML, CSV, JSON, one service or all. |
+| Browser | Built, CI pending | Paired phone: the phone's monitoring. Agent: the page checks while open. |
+| Restart after reboot | Not done | Open the app and tap Start. |
+| Packet capture | Dropped by Javed | "I already got pcap droid working". |
+
+### Phases 7 to 10
+
+Not implemented. Modules 7 to 9 are placeholder pages with their planned scope.
 
 ## Human approval status
 
@@ -158,6 +176,7 @@ Phase 2 release: approved and published by Javed, 29 December 2026, 20:51 UTC.
 Phase 3 menu map: approved 29 December 2026, 22:08 UTC ("Go ahead do the next 2 one after another", Inventory then Diagnostics). Phase 3 mock-ups: approved 22:30 UTC ("Good").
 Phase 3 test APK: works on his phone, 23:43 UTC ("Ok this wirked"). Phase 3 release: published by Javed, 30 December 2026, 00:51 UTC.
 Phase 4 (Diagnostics) menu map: sent 29 December 23:34 UTC; build approved earlier ("Go ahead do the next 2"). Internet check: "Strictly local" (23:44 UTC), then on 30 December 10:48 UTC, after his first try of the test APK: "We need to add those checks that fail since it's only local" (DNS and internet checks added). Second test APK passed his Quick check; release published by Javed, 30 December 2026, 13:45 UTC.
+Phase 6 (Service Monitoring) plan: relayed 1 January 2027 14:49 UTC; local only (18:48 UTC, "Just local is good enough"); no packet capture (18:46 UTC). Menu map: approved 2 January 03:22 UTC ("Draw them"). Mock-ups (24 pictures): approved 11:05 UTC ("Build it").
 Phase 5 (Remote Administration) plan: "Go ahead" (30 December 14:09 UTC). Menu map: approved 14:57 UTC ("Draw them"). Mock-ups (24 pictures): approved 16:02 UTC ("Build it"). Phone pass on the third test APK: 1 January 2027, 11:53 UTC ("Perfect. It connects and all the options are running", "That's with the app").
 
 ## Architectural decisions

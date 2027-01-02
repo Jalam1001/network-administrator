@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Network Administrator · one WebAssembly core for Android and the web</title>
-<meta name="description" content="Network Administrator v0.8.0: find the devices on the networks you administer, see them on a map, keep a record of every one, troubleshoot your local network and administer your own computers over SSH. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
+<meta name="description" content="Network Administrator v0.9.0: find the devices on the networks you administer, see them on a map, keep a record of every one, troubleshoot your local network, administer your own computers over SSH and watch the services they run. One Rust WebAssembly core runs the Android app and the web app. No root, no account, no cloud.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -24,11 +24,11 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="kicker">v0.8.0 · Phase 5 of 10 · Remote administration</p>
+      <p class="kicker">v0.9.0 · Phase 6 of 10 · Service monitoring</p>
       <h1>See every device on the networks you look after.</h1>
-      <p class="lead">Network Administrator finds the devices on your local network: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. A map shows how they relate, an inventory remembers every device, and diagnostics troubleshoot the network. New in v0.8.0: remote administration over SSH for the computers on your network: saved hosts, a terminal, files, system information and your own commands. Every host key is checked before a password is sent, passwords are kept only in the Android Keystore, and changes ask you first. Nothing is guessed.</p>
+      <p class="lead">Network Administrator finds the devices on your local network: their addresses, names, MAC addresses where the system allows it, and exactly how each one answered. A map shows how they relate, an inventory remembers every device, and diagnostics troubleshoot the network. Remote administration over SSH (v0.8.0) checks every host key before a password is sent. New in v0.9.0: service monitoring. Add the web pages, TCP ports, SSH and DNS servers on your network that matter to you, and the Android app checks them on your schedule with the app closed, keeps 30 days of uptime and response times, and tells you when one goes down or comes back. Local addresses only, nothing is scanned, nothing is guessed.</p>
       <p class="cta">
-        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.8.0/network-administrator-v0.8.0.apk">Download the Android app</a>
+        <a class="button" id="apk" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.9.0/network-administrator-v0.9.0.apk">Download the Android app</a>
         <a class="button secondary" href="app/">Open the web app</a>
       </p>
       <p class="small" id="hint">The Android app scans by itself. In a browser on a computer, the small local agent does the scanning; on its own a web page cannot open network sockets.</p>
@@ -57,6 +57,7 @@
     <h2>In the app</h2>
     <p class="muted">Screenshots taken by the build pipeline from the release APK on an Android 15 emulator.</p>
     <div class="shots">
+      <figure><img src="screenshots/15-services-running.png" alt="Service Monitoring: a service on the network, up, with monitoring running on the phone" loading="lazy" width="240" height="533"><figcaption>Service monitoring</figcaption></figure>
       <figure><img src="screenshots/13-remote-terminal.png" alt="Remote Administration: a terminal on a computer on the local network, over SSH" loading="lazy" width="240" height="533"><figcaption>Remote terminal</figcaption></figure>
       <figure><img src="screenshots/10-diagnostics.png" alt="Network Diagnostics: a ping result with loss, times and jitter, and one bar per probe" loading="lazy" width="240" height="533"><figcaption>Diagnostics</figcaption></figure>
       <figure><img src="screenshots/08-inventory.png" alt="Device Inventory: every known device with its status, IP, MAC and when it was last seen" loading="lazy" width="240" height="533"><figcaption>Device inventory</figcaption></figure>
@@ -76,8 +77,8 @@
     <article>
       <h3>Android</h3>
       <p>Download the APK, open it and allow the install when Android asks. It installs over earlier versions and keeps your scans, snapshots and phone server pairing. No root, no runtime permission prompts.</p>
-      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.8.0/network-administrator-v0.8.0.apk">APK v0.8.0</a></p>
-      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.8.0/network-administrator-v0.8.0.apk.sha256">SHA-256 checksum</a></p>
+      <p><a class="button" href="https://github.com/Jalam1001/network-administrator/releases/download/v0.9.0/network-administrator-v0.9.0.apk">APK v0.9.0</a></p>
+      <p class="small"><a href="https://github.com/Jalam1001/network-administrator/releases/download/v0.9.0/network-administrator-v0.9.0.apk.sha256">SHA-256 checksum</a></p>
     </article>
     <article>
       <h3>Web app</h3>
@@ -86,7 +87,7 @@
     </article>
     <article>
       <h3>Local agent</h3>
-      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.8.0.zip from the release, unzip, then run (Node 18 or newer):</p>
+      <p>For a browser on Windows, Linux or macOS. Download network-administrator-agent-v0.9.0.zip from the release, unzip, then run (Node 18 or newer):</p>
       <p class="cmd"><code id="agent-cmd">node netadmin-agent.mjs serve</code><button type="button" id="copy" class="copy">Copy</button></p>
       <p class="small">It listens on 127.0.0.1 only. In the web app choose ⋮, Connect to the local agent.</p>
     </article>
@@ -111,6 +112,6 @@
   </div>
 </section>
 </main>
-<footer class="foot"><div class="wrap">Network Administrator v0.8.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
+<footer class="foot"><div class="wrap">Network Administrator v0.9.0 · MIT licence · No accounts, no tracking, no cloud.</div></footer>
 </body>
 </html>

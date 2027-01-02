@@ -146,7 +146,7 @@ pub fn iso(ms: i64, offset_min: i64) -> String {
     out
 }
 
-fn readable(ms: i64, offset_min: i64) -> String {
+pub fn readable(ms: i64, offset_min: i64) -> String {
     let i = iso(ms, offset_min);
     if i.is_empty() {
         return "Unknown".into();

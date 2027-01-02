@@ -165,6 +165,20 @@ On the computer, in a throwaway test only: change the SSH host key, or point the
 
 On the phone, menu, Phone server: start it, Allow other devices, and turn on Allow remote administration (SSH). On another device, pair with the phone, then open Remote Administration there. Expected: the same hosts list, and Connect works; the password is asked or comes from the phone, never from that browser. Turn the switch off: Connect says remote administration is off on the phone server.
 
+## Service Monitoring, v0.9.0 (one phone; a computer or tablet with a service on it, for example Termux's sshd)
+
+### S1. Upgrade and add a service
+
+Install the v0.9.0 APK over v0.8.0. Expected: everything from v0.8.0 is still there. Open Service Monitoring, Add service. Try 8.8.8.8 first. Expected: refused under the field. Then kind SSH, the computer's local address and port (Termux: 8022), Test now. Expected: "Answered" with the server's greeting. Save, then Start monitoring (allow notifications when asked). Expected: the service shows Up and a notification says Monitoring 1 service.
+
+### S2. In the background
+
+Close the app (swipe it away). Stop the SSH server on the computer (Termux: pkill sshd). Expected: within the interval plus a minute, "... is down". Start it again (sshd). Expected: "... is back up". Open the app: the outage is in the service's details.
+
+### S3. Reports, Pause, Stop (optional)
+
+Export an HTML report and open it. Pause the service; Stop monitoring from the notification. Expected: the notification goes away.
+
 ## Web app and PWA (any device)
 
 ### W1. Web app

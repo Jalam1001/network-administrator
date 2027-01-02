@@ -13,7 +13,7 @@ import { mountTopology, unmountTopology } from "./topology.js";
 import { mountInventory, unmountInventory, ensureInventory, inventoryCounts } from "./inventory.js";
 import { mountDiagnostics, unmountDiagnostics } from "./diagnostics.js";
 import { mountRemote, unmountRemote, remoteCounts } from "./remote.js";
-import { mountServices, unmountServices, servicesCounts } from "./services.js";
+import { mountServices, unmountServices, servicesCounts, initServices } from "./services.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -359,7 +359,7 @@ function remoteBadges() {
 function servicesBadges() {
   const c = servicesCounts();
   if (!c) return "";
-  return ` <span class="badge good" id="services-up">${c.up} up</span>${c.down ? ` <span class="badge bad" id="services-down">${c.down} down</span>` : ""}${c.paused ? ` <span class="badge plan" id="services-paused">${c.paused} paused</span>` : ""}`;
+  return ` <span class="badge good" id="services-up">${c.up + c.waiting} up</span>${c.down ? ` <span class="badge bad" id="services-down">${c.down} down</span>` : ""}${c.paused ? ` <span class="badge plan" id="services-paused">${c.paused} paused</span>` : ""}`;
 }
 
 function placeholder(m) {
@@ -495,6 +495,7 @@ async function start() {
   if (app.core) {
     try { if (await importV030(app.core, app.host, app.info.networks)) app.emit(); } catch { /* nothing to carry over */ }
     try { ensureInventory(); app.emit(); } catch { /* storage disabled: the inventory is built when first opened */ }
+    initServices();
   }
   startWatching();
   app.pairLan = pairLan; // for the emulator check of a second page pairing from another origin

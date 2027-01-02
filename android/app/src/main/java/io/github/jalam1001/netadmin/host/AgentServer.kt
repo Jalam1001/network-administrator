@@ -58,7 +58,7 @@ class AgentServer(
     private val lan: Lan? = null,
 ) {
     /** Settings for the network (other devices) server. [files] reads one of the web app's files, or null. */
-    class Lan(val ssl: SSLContext, val pairing: Pairing, val files: ((String) -> ByteArray?)? = null, val remote: ((JSONObject) -> JSONObject)? = null)
+    class Lan(val ssl: SSLContext, val pairing: Pairing, val files: ((String) -> ByteArray?)? = null, val remote: ((JSONObject) -> JSONObject)? = null, val monitor: ((JSONObject) -> JSONObject)? = null)
 
     companion object {
         const val DEFAULT_PORT = 47123
@@ -240,6 +240,11 @@ class AgentServer(
             "POST /api/remote" -> {
                 val rm = lan?.remote ?: return respond(out, 403, cors, err("remote_needs_pairing"))
                 respond(out, 200, cors, rm(json))
+            }
+            // Service Monitoring (v0.9.0): the phone's own monitoring, for paired browsers only (as above).
+            "POST /api/monitor" -> {
+                val m = lan?.monitor ?: return respond(out, 403, cors, err("monitor_needs_pairing"))
+                respond(out, 200, cors, m(json))
             }
             "POST /api/cancel" -> {
                 handler.cancel(json.optJSONArray("ids") ?: JSONArray())

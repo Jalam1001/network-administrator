@@ -8,6 +8,8 @@ pub const TYPE_A: u16 = 1;
 pub const TYPE_PTR: u16 = 12;
 pub const TYPE_TXT: u16 = 16;
 pub const TYPE_SRV: u16 = 33;
+/// IPv6 address record (Service Monitoring DNS checks, v0.9.0).
+pub const TYPE_AAAA: u16 = 28;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Record {
@@ -143,6 +145,7 @@ fn parse_into(m: &[u8], out: &mut Vec<Record>) -> Option<()> {
         }
         let data = match rtype {
             TYPE_A if rdlen == 4 => Some(format!("{}.{}.{}.{}", m[rd], m[rd + 1], m[rd + 2], m[rd + 3])),
+            TYPE_AAAA if rdlen == 16 => Some((0..8).map(|i| format!("{:x}", u16::from_be_bytes([m[rd + 2 * i], m[rd + 2 * i + 1]]))).collect::<Vec<_>>().join(":")),
             TYPE_PTR => read_name(m, &mut rd.clone()),
             TYPE_SRV if rdlen > 6 => read_name(m, &mut (rd + 6)),
             _ => None,

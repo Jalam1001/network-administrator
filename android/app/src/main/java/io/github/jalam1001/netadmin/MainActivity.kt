@@ -122,8 +122,36 @@ class MainActivity : Activity() {
         }
         watchNetworks()
         if (savedInstanceState != null) webView.restoreState(savedInstanceState)
-        else webView.loadUrl(START_URL)
+        else webView.loadUrl(START_URL + routeOf(intent))
     }
+
+    /** A notification of Service Monitoring opens its screen (v0.9.0). */
+    private fun routeOf(i: Intent?): String = if (i?.getStringExtra("route") == "#/m/services") "#/m/services" else ""
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (routeOf(intent).isNotEmpty()) webView.evaluateJavascript("location.hash = '#/m/services'", null)
+    }
+
+    /** Service Monitoring's Start: on Android 13+ ask once to show notifications, then start either way. */
+    fun startMonitoring(done: () -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            afterPermission = { MonitorService.start(this); done() }
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+        } else {
+            MonitorService.start(this)
+            done()
+        }
+    }
+    private var afterPermission: (() -> Unit)? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == REQ_NOTIFY) { afterPermission?.invoke(); afterPermission = null; return }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    fun notificationsAllowed(): Boolean = android.os.Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun isNight() = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -197,6 +225,7 @@ class MainActivity : Activity() {
         const val ASSET_HOST = "appassets.androidplatform.net"
         const val START_URL = "https://$ASSET_HOST/index.html"
         const val REQ_OPEN = 7
+        const val REQ_NOTIFY = 8
         const val REQ_SAVE_BASE = 100
     }
 }

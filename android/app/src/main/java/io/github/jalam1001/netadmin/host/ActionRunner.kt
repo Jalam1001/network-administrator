@@ -11,7 +11,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Carries out the WASM core's actions (reach, udp, neighbors) on this device,
+ * Carries out the WASM core's actions (reach, udp, svc, neighbors) on this device,
  * after checking each one against [Rules]. Shared by the in-app bridge
  * ([HostBridge]) and the local server for browsers ([AgentService]), so both
  * behave the same. Results are reported one by one through onResult, from
@@ -76,9 +76,22 @@ class ActionRunner(context: Context) : AgentHandler {
                         val lock = if (multicast) multicastLock() else null
                         val r = try { Probes.udp(id, sends, listen) } finally { lock?.release() }
                         val packets = JSONArray()
-                        for (p in r.packets) packets.put(JSONObject().put("ip", p.ip).put("port", p.port).put("data", Base64.encodeToString(p.data, Base64.NO_WRAP)))
+                        for (p in r.packets) packets.put(JSONObject().put("ip", p.ip).put("port", p.port).put("rttMs", p.rttMs).put("data", Base64.encodeToString(p.data, Base64.NO_WRAP)))
                         onResult(JSONObject().put("id", id).put("ok", r.ok).put("sent", r.sent).put("error", r.error ?: JSONObject.NULL).put("packets", packets))
                     }
+                }
+                "svc" -> {
+                    val ip = a.optString("ip")
+                    val port = a.optInt("port")
+                    val send = if (a.has("send")) try { Base64.decode(a.optString("send"), Base64.DEFAULT) } catch (_: IllegalArgumentException) { ByteArray(Rules.MAX_PAYLOAD + 1) } else null
+                    val read = a.optInt("readBytes")
+                    val timeout = a.optInt("timeoutMs")
+                    val why = Rules.checkSvc(ip, port, send, read, timeout)
+                    if (why != null) {
+                        onResult(refused(id, why))
+                        continue
+                    }
+                    io.execute { onResult(svcJson(id, Probes.svc(ip, port, a.optBoolean("tls"), send, read, timeout))) }
                 }
                 "neighbors" -> io.execute {
                     val sources = JSONArray()
@@ -87,6 +100,16 @@ class ActionRunner(context: Context) : AgentHandler {
                 }
                 else -> onResult(refused(id, "unknown action"))
             }
+        }
+    }
+
+    companion object {
+        fun svcJson(id: Int, r: Probes.Svc): JSONObject = JSONObject().put("id", id).put("ok", r.ok).apply {
+            if (r.ok) {
+                put("rttMs", r.rttMs)
+                if (r.firstMs != null) put("firstMs", r.firstMs)
+                put("data", Base64.encodeToString(r.data, Base64.NO_WRAP))
+            } else put("error", r.error ?: "error")
         }
     }
 

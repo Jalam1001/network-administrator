@@ -33,6 +33,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -69,5 +70,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Local server on 127.0.0.1 that lets the app's own web page, opened in the user's browser, run network discovery through the app" />
         </service>
+        <!-- Service Monitoring (v0.9.0): checks the services the user added, with the app closed. -->
+        <service
+            android:name=".MonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Checks, at intervals the user chose, that services the user added on the local network (web pages, TCP ports, SSH and DNS servers) still answer, and notifies the user when one goes down or comes back" />
+        </service>
+        <receiver android:name=".MonitorAlarm" android:exported="false" />
     </application>
 </manifest>

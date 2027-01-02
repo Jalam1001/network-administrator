@@ -54,7 +54,7 @@ object Probes {
 
     data class Send(val ip: String, val port: Int, val data: ByteArray)
 
-    data class Packet(val ip: String, val port: Int, val data: ByteArray)
+    data class Packet(val ip: String, val port: Int, val data: ByteArray, val rttMs: Double = 0.0)
 
     data class Udp(val ok: Boolean, val sent: Int, val error: String?, val packets: List<Packet>)
 
@@ -76,6 +76,7 @@ object Probes {
             return Udp(false, 0, short(e), packets)
         }
         open[id] = socket
+        val t0 = System.nanoTime()
         try {
             for (s in sends) {
                 try {
@@ -101,7 +102,7 @@ object Probes {
                 }
                 val from = p.address?.hostAddress ?: continue
                 if (p.address.address.size != 4) continue
-                packets += Packet(from, p.port, buf.copyOf(p.length))
+                packets += Packet(from, p.port, buf.copyOf(p.length), Math.round((System.nanoTime() - t0) / 1e5) / 10.0)
             }
         } finally {
             open.remove(id)
@@ -139,4 +140,67 @@ object Probes {
     }
 
     fun short(e: Exception): String = (e.message ?: e.javaClass.simpleName).take(80)
+
+    data class Svc(val ok: Boolean, val rttMs: Double = 0.0, val firstMs: Double? = null, val data: ByteArray = ByteArray(0), val error: String? = null)
+
+    /**
+     * Service Monitoring (v0.9.0): connect to ip:port (TLS for HTTPS, where the
+     * certificate is not checked: devices on a home network use their own),
+     * send [send] if any, and read up to [readBytes] bytes until the other side
+     * closes or [timeoutMs] runs out. What the answer means is for the core's
+     * rule (MonitorStore.judge and the WASM core's svc.judge).
+     */
+    fun svc(ip: String, port: Int, tls: Boolean, send: ByteArray?, readBytes: Int, timeoutMs: Int): Svc {
+        val t0 = System.nanoTime()
+        val ms = { Math.round((System.nanoTime() - t0) / 1e5) / 10.0 }
+        var sock: Socket? = null
+        try {
+            val plain = Socket()
+            sock = plain
+            plain.connect(InetSocketAddress(InetAddress.getByName(ip), port), timeoutMs)
+            val rtt = ms()
+            if (readBytes <= 0 && send == null) return Svc(true, rtt)
+            plain.soTimeout = timeoutMs
+            val s: Socket = if (tls) {
+                val ctx = javax.net.ssl.SSLContext.getInstance("TLS")
+                ctx.init(null, arrayOf<javax.net.ssl.TrustManager>(TrustAll), java.security.SecureRandom())
+                (ctx.socketFactory.createSocket(plain, ip, port, true) as javax.net.ssl.SSLSocket).also { it.soTimeout = timeoutMs; it.startHandshake(); sock = it }
+            } else plain
+            if (send != null) { s.getOutputStream().write(send); s.getOutputStream().flush() }
+            val buf = ByteArray(readBytes.coerceIn(1, 1024))
+            var got = 0
+            var first: Double? = null
+            val input = s.getInputStream()
+            val end = System.currentTimeMillis() + timeoutMs
+            while (got < buf.size) {
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) break
+                s.soTimeout = left.toInt().coerceAtLeast(1)
+                val n = try { input.read(buf, got, buf.size - got) } catch (_: SocketTimeoutException) { if (got == 0) return Svc(false, rtt, error = "timeout") else break }
+                if (n < 0) break
+                if (first == null) first = ms()
+                got += n
+                // A status line or a greeting is all the rule reads: stop at the first line end once there is one.
+                if (buf.copyOf(got).contains('\n'.code.toByte())) break
+            }
+            return Svc(true, rtt, first, buf.copyOf(got))
+        } catch (_: SocketTimeoutException) {
+            return Svc(false, error = "timeout")
+        } catch (e: ConnectException) {
+            return Svc(false, error = e.message ?: "connection refused")
+        } catch (e: IOException) {
+            return Svc(false, error = short(e))
+        } catch (e: java.security.GeneralSecurityException) {
+            return Svc(false, error = short(e))
+        } finally {
+            try { sock?.close() } catch (_: IOException) {}
+        }
+    }
+
+    /** Service checks only ask whether a device on the home network answers; its own certificate is accepted. */
+    private object TrustAll : javax.net.ssl.X509TrustManager {
+        override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) {}
+        override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) {}
+        override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+    }
 }
