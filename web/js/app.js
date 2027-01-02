@@ -13,6 +13,7 @@ import { mountTopology, unmountTopology } from "./topology.js";
 import { mountInventory, unmountInventory, ensureInventory, inventoryCounts } from "./inventory.js";
 import { mountDiagnostics, unmountDiagnostics } from "./diagnostics.js";
 import { mountRemote, unmountRemote, remoteCounts } from "./remote.js";
+import { mountServices, unmountServices, servicesCounts } from "./services.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s) => document.querySelector(s);
@@ -339,7 +340,7 @@ function statusCard() {
 function dashboard() {
   const cards = MODULES.map((m) => `<a class="module-card${m.implemented ? "" : " planned"}" href="#/m/${m.id}" id="module-${m.id}">
       <span class="tile">${svgIcon(m.id)}</span><strong>${m.n}&nbsp; ${esc(m.title)}</strong><p>${esc(m.summary)}</p>
-      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}${m.id === "inventory" ? inventoryBadges() : m.id === "remote" ? remoteBadges() : ""}</span></a>`).join("");
+      <span>${m.implemented ? '<span class="badge good">Works</span>' : `<span class="badge plan">Planned for ${esc(m.release)}</span>`}${m.id === "inventory" ? inventoryBadges() : m.id === "remote" ? remoteBadges() : m.id === "services" ? servicesBadges() : ""}</span></a>`).join("");
   return `${statusCard()}<h2>Modules</h2><div class="module-grid">${cards}</div>`;
 }
 
@@ -353,6 +354,12 @@ function remoteBadges() {
   const c = remoteCounts();
   if (!c) return "";
   return ` <span class="badge info" id="remote-count">${c.hosts} ${c.hosts === 1 ? "host" : "hosts"}</span>${c.last ? `<span class="small block muted" id="remote-last">Last: ${esc(c.last)}</span>` : ""}`;
+}
+
+function servicesBadges() {
+  const c = servicesCounts();
+  if (!c) return "";
+  return ` <span class="badge good" id="services-up">${c.up} up</span>${c.down ? ` <span class="badge bad" id="services-down">${c.down} down</span>` : ""}${c.paused ? ` <span class="badge plan" id="services-paused">${c.paused} paused</span>` : ""}`;
 }
 
 function placeholder(m) {
@@ -378,6 +385,7 @@ function route() {
   if (current === "inventory") unmountInventory();
   if (current === "diagnostics") unmountDiagnostics();
   if (current === "remote") unmountRemote();
+  if (current === "services") unmountServices();
   current = page;
   $("#page-title").textContent = mod ? `${mod.n}  ${mod.title}` : APP_NAME;
   $("#page-sub").textContent = mod ? "" : subtitle();
@@ -390,6 +398,7 @@ function route() {
   else if (page === "inventory") mountInventory(main);
   else if (page === "diagnostics") mountDiagnostics(main);
   else if (page === "remote") mountRemote(main);
+  else if (page === "services") mountServices(main);
   else main.innerHTML = placeholder(mod);
   const nav = navList(page);
   $("#sidenav").innerHTML = nav;

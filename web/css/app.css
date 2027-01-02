@@ -358,7 +358,7 @@ button.lrow.dg-row small { overflow-wrap: anywhere; }
 .rm-split { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .rm-addr { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .rm-port { flex: 0 0 96px !important; }
-#inv-forget { grid-column: 1 / -1; }
+/* Six buttons since v0.9.0 (Monitor added), so Forget no longer spans the row. */
 .rm-tabs { display: flex; gap: 0; overflow-x: auto; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
 .rm-tabs button { flex: 1 0 auto; display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 6px 4px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer; min-width: 0; }
 .rm-tabs button .ic { color: var(--primary); }
@@ -420,3 +420,28 @@ h2.bad, .bad { color: var(--bad); }
 .menu { max-height: calc(100vh - 72px); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
 .menu-pair { margin: 4px 0 6px; padding: 6px 0 2px; border: 2px solid var(--primary); border-radius: 10px; }
 .menu-pair .menu-big { font-size: 24px; }
+
+/* Service Monitoring (v0.9.0) */
+.sumgrid.three { grid-template-columns: repeat(3, 1fr); }
+.sum b.good { color: var(--good); } .sum b.warn { color: var(--warn); } .sum b.bad { color: var(--bad); }
+#sv-controls { display: grid; gap: 12px; }
+#sv-controls .sumgrid { margin: 0; }
+button.lrow.sv-row.down { border-left: 6px solid var(--bad); padding-left: 8px; }
+button.lrow.sv-row small { overflow-wrap: anywhere; }
+.sv-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 18px; }
+#details .card-head h2 { display: flex; align-items: center; gap: 8px; }
+#details .card-head .buttons { align-items: center; flex-wrap: nowrap; }
+.sv-target { margin: 0; overflow-wrap: anywhere; }
+.sv-graph { margin: 0; }
+.sv-graph svg { width: 100%; height: 96px; display: block; background: var(--surface); border-radius: 8px; }
+.sv-graph polyline { fill: none; stroke: var(--primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.sv-graph rect.lost { fill: var(--bad); opacity: 0.85; }
+.sv-graph figcaption { display: flex; justify-content: space-between; color: var(--muted); margin-top: 4px; }
+.sv-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 0; }
+.sv-legend .sw { display: inline-block; width: 18px; height: 4px; background: var(--primary); border-radius: 2px; }
+.sv-legend .sw.miss { width: 6px; height: 14px; background: var(--bad); margin-left: 10px; }
+.pop a.pop-link { display: grid; grid-template-columns: 28px 1fr; gap: 2px 14px; min-height: 56px; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; align-items: center; }
+.pop a.pop-link .ic { color: var(--primary); grid-row: span 2; }
+.pop a.pop-link strong { font-size: 18px; } .pop a.pop-link small { color: var(--muted); font-size: 15px; }
+.pop button.danger strong, .pop button.danger .ic { color: var(--bad); }
+#sv-form small.err { color: var(--bad); font-weight: 600; font-size: 15px; }
