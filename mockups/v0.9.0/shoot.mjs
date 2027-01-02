@@ -144,7 +144,7 @@ function notificationsHtml(dark) {
     <h1>Ongoing, while monitoring runs</h1>
     ${n("Monitoring 6 services, 1 down", "NAS web page is down. Next checks in 5 min.", "now", '<div class="acts"><span>Open</span><span>Stop</span></div>')}
     <h1>Alerts, one for each change</h1>
-    ${n("NAS web page is down", "No answer in 5 s, 2 checks in a row. 192.168.1.31:5000", "9:14 PM", "", "#b91c1c")}
+    ${n("NAS web page is down", "Timed out after 5 s, 2 checks in a row. 192.168.1.31:5000", "9:14 PM", "", "#b91c1c")}
     ${n("Office PC remote desktop is back up", "Down for 45 min. Answered in 9 ms.", "Yesterday", "", "#166534")}
     <h1>The first time you start monitoring (Android 13 and newer)</h1>
     <div class="perm"><div class="t">Allow Network Administrator to send you notifications?</div><div class="acts"><span>Don't allow</span><span>Allow</span></div></div>
