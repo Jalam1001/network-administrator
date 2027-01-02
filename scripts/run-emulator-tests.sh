@@ -30,7 +30,7 @@ for f in sorted(glob.glob("android/app/build/outputs/androidTest-results/connect
 print(f"\n{total - fails}/{total} instrumented tests passed")
 PY
   echo
-  adb logcat -d -s NetAdminTest:I TestRunner:I NetAdmin:W AndroidRuntime:E
+  adb logcat -d -s NetAdminTest:I TestRunner:I NetAdmin:I chromium:I AndroidRuntime:E
 } > build/emulator/instrumented-log.txt 2>&1
 cat build/emulator/instrumented-log.txt
 exit $status

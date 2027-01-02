@@ -208,7 +208,13 @@ class MonitorDeviceTest {
         // Start monitoring from the screen (the notification permission was granted above): checked at once, Up.
         js("document.getElementById('sv-toggle').click(); return true")
         waitFor("monitoring running", 15_000, "return document.getElementById('sv-running')?.textContent === 'Running'")
-        waitFor("the service checked", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Up'")
+        try {
+            waitFor("the service checked", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Up'")
+        } catch (e: AssertionError) {
+            Log.i("NetAdminTest", "monitor state: " + MonitorService.handle(ctx, JSONObject().put("op", "state")))
+            Log.i("NetAdminTest", "screen: " + js("return document.getElementById('sv-source')?.textContent + ' | ' + document.querySelector('.sv-row')?.textContent"))
+            throw e
+        }
         assertTrue(MonitorService.isRunning)
         screenshot("15-services-running.png")
         js("document.querySelector('.sv-row').click(); return true")
