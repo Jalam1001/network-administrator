@@ -63,7 +63,7 @@ class WebAppTest {
             loadMs: a.coreLoadMs, bytes: a.core && a.core.bytes, nets: a.info.networks.map(n => n.label)}"""))
         Log.i("NetAdminTest", "app started in $startMs ms: $info")
         assertEquals("android", info.getString("host"))
-        assertEquals("0.8.0", info.getJSONObject("core").getString("version"))
+        assertEquals(BuildConfig.VERSION_NAME, info.getJSONObject("core").getString("version"))
         assertTrue(info.getJSONObject("core").getBoolean("topology"))
         assertTrue(info.getJSONObject("core").getBoolean("inventory"))
         assertTrue(info.getJSONObject("core").getBoolean("diagnostics"))

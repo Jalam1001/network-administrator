@@ -200,13 +200,15 @@ class MonitorDeviceTest {
         """)
         waitFor("saved", 10_000, "return window.__t && window.__t.ok")
         js("location.hash = '#/m/services'; return true")
-        waitFor("the service on the screen, checked", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Up'")
+        // With monitoring stopped, a new service waits for its first check.
+        waitFor("the service on the screen", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Not checked yet'")
         val row = js("return document.querySelector('.sv-row').textContent")
         Log.i("NetAdminTest", "services screen row: $row")
         assertTrue(row, row.contains("Phone web") && row.contains("127.0.0.1:${ws.localPort}"))
-        // Start monitoring from the screen (the notification permission was granted above).
+        // Start monitoring from the screen (the notification permission was granted above): checked at once, Up.
         js("document.getElementById('sv-toggle').click(); return true")
         waitFor("monitoring running", 15_000, "return document.getElementById('sv-running')?.textContent === 'Running'")
+        waitFor("the service checked", 20_000, "const r = document.querySelector('.sv-row'); return !!r && r.querySelector('.badge').textContent === 'Up'")
         assertTrue(MonitorService.isRunning)
         screenshot("15-services-running.png")
         js("document.querySelector('.sv-row').click(); return true")
