@@ -133,7 +133,8 @@ class MonitorService : Service() {
             Log.i(TAG, "monitor round at $now: ${due.size} of ${store.services().size} services")
             val latch = CountDownLatch(due.size)
             for (s in due) {
-                val plan = s.optJSONObject("plan") ?: run { latch.countDown(); continue }
+                val plan = s.optJSONObject("plan")
+                if (plan == null) { latch.countDown(); continue }
                 val id = nextId++
                 val action = JSONObject(plan.optJSONObject("action")?.toString() ?: "{}").put("id", id)
                 val t0 = System.nanoTime()

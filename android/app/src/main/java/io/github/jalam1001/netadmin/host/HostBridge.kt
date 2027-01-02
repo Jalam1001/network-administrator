@@ -10,6 +10,7 @@ import androidx.webkit.WebViewCompat
 import io.github.jalam1001.netadmin.AgentService
 import io.github.jalam1001.netadmin.BuildConfig
 import io.github.jalam1001.netadmin.MainActivity
+import io.github.jalam1001.netadmin.MonitorService
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ExecutorService
@@ -29,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * devices, answered with the server's state. remote {req}: Remote
  * Administration (v0.8.0), the calls of [SshRemote.call]; a terminal's output
  * comes as messages {remote: {sid, type, ...}}.
- * monitor {req}: Service Monitoring (v0.9.0), [io.github.jalam1001.netadmin.MonitorService.handle];
+ * monitor {req}: Service Monitoring (v0.9.0), [MonitorService.handle];
  * after each round of checks the page gets the event monitorChanged.
  */
 class HostBridge(private val activity: MainActivity, private val main: Handler) : WebViewCompat.WebMessageListener {
@@ -83,8 +84,8 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
             "monitor" -> {
                 val r = req.optJSONObject("req") ?: JSONObject()
                 if (r.optString("op") == "start") main.post {
-                    activity.startMonitoring { bg { send(JSONObject().put("n", n).put("result", io.github.jalam1001.netadmin.MonitorService.handle(ctx, JSONObject().put("op", "state")).put("notifications", activity.notificationsAllowed()))) } }
-                } else bg { send(JSONObject().put("n", n).put("result", io.github.jalam1001.netadmin.MonitorService.handle(ctx, r).put("notifications", activity.notificationsAllowed()))) }
+                    activity.startMonitoring { bg { send(JSONObject().put("n", n).put("result", MonitorService.handle(ctx, JSONObject().put("op", "state")).put("notifications", activity.notificationsAllowed()))) } }
+                } else bg { send(JSONObject().put("n", n).put("result", MonitorService.handle(ctx, r).put("notifications", activity.notificationsAllowed()))) }
             }
             "server" -> server(n, req)
             "legacy" -> bg { send(JSONObject().put("n", n).put("saved", LegacyStore.read(ctx) ?: JSONObject.NULL)) }
@@ -120,7 +121,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
 
     /** Service Monitoring tells the page after each round, so the screen redraws. */
     private val monitorListener: () -> Unit = { event("monitorChanged") }
-    init { io.github.jalam1001.netadmin.MonitorService.listeners.add(monitorListener) }
+    init { MonitorService.listeners.add(monitorListener) }
 
     private fun send(o: JSONObject) {
         val text = o.toString()
@@ -167,7 +168,7 @@ class HostBridge(private val activity: MainActivity, private val main: Handler) 
 
     fun close() {
         closed = true
-        io.github.jalam1001.netadmin.MonitorService.listeners.remove(monitorListener)
+        MonitorService.listeners.remove(monitorListener)
         runner.close()
         try { remote.closeAll() } catch (_: Exception) {}
         io.shutdownNow()
