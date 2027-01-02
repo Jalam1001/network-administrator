@@ -28,7 +28,7 @@ async function until(p, fn, timeout = 30000) {
 function installHost({ kind, lan }) {
   const a = window.__netadmin;
   const monitor = kind === "android" ? { via: "phone" }
-    : lan ? { via: "phone", options: [{ id: "phone", label: "Phone 192.168.1.37 (paired), keeps checking" }, { id: "agent", label: "Agent on this computer (not running)" }] }
+    : lan ? { via: "phone", options: [{ id: "phone", label: "Phone 192.168.1.37 (paired)" }, { id: "agent", label: "Agent on this computer (not running)" }] }
       : { via: "agent", options: [{ id: "agent", label: "Computer agent on this computer" }, { id: "phone", label: "Phone server (not paired)" }] };
   const host = {
     kind, lan: !!lan, server: lan ? "android" : kind === "agent" ? "node" : undefined,
